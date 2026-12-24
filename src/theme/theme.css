@@ -1,0 +1,47 @@
+/* The one place for colours and fonts. Components only use these variables. */
+:root {
+  /* From vyuoohatattoostudio.com */
+  --color-brand: #de7622;
+  --color-ink: #101010;
+  --color-surface: #ffffff;
+  --color-page: #f6f6f6;
+  --color-line: #e8e4e0; /* website uses #f1eeeb, too faint for card edges */
+  --font-heading: 'Oswald', sans-serif;
+  --font-body: 'Barlow', sans-serif;
+
+  /* Adjusted from the website for readability */
+  --color-muted: #666666; /* website uses #777777 */
+  --color-on-brand: #101010; /* white on the orange is too faint */
+  --color-brand-hover: #e98a3f;
+  --color-action: #2b2b2b; /* buttons: dark grey, so orange stays an accent */
+  --color-action-hover: #474747;
+  --color-chart: #6b6b6b;
+  --color-control-line: #8c8783;
+  --color-on-dark: #ffffff;
+  --color-on-dark-muted: #a8a8a8;
+  --color-dark-line: #2c2c2c;
+  --color-dark-control-line: #7d7d7d;
+
+  /* Status colours, not from the website */
+  --color-good: #1e6b3d;
+  --color-good-soft: #e5f3ea;
+  --color-bad: #b3261e;
+  --color-bad-soft: #fbe9e7;
+  --color-bad-on-dark: #ff9d92;
+  --color-info: #1f5a99;
+  --color-info-soft: #e6eff9;
+  --color-warm: #8a4308;
+  --color-warm-soft: #fcefe4;
+  --color-neutral-soft: #eeecea;
+
+  --radius: 6px;
+  --shadow-card: 0 1px 2px rgb(16 16 16 / 0.05);
+  --shadow-raised: 0 8px 24px rgb(16 16 16 / 0.1);
+
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --fast: 0.18s;
+  --slow: 0.6s;
+  --sidebar-width: 208px;
+  --control: 36px;
+  --control-small: 30px;
+}

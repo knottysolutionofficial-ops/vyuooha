@@ -1,0 +1,47 @@
+import type { ReactNode } from 'react';
+
+export interface Column<Row> {
+  header: string;
+  render: (row: Row) => ReactNode;
+}
+
+interface DataTableProps<Row> {
+  label: string;
+  columns: readonly Column<Row>[];
+  rows: readonly Row[];
+  rowKey: (row: Row) => string;
+  emptyMessage: string;
+}
+
+/** A table on wide screens and a list of stacked rows on phones.
+    The explicit roles keep it a table for screen readers when CSS restacks it. */
+export function DataTable<Row>({ label, columns, rows, rowKey, emptyMessage }: DataTableProps<Row>) {
+  if (rows.length === 0) return <p className="empty">{emptyMessage}</p>;
+
+  return (
+    <div className="table-scroll">
+      <table role="table" aria-label={label} className="data-table">
+        <thead role="rowgroup">
+          <tr role="row">
+            {columns.map((column) => (
+              <th key={column.header} role="columnheader" scope="col">
+                {column.header}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody role="rowgroup">
+          {rows.map((row) => (
+            <tr key={rowKey(row)} role="row">
+              {columns.map((column) => (
+                <td key={column.header} role="cell" data-label={column.header}>
+                  {column.render(row)}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}

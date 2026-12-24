@@ -1,0 +1,69 @@
+import { Bar, BarChart, LabelList, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { prefersReducedMotion } from '../motion/reducedMotion';
+import type { CategoryCount } from '../utils/leads';
+
+interface CategoryBarChartProps {
+  label: string;
+  data: CategoryCount[];
+}
+
+const ROW_HEIGHT = 32;
+
+export function CategoryBarChart({ label, data }: CategoryBarChartProps) {
+  return (
+    <>
+      <div aria-hidden="true">
+        <ResponsiveContainer width="100%" height={data.length * ROW_HEIGHT}>
+          <BarChart
+            data={data}
+            layout="vertical"
+            margin={{ top: 0, right: 36, bottom: 0, left: 0 }}
+            accessibilityLayer={false}
+          >
+            <XAxis type="number" hide domain={[0, 'dataMax']} />
+            <YAxis
+              type="category"
+              dataKey="label"
+              width={112}
+              axisLine={false}
+              tickLine={false}
+              tick={{ fill: 'var(--color-ink)', fontSize: 13 }}
+            />
+            <Tooltip
+              cursor={false}
+              contentStyle={{
+                border: '1px solid var(--color-line)',
+                borderRadius: 'var(--radius)',
+                boxShadow: 'var(--shadow-raised)',
+              }}
+              itemStyle={{ color: 'var(--color-ink)' }}
+            />
+            <Bar
+              dataKey="count"
+              name="Leads"
+              fill="var(--color-chart)"
+              barSize={12}
+              radius={[0, 4, 4, 0]}
+              background={{ fill: 'var(--color-page)', radius: 4 }}
+              isAnimationActive={!prefersReducedMotion()}
+              animationDuration={700}
+              animationEasing="ease-out"
+            >
+              <LabelList dataKey="count" position="right" fill="var(--color-ink)" fontSize={13} />
+            </Bar>
+          </BarChart>
+        </ResponsiveContainer>
+      </div>
+      <table className="sr-only" aria-label={label}>
+        <tbody>
+          {data.map((item) => (
+            <tr key={item.label}>
+              <th scope="row">{item.label}</th>
+              <td>{item.count}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </>
+  );
+}

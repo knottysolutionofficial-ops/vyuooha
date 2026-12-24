@@ -1,0 +1,90 @@
+import { NavLink } from 'react-router-dom';
+import { useSignedInUser } from '../auth/AuthContext';
+import { Icon, type IconName } from '../components/Icon';
+import { Logo } from '../components/Logo';
+import { useLeads } from '../leads/LeadsContext';
+import type { BranchFilter } from '../types/lead';
+import { toIsoDate } from '../utils/dates';
+import { filterByBranch, getDashboardStats, type DashboardStats } from '../utils/leads';
+
+interface NavItem {
+  label: string;
+  icon: IconName;
+  to: string;
+  adminOnly?: boolean;
+  /** Work waiting on that page. */
+  waiting?: (stats: DashboardStats) => number;
+}
+
+const NAV_ITEMS: readonly NavItem[] = [
+  { label: 'Dashboard', icon: 'dashboard', to: '/dashboard' },
+  { label: 'Leads', icon: 'leads', to: '/leads' },
+  {
+    label: 'Follow-ups',
+    icon: 'followUps',
+    to: '/follow-ups',
+    waiting: (stats) => stats.overdue + stats.dueToday,
+  },
+  {
+    label: 'Bookings',
+    icon: 'bookings',
+    to: '/bookings',
+    waiting: (stats) => stats.pendingBookings,
+  },
+  { label: 'Posts', icon: 'posts', to: '/posts', waiting: (stats) => stats.postsDueToday },
+  { label: 'Reports', icon: 'reports', to: '/reports', adminOnly: true },
+  { label: 'Users', icon: 'users', to: '/users', adminOnly: true },
+];
+
+interface SidebarProps {
+  branch: BranchFilter;
+  open: boolean;
+  onClose: () => void;
+}
+
+export function Sidebar({ branch, open, onClose }: SidebarProps) {
+  const { leads } = useLeads();
+  const { role } = useSignedInUser();
+  const stats = getDashboardStats(filterByBranch(leads, branch), toIsoDate(new Date()));
+
+  return (
+    <aside
+      id="sidebar"
+      className={open ? 'sidebar sidebar-open' : 'sidebar'}
+      data-lenis-prevent
+    >
+      <div className="sidebar-top">
+        <Logo width={130} />
+        <button
+          type="button"
+          className="icon-button mobile-only"
+          aria-label="Close menu"
+          onClick={onClose}
+        >
+          <Icon name="close" />
+        </button>
+      </div>
+      <nav aria-label="Main">
+        <ul>
+          {NAV_ITEMS.filter((item) => !item.adminOnly || role === 'Admin').map((item) => {
+            const waiting = item.waiting?.(stats) ?? 0;
+            return (
+              <li key={item.label}>
+                <NavLink
+                  to={item.to}
+                  className="nav-item"
+                  aria-label={waiting > 0 ? `${item.label}, ${waiting} waiting` : undefined}
+                  onClick={onClose}
+                >
+                  <Icon name={item.icon} size={18} />
+                  {item.label}
+                  {waiting > 0 && <span className="nav-count">{waiting}</span>}
+                </NavLink>
+              </li>
+            );
+          })}
+        </ul>
+      </nav>
+    </aside>
+  );
+}

@@ -1,0 +1,62 @@
+import { screen } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
+import { choose, fillNewLead, openLeads, save } from '../test/app';
+
+describe('saving leads', () => {
+  it('needs all 12 Aadhaar digits and hides a saved number', async () => {
+    const user = await openLeads();
+    await fillNewLead(user, 'Piercing');
+    const field = () => screen.getByLabelText('Aadhaar number');
+    await user.type(field(), '2345 6789');
+    await save(user);
+    expect(screen.getByText(/Enter all 12 digits/)).toBeInTheDocument();
+    await user.type(field(), ' 0123');
+    await save(user);
+
+    await user.click(screen.getByRole('link', { name: 'Test Customer' }));
+    expect(field()).toHaveValue('2345 6789 0123');
+    expect(field()).toHaveClass('concealed');
+    await user.click(screen.getByRole('button', { name: 'Show Aadhaar number' }));
+    expect(field()).not.toHaveClass('concealed');
+  });
+
+  it('adds a removal lead with its set, and the dashboard counts it', async () => {
+    const user = await openLeads();
+    await fillNewLead(user, 'Tattoo');
+    expect(screen.queryByLabelText('Set')).not.toBeInTheDocument();
+    await choose(user, 'Removal');
+    await user.selectOptions(screen.getByLabelText('Set'), 'Set 02');
+    await save(user);
+
+    expect(screen.getByRole('status')).toHaveTextContent('Test Customer saved as LD-0089.');
+    const row = screen.getByRole('link', { name: 'Test Customer' }).closest('tr');
+    expect(row).toHaveTextContent('90000 12345');
+    expect(row).toHaveTextContent('Removal, Set 02');
+
+    await user.click(screen.getByRole('link', { name: 'Dashboard' }));
+    expect(screen.getByText('New leads').parentElement?.querySelector('dd')).toHaveTextContent('6');
+  });
+
+  it('numbers a tattoo when it is completed and keeps the number on later edits', async () => {
+    sessionStorage.setItem(
+      'vyuooha-crm-old-tattoo-numbers',
+      JSON.stringify({ Coimbatore: 0, Ramanathapuram: 0 }),
+    );
+    const user = await openLeads();
+    await fillNewLead(user, 'Tattoo');
+    expect(screen.queryByRole('heading', { name: 'Tattoo details' })).not.toBeInTheDocument();
+    await user.selectOptions(screen.getByLabelText('Lead status'), 'Completed');
+    expect(screen.getByLabelText('Booking status')).toHaveValue('Completed');
+    await user.type(screen.getByLabelText('Tattoo type'), 'Mandala');
+    await user.click(screen.getByLabelText('Post shared with client'));
+    await save(user);
+    expect(screen.getByRole('status')).toHaveTextContent('Tattoo number CBE-20.');
+
+    await user.click(screen.getByRole('link', { name: 'Test Customer' }));
+    expect(screen.getByLabelText('Tattoo type')).toHaveValue('Mandala');
+    expect(screen.getByLabelText('Post shared with client')).toBeChecked();
+    await user.type(screen.getByLabelText('Size'), '4 x 4 in');
+    await save(user);
+    expect(screen.getByRole('status')).toHaveTextContent('saved as LD-0089. Tattoo number CBE-20.');
+  });
+});

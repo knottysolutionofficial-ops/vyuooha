@@ -1,1 +1,29 @@
-# vyuooha
+# Vyuooha Tattoo Studio CRM
+
+Login, Dashboard, Leads, Follow-ups, Bookings, Posts and Reports with fake data. There is no backend yet:
+saved leads stay in the browser tab and go back to the fake ones when it is closed.
+
+    npm install
+    npm run dev        # then open the address it prints
+    npm test
+    npm run build
+
+Log in as `admin`, `cbe`, `cbespl` or `ramnad` with any password of 6 or more characters, until an
+admin sets their password on the Users page. Users added there log in with the password given. Roles only change what the screens show: the backend must
+enforce them.
+
+- `src/theme/theme.css`: all colours and fonts
+- `src/motion/`: smooth scrolling and animations, all off when the device asks for reduced motion
+- `src/types/lead.ts`: the Lead type and its allowed values
+- `src/reports/report.ts`: how every report figure is counted
+- `src/leads/workflow.ts`: how calls, bookings and posts move a lead along
+- `src/leads/leadForm.ts`: what the lead form checks, shows and saves
+- `src/data/staff.ts`: executive and artist names
+- `src/data/mockLeads.ts`: fake leads, dated relative to today
+- `src/utils/leads.ts`: how each dashboard number is counted
+
+## Hosting
+
+Cloudflare builds and publishes every push to `main`. Build command `npm run build`, deploy command
+`npx wrangler deploy`; `wrangler.jsonc` holds the rest. Until there is a backend the site is a demo:
+anyone with the address can log in, so enter no real customer details.

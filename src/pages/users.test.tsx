@@ -1,0 +1,72 @@
+import { screen, waitFor, within } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
+import { openDashboard } from '../test/app';
+
+type User = Awaited<ReturnType<typeof openDashboard>>;
+
+async function switchTo(user: User, from: string, username: string, password = 'secret1') {
+  await user.click(screen.getByRole('button', { name: `Account menu for ${from}` }));
+  await user.click(screen.getByRole('button', { name: 'Log out' }));
+  await user.type(screen.getByLabelText('Username'), username);
+  await user.type(screen.getByLabelText('Password'), password);
+  await user.click(screen.getByRole('button', { name: 'Log in' }));
+}
+
+describe('users', () => {
+  it('adds an executive who can log in and only sees their branch', async () => {
+    const user = await openDashboard();
+    await user.click(screen.getByRole('link', { name: 'Users' }));
+    await user.click(screen.getByRole('button', { name: 'Add user' }));
+    const dialog = within(screen.getByRole('dialog'));
+    await user.type(dialog.getByLabelText('Name'), 'Test Person');
+    await user.type(dialog.getByLabelText('Username'), 'cbe');
+    await user.click(dialog.getByRole('button', { name: 'Add user' }));
+    expect(dialog.getByText('This username is already taken')).toBeInTheDocument();
+    expect(dialog.getByText('Choose a branch')).toBeInTheDocument();
+    expect(dialog.getByText('Use at least 6 characters')).toBeInTheDocument();
+    await user.type(dialog.getByLabelText('Password'), 'blue-ink-7');
+    await user.type(dialog.getByLabelText('Username'), '2');
+    await user.click(dialog.getByRole('radio', { name: 'Ramanathapuram' }));
+    await user.click(dialog.getByRole('button', { name: 'Add user' }));
+    expect(await screen.findByText('Test Person added. Username: cbe2')).toBeInTheDocument();
+    expect(sessionStorage.getItem('vyuooha-crm-users-v1')).not.toContain('blue-ink-7');
+
+    await switchTo(user, 'Admin', 'CBE2', 'wrong-one');
+    expect(await screen.findByText('Wrong password')).toBeInTheDocument();
+    await user.clear(screen.getByLabelText('Password'));
+    await user.type(screen.getByLabelText('Password'), 'blue-ink-7');
+    await user.click(screen.getByRole('button', { name: 'Log in' }));
+    expect(await screen.findByRole('heading', { name: 'Dashboard' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Users' })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Branch')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('link', { name: 'Leads' }));
+    expect(screen.getByText('34 shown')).toBeInTheDocument();
+    await user.click(screen.getByRole('link', { name: 'Add lead' }));
+    expect(screen.getByLabelText('Executive')).toHaveValue('Test Person');
+  });
+
+  it('sets a password for a user who had none, and keeps it on later edits', async () => {
+    const user = await openDashboard();
+    await user.click(screen.getByRole('link', { name: 'Users' }));
+    const edit = async (field: string, text: string) => {
+      await user.click(screen.getByRole('button', { name: 'Edit Executive Ramnad' }));
+      const dialog = within(screen.getByRole('dialog'));
+      await user.type(dialog.getByLabelText(field), text);
+      await user.click(dialog.getByRole('button', { name: 'Save user' }));
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    };
+    await edit('New password', 'red-ink-9');
+    await edit('Username', '1');
+    await switchTo(user, 'Admin', 'ramnad1', 'secret1');
+    expect(await screen.findByText('Wrong password')).toBeInTheDocument();
+  });
+
+  it('keeps a switched-off user out, and an admin cannot switch themselves off', async () => {
+    const user = await openDashboard();
+    await user.click(screen.getByRole('link', { name: 'Users' }));
+    expect(screen.queryByRole('button', { name: 'Switch off Admin' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Switch off Executive Ramnad' }));
+    await switchTo(user, 'Admin', 'ramnad');
+    expect(await screen.findByText('No active user has this username')).toBeInTheDocument();
+  });
+});

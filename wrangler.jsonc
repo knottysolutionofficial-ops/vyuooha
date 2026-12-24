@@ -1,0 +1,9 @@
+{
+  // Cloudflare serves the built files. Page addresses such as /leads all open index.html.
+  "name": "vyuooha",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./dist",
+    "not_found_handling": "single-page-application"
+  }
+}
