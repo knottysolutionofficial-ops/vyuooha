@@ -15,11 +15,8 @@ import { daysBetween, formatDate, toIsoDate } from '../utils/dates';
 import { filterByBranch } from '../utils/leads';
 
 const VIEWS: readonly { view: PostView; label: string; empty: string }[] = [
-  { view: 'ask', label: 'To ask', empty: 'Every client has been asked about the post.' },
-  { view: 'plan', label: 'No date', empty: 'Every wanted post has a date.' },
-  { view: 'today', label: 'Today', empty: 'No posts are due today.' },
+  { view: 'todo', label: 'To do', empty: 'No posts to do now.' },
   { view: 'upcoming', label: 'Upcoming', empty: 'No posts are planned after today.' },
-  { view: 'past', label: 'Date passed', empty: 'No post is late.' },
   { view: 'done', label: 'Done', empty: 'No finished posts yet.' },
 ];
 
@@ -36,10 +33,11 @@ export function PostsPage() {
   const inBranch = filterByBranch(leads, branch);
   const inView = (view: PostView) => inBranch.filter((lead) => postView(lead, today) === view);
   const current = VIEWS.find(({ view }) => view === params.get('view')) ?? {
-    view: 'ask' as const,
-    label: 'To ask',
-    empty: 'Every client has been asked about the post.',
+    view: 'todo' as const,
+    label: 'To do',
+    empty: 'No posts to do now.',
   };
+  // Oldest first. Finished ones show the latest first
   const rows = inView(current.view).sort(
     (a, b) =>
       (a.igFbPostDate ?? a.bookingCompletedDate ?? '').localeCompare(
@@ -73,7 +71,20 @@ export function PostsPage() {
         <PostChoice lead={lead} onWanted={(choice) => setDating({ lead, choice })} />
       ),
     },
-    { header: 'IG/FB', render: (lead) => dateText(lead.igFbPostDate) },
+    {
+      header: 'IG/FB',
+      render: (lead) => {
+        const date = lead.igFbPostDate;
+        if (!date || lead.leadStatus !== 'Post Pending') return dateText(date);
+        if (date === today) return <strong>Today</strong>;
+        return (
+          <div>
+            {formatDate(date)}
+            {date < today && <span className="cell-note late">Date passed</span>}
+          </div>
+        );
+      },
+    },
     { header: 'YouTube', render: (lead) => dateText(lead.ytPostDate) },
     { header: 'Main page', render: (lead) => dateText(lead.mainPageDate) },
     { header: 'Social media', render: (lead) => <UploadedCheckbox lead={lead} /> },

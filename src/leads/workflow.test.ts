@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createMockLeads } from '../data/mockLeads';
 import { addSitting, isRemoval } from '../removals/sittings';
 import type { Bill, Lead } from '../types/lead';
-import { settle } from './workflow';
+import { postView, settle } from './workflow';
 
 const [sample] = createMockLeads(new Date(2026, 11, 25));
 if (!sample) throw new Error('No fake leads');
@@ -43,6 +43,18 @@ describe('the order of a lead', () => {
       'Appointment Booked / Advance Received',
     );
     expect(statuses(done)).toBe('Post Pending / Completed');
+  });
+
+  it('keeps every post that needs work in To do, and only later dates in Upcoming', () => {
+    const today = '2026-12-25';
+    const view = (changes: Partial<Lead>) => postView(settle({ ...sample, ...done, postStatus: null, ...changes } as Lead), today);
+    const wanted = { postStatus: 'With Face' } as const;
+    expect(view({})).toBe('todo');
+    expect(view({ ...wanted, igFbPostDate: null })).toBe('todo');
+    expect(view({ ...wanted, igFbPostDate: '2026-12-24' })).toBe('todo');
+    expect(view({ ...wanted, igFbPostDate: today })).toBe('todo');
+    expect(view({ ...wanted, igFbPostDate: '2026-12-26' })).toBe('upcoming');
+    expect(view({ postStatus: "Don't Post" })).toBe('done');
   });
 
   it('completes the lead only after the post, or when no post is wanted', () => {

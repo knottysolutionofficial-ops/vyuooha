@@ -70,16 +70,15 @@ describe('sales target', () => {
   });
 
   it('asks for exactly the rest of the year in the last month', () => {
-    const leads = paid(pay(6_00_000, '2026-12-05'), pay(50_000, '2027-03-02'));
-    const settings = { ...fromApril, earlier: { year: 2026, amount: 20_00_000 } };
-    expect(targetProgress(leads, settings, '2027-03-15')).toMatchObject({
+    const leads = paid(pay(20_00_000, '2026-06-05'), pay(6_00_000, '2026-12-05'), pay(50_000, '2027-03-02'));
+    expect(targetProgress(leads, fromApril, '2027-03-15')).toMatchObject({
       yearDone: 26_50_000,
       yearLeft: 19_50_000,
       monthTarget: 20_00_000,
       monthLeft: 19_50_000,
     });
-    // A new year starts again, without the earlier sales
-    expect(targetProgress(leads, settings, '2027-04-01')).toMatchObject({
+    // A new year starts again
+    expect(targetProgress(leads, fromApril, '2027-04-01')).toMatchObject({
       yearDone: 0,
       monthTarget: 3_83_333,
     });

@@ -201,14 +201,12 @@ export const isClient = (lead: Lead) => missingForClient(lead).length === 0;
 
 /* Posts */
 
-export type PostView = 'ask' | 'plan' | 'today' | 'upcoming' | 'past' | 'done';
+export type PostView = 'todo' | 'upcoming' | 'done';
 
-/** Which post list a lead belongs in, or null while the work is not finished and paid. */
+/** Which post list a lead belongs in, or null while the work is not finished and paid. Only a post
+    planned for a later day is upcoming: one to ask about, without a date, due or late needs work now. */
 export function postView(lead: Lead, today: IsoDate): PostView | null {
   if (lead.bookingStatus !== 'Completed') return null;
-  if (!lead.postStatus) return 'ask';
   if (isClient(lead)) return 'done';
-  if (!lead.igFbPostDate) return 'plan';
-  if (lead.igFbPostDate === today) return 'today';
-  return lead.igFbPostDate > today ? 'upcoming' : 'past';
+  return lead.postStatus && lead.igFbPostDate && lead.igFbPostDate > today ? 'upcoming' : 'todo';
 }

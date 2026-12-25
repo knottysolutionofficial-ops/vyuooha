@@ -1,3 +1,4 @@
+import { postView } from '../leads/workflow';
 import {
   BRANCH_CODES,
   type Branch,
@@ -15,8 +16,8 @@ export interface DashboardStats {
   booked: number;
   /** Booked appointments whose day has come */
   appointmentsDue: number;
-  /** Clients still to be asked whether they want a post */
-  postsToAsk: number;
+  /** Posts that need work now, as in the To do list */
+  postsToDo: number;
   /** Paid in full, but the post is not finished */
   postPending: number;
   completed: number;
@@ -123,7 +124,7 @@ export function getDashboardStats(leads: readonly Lead[], today: IsoDate): Dashb
         lead.appointmentDate !== null &&
         lead.appointmentDate <= today,
     ),
-    postsToAsk: count((lead) => lead.bookingStatus === 'Completed' && lead.postStatus === null),
+    postsToDo: count((lead) => postView(lead, today) === 'todo'),
     postPending: count((lead) => lead.leadStatus === 'Post Pending'),
     completed: count((lead) => lead.bookingStatus === 'Completed'),
   };

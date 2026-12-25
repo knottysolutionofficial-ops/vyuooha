@@ -6,15 +6,12 @@ export interface TargetSettings {
   annual: number;
   /** The month the target year starts in: 12 for December, 4 for April */
   startMonth: number;
-  /** Sales made in one target year before the CRM was used. `year` is the year it started in. */
-  earlier: { year: number; amount: number };
 }
 
 export const DEFAULT_TARGET: TargetSettings = {
   annual: 46_00_000,
   // The studio starts counting fresh in December 2026, so nothing from before is carried in
   startMonth: 12,
-  earlier: { year: 0, amount: 0 },
 };
 
 /** The calendar year in which the current target year started. */
@@ -40,7 +37,7 @@ export interface TargetProgress {
     target is exactly what is left of the year. */
 export function targetProgress(
   leads: readonly Lead[],
-  { annual, startMonth, earlier }: TargetSettings,
+  { annual, startMonth }: TargetSettings,
   today: IsoDate,
 ): TargetProgress {
   const year = targetYear(startMonth, today);
@@ -50,8 +47,7 @@ export function targetProgress(
   const monthStart = `${today.slice(0, 8)}01`;
 
   const monthDone = receivedBetween(leads, monthStart, today);
-  const yearDone =
-    receivedBetween(leads, yearStart, today) + (earlier.year === year ? earlier.amount : 0);
+  const yearDone = receivedBetween(leads, yearStart, today);
   const doneBefore = yearDone - monthDone;
   const monthTarget = Math.max(0, Math.round((annual * (monthsBefore + 1)) / 12 - doneBefore));
   return {

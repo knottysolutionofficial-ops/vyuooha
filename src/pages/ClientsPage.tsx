@@ -68,7 +68,7 @@ export function ClientsPage() {
           {place}. Work done, fully paid and the post finished.{' '}
           {waiting > 0 &&
             (can(me, 'posts') ? (
-              <Link to="/posts?view=ask">{waiting} more waiting in Posts</Link>
+              <Link to="/posts">{waiting} more waiting in Posts</Link>
             ) : (
               `${waiting} more waiting for their post.`
             ))}

@@ -25,7 +25,6 @@ describe('clients', () => {
     // The date is today already
     await user.click(screen.getByRole('button', { name: 'Save post' }));
     expect(screen.getByRole('status')).toHaveTextContent('With Face, post on');
-    await user.click(screen.getByRole('link', { name: /^Today/ }));
     await user.click(screen.getByRole('checkbox', { name: 'Uploaded for Test Customer' }));
     await user.click(screen.getByRole('checkbox', { name: 'Shared with Test Customer' }));
     expect(screen.getByRole('status')).toHaveTextContent('Now in Clients.');

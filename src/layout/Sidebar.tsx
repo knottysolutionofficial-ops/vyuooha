@@ -40,7 +40,7 @@ const NAV_ITEMS: readonly NavItem[] = [
     icon: 'posts',
     to: '/posts',
     area: 'posts',
-    waiting: (stats) => stats.postsToAsk + stats.postsDueToday,
+    waiting: (stats) => stats.postsToDo,
   },
   { label: 'Clients', icon: 'clients', to: '/clients', area: 'work' },
   { label: 'Removals', icon: 'removals', to: '/removals', area: 'work' },

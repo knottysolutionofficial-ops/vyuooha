@@ -72,7 +72,7 @@ export function DashboardPage() {
             label="Posts due today"
             value={stats.postsDueToday}
             hint="Instagram, Facebook"
-            to="/posts?view=today"
+            to="/posts"
           />
         )}
         <StatCard
@@ -86,7 +86,7 @@ export function DashboardPage() {
             label="Post pending"
             value={stats.postPending}
             hint="Paid in full"
-            to="/posts?view=ask"
+            to="/posts"
           />
         )}
         <StatCard

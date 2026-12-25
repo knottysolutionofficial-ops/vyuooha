@@ -8,7 +8,7 @@ import { parseAmount } from '../leads/leadForm';
 import type { Lead } from '../types/lead';
 import { formatDate, toIsoDate } from '../utils/dates';
 import { formatRupees } from '../utils/money';
-import { DEFAULT_TARGET, targetProgress, targetYear, type TargetSettings } from './target';
+import { DEFAULT_TARGET, targetProgress, type TargetSettings } from './target';
 
 const STORAGE_KEY = 'vyuooha-crm-target-v2';
 const MONTHS = [
@@ -34,7 +34,6 @@ export function TargetCard({ leads }: { leads: readonly Lead[] }) {
     return (
       <TargetForm
         settings={settings}
-        year={(startMonth) => targetYear(startMonth, today)}
         onCancel={() => setEditing(false)}
         onSave={(next) => {
           sessionStorage.setItem(STORAGE_KEY, JSON.stringify(next));
@@ -118,32 +117,23 @@ function Goal({ title, done, target, note }: GoalProps) {
 
 interface TargetFormProps {
   settings: TargetSettings;
-  year: (startMonth: number) => number;
   onSave: (settings: TargetSettings) => void;
   onCancel: () => void;
 }
 
-function TargetForm({ settings, year, onSave, onCancel }: TargetFormProps) {
+function TargetForm({ settings, onSave, onCancel }: TargetFormProps) {
   const [annual, setAnnual] = useState(String(settings.annual));
   const [startName, setStartName] = useState<string>(MONTHS[settings.startMonth - 1] ?? 'December');
-  const [earlier, setEarlier] = useState(() =>
-    settings.earlier.year === year(settings.startMonth) ? String(settings.earlier.amount) : '',
-  );
   const [submitted, setSubmitted] = useState(false);
   const amount = parseAmount(annual);
   const annualOk = amount !== null && amount > 0;
-  const earlierAmount = earlier ? parseAmount(earlier) : 0;
   const startMonth = MONTHS.findIndex((name) => name === startName) + 1;
 
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault();
     setSubmitted(true);
-    if (!annualOk || earlierAmount === null) return;
-    onSave({
-      annual: amount,
-      startMonth,
-      earlier: { year: year(startMonth), amount: earlierAmount },
-    });
+    if (!annualOk) return;
+    onSave({ annual: amount, startMonth });
   };
 
   return (
@@ -163,18 +153,6 @@ function TargetForm({ settings, year, onSave, onCancel }: TargetFormProps) {
             options={MONTHS}
             value={startName}
             onChange={(event) => setStartName(event.target.value)}
-          />
-          <TextField
-            label="Sales already made this year (₹)"
-            hint="Before this month, and not in the CRM"
-            inputMode="decimal"
-            value={earlier}
-            onChange={(event) => setEarlier(event.target.value)}
-            error={
-              submitted && earlierAmount === null
-                ? 'Enter an amount in rupees, such as 2500000'
-                : undefined
-            }
           />
         </div>
         <div className="dialog-actions">

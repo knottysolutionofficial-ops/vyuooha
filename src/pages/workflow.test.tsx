@@ -105,18 +105,19 @@ describe('posts', () => {
   it('asks about the post first, and moves a client who wants none straight to Clients', async () => {
     const user = await openDashboard();
     await go(user, /^Posts/);
-    expect(screen.getByRole('link', { name: 'To ask 2' })).toHaveAttribute('aria-current', 'page');
-    expect(screen.queryAllByRole('checkbox')).toHaveLength(0);
-    const [choice] = screen.getAllByRole('combobox', { name: /^Post choice for/ });
+    expect(screen.getByRole('link', { name: 'To do 7' })).toHaveAttribute('aria-current', 'page');
+    const choice = screen
+      .getAllByRole<HTMLSelectElement>('combobox', { name: /^Post choice for/ })
+      .find(({ value }) => value === '');
     await user.selectOptions(choice as HTMLElement, "Don't Post");
     expect(screen.getByRole('status')).toHaveTextContent('Now in Clients.');
-    expect(screen.getByRole('link', { name: 'To ask 1' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'To do 6' })).toBeInTheDocument();
   });
 
   it('opens from the dashboard and records sharing with the client', async () => {
     const user = await openDashboard();
     await user.click(screen.getByRole('link', { name: 'Posts due today: Instagram, Facebook' }));
-    expect(screen.getByRole('link', { name: 'Today 2' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'To do 7' })).toBeInTheDocument();
     const [box] = screen.getAllByRole('checkbox');
     await user.click(box as HTMLElement);
     expect(screen.getAllByRole('checkbox')[0]).toBeChecked();
