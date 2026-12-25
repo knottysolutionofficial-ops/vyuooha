@@ -3,12 +3,11 @@ import { createMockLeads } from '../data/mockLeads';
 import type { Branch, Lead } from '../types/lead';
 import { toIsoDate } from '../utils/dates';
 import { assignActualIds, nextLeadId, shiftActualIds, type OldNumbers } from '../utils/leads';
-import { billTotals } from '../billing/bill';
 import { formToLead, type LeadFormValues } from './leadForm';
-import { isConfirmed, type LeadPatch } from './workflow';
+import { settle, type LeadPatch } from './workflow';
 
 /** Change the version whenever the Lead type changes, so old saved data is ignored. */
-const STORAGE_KEY = 'vyuooha-crm-leads-v9';
+const STORAGE_KEY = 'vyuooha-crm-leads-v10';
 const OLD_NUMBERS_KEY = 'vyuooha-crm-old-tattoo-numbers';
 
 interface LeadsValue {
@@ -61,12 +60,11 @@ export function LeadsProvider({ children }: { children: ReactNode }) {
     const replaceLead = (lead: Lead) => {
       const before = leads.find((item) => item.leadId === lead.leadId) ?? lead;
       const put = (item: Lead) =>
-        setStore((current) => ({ ...current, leads: replace(current.leads, item) }));
-      put({
-        ...lead,
-        actualBudget: lead.bill ? billTotals(lead.bill).total : lead.actualBudget,
-        lastUpdated: toIsoDate(new Date()),
-      });
+        setStore((current) => ({
+          ...current,
+          leads: assignActualIds(replace(current.leads, item), current.oldNumbers),
+        }));
+      put(settle({ ...lead, lastUpdated: toIsoDate(new Date()) }));
       return () => put(before);
     };
     return {
@@ -82,15 +80,7 @@ export function LeadsProvider({ children }: { children: ReactNode }) {
         setStore({ leads: next, oldNumbers });
         return next.find((item) => item.leadId === leadId) ?? lead;
       },
-      updateLead: (lead, patch) => {
-        const today = toIsoDate(new Date());
-        const changed: Lead = { ...lead, ...patch };
-        changed.bookingConfirmedDate = isConfirmed(changed.bookingStatus)
-          ? (changed.bookingConfirmedDate ?? today)
-          : null;
-        if (changed.bookingStatus === 'Cancelled') changed.appointmentDate = null;
-        return replaceLead(changed);
-      },
+      updateLead: (lead, patch) => replaceLead({ ...lead, ...patch }),
       oldNumbers,
       setOldNumber: (branch, number) => {
         const before = oldNumbers[branch];

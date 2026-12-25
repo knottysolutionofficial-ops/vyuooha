@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createMockLeads } from '../data/mockLeads';
 import { isClient } from '../leads/workflow';
 import { addSitting, isRemoval, openSets, removeLastSitting } from '../removals/sittings';
+import { settle } from '../leads/workflow';
 import type { Lead } from '../types/lead';
 import { groupPeople, matchesSearch, visitDates } from './people';
 
@@ -41,13 +42,13 @@ describe('customers', () => {
     expect(matchesSearch(lead, '6789 0123')).toBe(false);
   });
 
-  it('is a client only once shared and uploaded, or shared when no post is wanted', () => {
+  it('is a client only once uploaded and shared, or when no post is wanted', () => {
     const with_ = (changes: Partial<Lead>) => isClient(visit('1', 'x', '', changes));
     expect(with_({ clientPostShared: true, postUploaded: false, postStatus: 'With Face' })).toBe(false);
     expect(with_({ clientPostShared: false, postUploaded: true })).toBe(false);
-    expect(with_({ clientPostShared: true, postUploaded: true })).toBe(true);
-    expect(with_({ clientPostShared: true, postUploaded: false, postStatus: "Don't Post" })).toBe(true);
-    expect(with_({ clientPostShared: true, postUploaded: true, leadStatus: 'Contacted' })).toBe(false);
+    expect(with_({ clientPostShared: true, postUploaded: true, postStatus: 'With Face' })).toBe(true);
+    expect(with_({ clientPostShared: false, postUploaded: false, postStatus: "Don't Post" })).toBe(true);
+    expect(with_({ clientPostShared: true, postUploaded: true, bookingStatus: 'Advance Received' })).toBe(false);
   });
 });
 
@@ -60,7 +61,7 @@ describe('removal sets', () => {
     const next = addSitting(lead, { set: 'Set 04', date: '2026-12-25', artist: '' }, 2000);
     expect(next).toMatchObject({ leadId: lead.leadId, set: 'Set 04' });
     expect(next.sittings).toHaveLength(4);
-    expect(next.actualBudget).toBe((lead.actualBudget ?? 0) + 2000);
+    expect(settle(next).actualBudget).toBe((lead.actualBudget ?? 0) + 2000);
     expect(next.bill?.revision).toBe(2);
     expect(removeLastSitting(next)).toMatchObject({ set: 'Set 03', sittings: lead.sittings });
   });
@@ -73,6 +74,6 @@ describe('removal sets', () => {
       { set: 'Set 04', date: '2026-12-25', artist: '' },
       2000,
     );
-    expect(next.actualBudget).toBe(7000);
+    expect(settle(next).actualBudget).toBe(7000);
   });
 });

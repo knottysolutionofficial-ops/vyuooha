@@ -7,6 +7,7 @@ import { Card } from '../components/Card';
 import { StatusBadge } from '../components/StatusBadge';
 import { useSignedInUser } from '../auth/AuthContext';
 import { useNotify } from '../layout/NoticeContext';
+import { BookAppointmentDialog } from '../leads/BookAppointmentDialog';
 import { LeadLink, serviceText, StatusCell } from '../leads/LeadCells';
 import { LeadRoute, useBackPath } from '../leads/LeadRoute';
 import { useLeads } from '../leads/LeadsContext';
@@ -44,6 +45,7 @@ function LeadView({ lead }: { lead: Lead }) {
   const person = personOf(filterByBranch(leads, me.branch), lead);
   const visits = visitDates(person.leads);
   const missing = missingForClient(lead);
+  const [booking, setBooking] = useState(false);
   const details = lead.tattooDetails;
   const totals = lead.bill && billTotals(lead.bill);
 
@@ -57,6 +59,16 @@ function LeadView({ lead }: { lead: Lead }) {
           </p>
         </div>
         <div className="title-buttons">
+          {lead.bookingStatus === 'Pending' && lead.leadStatus !== 'Lost' && (
+            <Button className="button-secondary" onClick={() => setBooking(true)}>
+              Take advance
+            </Button>
+          )}
+          {lead.bookingStatus === 'Advance Received' && !lead.bookingCompletedDate && (
+            <LeadLink lead={lead} complete section="booking" className="button button-secondary">
+              Complete
+            </LeadLink>
+          )}
           <LeadLink lead={lead} page="bill" className="button button-secondary">
             Bill
           </LeadLink>
@@ -65,6 +77,8 @@ function LeadView({ lead }: { lead: Lead }) {
           </LeadLink>
         </div>
       </div>
+
+      {booking && <BookAppointmentDialog lead={lead} onClose={() => setBooking(false)} />}
 
       <div className="charts">
         <Card title="Customer">
@@ -125,7 +139,11 @@ function LeadView({ lead }: { lead: Lead }) {
               ['Bill total', totals ? formatRupees(totals.total) : 'No bill yet'],
               ['Paid', totals && formatRupees(totals.paid)],
               ['Balance', totals && formatRupees(totals.balance)],
-              ['Shared with client', lead.clientPostShared ? 'Yes' : 'No'],
+              ['Post', lead.postStatus ?? 'Not asked yet'],
+              [
+                'Shared with client',
+                lead.postStatus === "Don't Post" ? 'Not needed' : lead.clientPostShared ? 'Yes' : 'No',
+              ],
               [
                 'Uploaded',
                 lead.postStatus === "Don't Post" ? 'Not needed' : lead.postUploaded ? 'Yes' : 'No',
@@ -183,7 +201,10 @@ function SetsCard({ lead }: { lead: RemovalLead }) {
         <p className="muted">No set done yet.</p>
       )}
       <div className="booking-actions">
-        {next && (
+        {lead.bookingStatus === 'Pending' && (
+          <p className="muted">Take the advance before the first set.</p>
+        )}
+        {next && (lead.bookingStatus === 'Advance Received' || lead.bookingStatus === 'Completed') && (
           <Button className="button-secondary button-small" onClick={() => setAdding(true)}>
             Add {next}
           </Button>

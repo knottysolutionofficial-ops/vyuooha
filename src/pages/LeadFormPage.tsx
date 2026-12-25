@@ -19,6 +19,7 @@ import {
   emptyLeadForm,
   leadToForm,
   mobileDigits,
+  paymentNeeded,
   validateLeadForm,
   visibleSections,
   type LeadFormValues,
@@ -27,13 +28,14 @@ import { LeadLink } from '../leads/LeadCells';
 import { LeadNotFound, useBackPath } from '../leads/LeadRoute';
 import { LeadSummary, type FormSection } from '../leads/LeadSummary';
 import { useLeads } from '../leads/LeadsContext';
+import { CALL_STATUSES } from '../leads/workflow';
 import { isRemoval } from '../removals/sittings';
 import {
   BOOKING_STATUSES,
   BRANCHES,
   INTEREST_LEVELS,
-  LEAD_STATUSES,
   OCCUPATIONS,
+  PAYMENT_METHODS,
   POST_STATUSES,
   SERVICES,
   SETS,
@@ -43,6 +45,7 @@ import {
 } from '../types/lead';
 import { formatDate, toIsoDate } from '../utils/dates';
 import { filterByBranch, formatTattooNumber, lastActualId } from '../utils/leads';
+import { formatRupees } from '../utils/money';
 
 type TextName = {
   [K in keyof LeadFormValues]: LeadFormValues[K] extends string ? K : never;
@@ -58,19 +61,26 @@ const SECTIONS = {
   enquiry: {
     id: 'enquiry',
     title: 'Enquiry',
-    fields: ['date', 'source', 'service', 'budget', 'executive'],
+    fields: ['date', 'source', 'service', 'set', 'budget', 'executive'],
   },
   followUp: { id: 'follow-up', title: 'Follow-up', fields: ['followUpDate'] },
   booking: {
     id: 'booking',
     title: 'Booking',
-    fields: ['bookingStatus', 'bookingConfirmedDate', 'appointmentDate', 'bookingCompletedDate', 'actualBudget'],
+    fields: [
+      'bookingStatus',
+      'bookingConfirmedDate',
+      'appointmentDate',
+      'actualBudget',
+      'paymentAmount',
+      'bookingCompletedDate',
+    ],
   },
   tattoo: { id: 'tattoo-details', title: 'Tattoo details', fields: [] },
   posts: { id: 'posts', title: 'Social media posts', fields: [] },
 } as const satisfies Record<string, FormSection>;
 
-/** /leads/new adds a lead and /leads/LD-0001 edits one. With ?complete=1 it starts as Completed. */
+/** /leads/new adds a lead and /leads/LD-0001 edits one. With ?complete=1 the booking starts as Completed. */
 export function LeadFormPage() {
   const { leadId } = useParams();
   const { leads } = useLeads();
@@ -103,23 +113,24 @@ function LeadForm({ lead }: { lead: Lead | undefined }) {
       return emptyLeadForm(today, start, defaultExecutive(start));
     }
     const saved = leadToForm(lead);
-    return params.has('complete') ? changeField(saved, 'leadStatus', 'Completed', today) : saved;
+    return params.has('complete') ? changeField(saved, 'bookingStatus', 'Completed', today) : saved;
   });
   const [submitted, setSubmitted] = useState(false);
   // A saved number stays hidden until someone asks for it
   const [showAadhaar, setShowAadhaar] = useState(!lead?.aadhaarNumber);
 
   // Errors wait for the first save, then update while typing.
-  const problems = validateLeadForm(values, today);
+  const problems = validateLeadForm(values, today, lead?.bill);
   const errors = submitted ? problems : {};
   const show = visibleSections(values);
+  const due = paymentNeeded(values, lead?.bill ?? null);
   const sections = [
     SECTIONS.customer,
     SECTIONS.enquiry,
     SECTIONS.followUp,
     SECTIONS.booking,
     ...(show.tattooDetails ? [SECTIONS.tattoo] : []),
-    ...(show.completed ? [SECTIONS.posts] : []),
+    ...(show.finished ? [SECTIONS.posts] : []),
   ];
 
   const formBranch = BRANCHES.find((item) => item === values.branch) ?? 'Coimbatore';
@@ -211,6 +222,7 @@ function LeadForm({ lead }: { lead: Lead | undefined }) {
           problems={problems}
           showProblems={submitted}
           history={history}
+          bill={lead?.bill ?? null}
         />
         <form className="lead-form" onSubmit={handleSubmit} noValidate autoComplete="off">
           <Card id={SECTIONS.customer.id} title={SECTIONS.customer.title}>
@@ -278,6 +290,7 @@ function LeadForm({ lead }: { lead: Lead | undefined }) {
                   options={SETS}
                   placeholder="Not started"
                   hint="Which removal sitting this is"
+                  required={show.finished}
                   {...text('set')}
                 />
               )}
@@ -298,7 +311,20 @@ function LeadForm({ lead }: { lead: Lead | undefined }) {
               <div className="span-all">
                 <ChoiceField label="Interest level" options={INTEREST_LEVELS} {...text('interest')} />
               </div>
-              <SelectField label="Lead status" options={LEAD_STATUSES} {...text('leadStatus')} />
+              <SelectField
+                label="Lead status"
+                hint={
+                  values.bookingStatus === 'Completed'
+                    ? 'Becomes Completed when the post is finished'
+                    : 'Appointment Booked needs an advance payment'
+                }
+                options={
+                  values.bookingStatus === 'Completed'
+                    ? [values.leadStatus]
+                    : [...CALL_STATUSES, 'Appointment Booked', 'Lost']
+                }
+                {...text('leadStatus')}
+              />
               <div>
                 <TextField
                   label="Follow-up date"
@@ -318,6 +344,7 @@ function LeadForm({ lead }: { lead: Lead | undefined }) {
             <div className="form-grid">
               <SelectField
                 label="Booking status"
+                hint="Completed means the work is done and fully paid"
                 options={BOOKING_STATUSES}
                 {...text('bookingStatus')}
               />
@@ -328,19 +355,10 @@ function LeadForm({ lead }: { lead: Lead | undefined }) {
                 {...text('artist')}
               />
               {show.booked && (
-                <TextField
-                  label="Appointment date"
-                  hint="The day the customer will come"
-                  type="date"
-                  min={values.date}
-                  {...text('appointmentDate')}
-                />
-              )}
-              {show.confirmed && (
                 <>
                   <TextField
                     label="Booked on"
-                    hint="The day the customer confirmed"
+                    hint="The day the advance was paid"
                     type="date"
                     min={values.date}
                     max={today}
@@ -348,18 +366,42 @@ function LeadForm({ lead }: { lead: Lead | undefined }) {
                     {...text('bookingConfirmedDate')}
                   />
                   <TextField
-                    label="Actual budget (₹)"
+                    label="Appointment date"
+                    hint="The day the customer will come"
+                    type="date"
+                    min={values.date}
+                    {...text('appointmentDate')}
+                  />
+                  <TextField
+                    label="Total amount (₹)"
                     hint={lead?.bill ? 'Comes from the bill' : 'Final amount told to the customer'}
                     inputMode="decimal"
+                    required
                     readOnly={Boolean(lead?.bill)}
                     {...text('actualBudget')}
                   />
                 </>
               )}
-              {show.completed && (
+              {due && (
                 <>
                   <TextField
-                    label="Booking completed"
+                    label={due.kind === 'advance' ? 'Advance received (₹)' : 'Full payment received (₹)'}
+                    hint={
+                      due.kind === 'advance'
+                        ? 'Added to the bill'
+                        : `Balance ${formatRupees(due.balance)}. Added to the bill`
+                    }
+                    inputMode="decimal"
+                    required
+                    {...text('paymentAmount')}
+                  />
+                  <SelectField label="Paid by" options={PAYMENT_METHODS} {...text('paymentMethod')} />
+                </>
+              )}
+              {show.finished && (
+                <>
+                  <TextField
+                    label="Work completed"
                     type="date"
                     min={values.date}
                     max={today}
@@ -402,12 +444,12 @@ function LeadForm({ lead }: { lead: Lead | undefined }) {
             </Card>
           )}
 
-          {show.completed && (
+          {show.finished && (
             <Card id={SECTIONS.posts.id} title={SECTIONS.posts.title}>
               <div className="form-grid">
                 <div className="span-all">
                   <ChoiceField
-                    label="Post status"
+                    label="Does the client want a post?"
                     options={POST_STATUSES}
                     {...text('postStatus')}
                   />
@@ -422,9 +464,9 @@ function LeadForm({ lead }: { lead: Lead | undefined }) {
                     <TextField label="YouTube post date" type="date" {...text('ytPostDate')} />
                     <TextField label="Main page date" type="date" {...text('mainPageDate')} />
                     <CheckboxField label="Uploaded to social media" {...check('postUploaded')} />
+                    <CheckboxField label="Post shared with client" {...check('clientPostShared')} />
                   </>
                 )}
-                <CheckboxField label="Post shared with client" {...check('clientPostShared')} />
               </div>
             </Card>
           )}

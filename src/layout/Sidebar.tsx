@@ -19,8 +19,6 @@ interface NavItem {
 const NAV_ITEMS: readonly NavItem[] = [
   { label: 'Dashboard', icon: 'dashboard', to: '/dashboard' },
   { label: 'Leads', icon: 'leads', to: '/leads' },
-  { label: 'Clients', icon: 'clients', to: '/clients' },
-  { label: 'Removals', icon: 'removals', to: '/removals' },
   {
     label: 'Follow-ups',
     icon: 'followUps',
@@ -31,9 +29,16 @@ const NAV_ITEMS: readonly NavItem[] = [
     label: 'Bookings',
     icon: 'bookings',
     to: '/bookings',
-    waiting: (stats) => stats.pendingBookings,
+    waiting: (stats) => stats.appointmentsDue,
   },
-  { label: 'Posts', icon: 'posts', to: '/posts', waiting: (stats) => stats.postsDueToday },
+  {
+    label: 'Posts',
+    icon: 'posts',
+    to: '/posts',
+    waiting: (stats) => stats.postsToAsk + stats.postsDueToday,
+  },
+  { label: 'Clients', icon: 'clients', to: '/clients' },
+  { label: 'Removals', icon: 'removals', to: '/removals' },
   { label: 'Reports', icon: 'reports', to: '/reports', adminOnly: true },
   { label: 'Users', icon: 'users', to: '/users', adminOnly: true },
 ];

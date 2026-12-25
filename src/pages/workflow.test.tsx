@@ -39,21 +39,22 @@ describe('follow-ups', () => {
 });
 
 describe('bookings', () => {
-  it('moves a booking along the board', async () => {
+  it('groups booked appointments by day', async () => {
     const user = await openDashboard();
     await go(user, /Bookings/);
     const column = (name: string) => within(screen.getByRole('region', { name }));
-    expect(column('Pending').getAllByRole('listitem')).toHaveLength(3);
-    await user.click(screen.getByRole('button', { name: 'Advance received: Janani B' }));
-    expect(column('Pending').getAllByRole('listitem')).toHaveLength(2);
-    expect(column('Advance received').getByRole('link', { name: 'Janani B' })).toBeInTheDocument();
+    expect(column('Today and earlier').getAllByRole('listitem')).toHaveLength(1);
+    expect(column('Coming up').getAllByRole('listitem')).toHaveLength(5);
+    expect(column('Balance to collect').queryAllByRole('listitem')).toHaveLength(0);
   });
 
   it('completes a booking in the form and comes back to the board', async () => {
     const user = await openDashboard();
     await go(user, /Bookings/);
     await user.click(screen.getAllByRole('link', { name: /^Complete:/ })[0] as HTMLElement);
-    expect(screen.getByLabelText('Lead status')).toHaveValue('Completed');
+    expect(screen.getByLabelText('Booking status')).toHaveValue('Completed');
+    const balance = /Balance ₹([\d,]+)/.exec(document.body.textContent ?? '')?.[1] ?? '';
+    await user.type(screen.getByLabelText('Full payment received (₹)'), balance);
     await user.click(screen.getByRole('button', { name: 'Save lead' }));
     expect(screen.getByRole('heading', { name: 'Bookings' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Completed 51' })).toBeInTheDocument();
@@ -101,6 +102,17 @@ describe('tattoo numbers', () => {
 });
 
 describe('posts', () => {
+  it('asks about the post first, and moves a client who wants none straight to Clients', async () => {
+    const user = await openDashboard();
+    await go(user, /^Posts/);
+    expect(screen.getByRole('link', { name: 'To ask 2' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.queryAllByRole('checkbox')).toHaveLength(0);
+    const [choice] = screen.getAllByRole('combobox', { name: /^Post choice for/ });
+    await user.selectOptions(choice as HTMLElement, "Don't Post");
+    expect(screen.getByRole('status')).toHaveTextContent('Now in Clients.');
+    expect(screen.getByRole('link', { name: 'To ask 1' })).toBeInTheDocument();
+  });
+
   it('opens from the dashboard and records sharing with the client', async () => {
     const user = await openDashboard();
     await user.click(screen.getByRole('link', { name: 'Posts due today: Instagram, Facebook' }));
@@ -108,6 +120,6 @@ describe('posts', () => {
     const [box] = screen.getAllByRole('checkbox');
     await user.click(box as HTMLElement);
     expect(screen.getAllByRole('checkbox')[0]).toBeChecked();
-    expect(screen.getByRole('status')).toHaveTextContent('marked as shared');
+    expect(screen.getByRole('status')).toHaveTextContent('marked as uploaded');
   });
 });

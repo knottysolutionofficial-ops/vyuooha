@@ -14,11 +14,12 @@ import {
   type Source,
   type TattooDetails,
 } from '../types/lead';
-import { isConfirmed } from '../leads/workflow';
+import { isBooked, settle } from '../leads/workflow';
 import { addDays, toIsoDate } from '../utils/dates';
 import { ARTISTS_IN, EXECUTIVES } from './staff';
 
-/** Lead status, booking status, and follow-up day counted from today. Oldest lead first. */
+/** Lead status, booking status, and follow-up day counted from today. Oldest lead first.
+    `settle` turns Completed into Post Pending where the post is not finished. */
 type Stage = readonly [LeadStatus, BookingStatus, number | null];
 
 const STAGES: readonly Stage[] = [
@@ -29,29 +30,29 @@ const STAGES: readonly Stage[] = [
   ['Completed', 'Completed', null],
   ['Lost', 'Pending', -20],
   ['Completed', 'Completed', null],
-  ['Appointment Booked', 'Confirmed', 3],
+  ['Appointment Booked', 'Advance Received', 3],
   ['Completed', 'Completed', null],
   ['Follow-up 3', 'Pending', -4],
   ['Appointment Booked', 'Advance Received', 0],
   ['Completed', 'Completed', null],
-  ['Appointment Booked', 'Confirmed', 5],
+  ['Appointment Booked', 'Advance Received', 5],
   ['Follow-up 3', 'Pending', 0],
   ['Appointment Booked', 'Advance Received', 2],
   ['Lost', 'Pending', -9],
   ['Follow-up 2', 'Pending', -2],
-  ['Appointment Booked', 'Pending', 1],
+  ['Follow-up 3', 'Pending', 1],
   ['Completed', 'Completed', null],
   ['Not Answered', 'Pending', -3],
   ['Appointment Booked', 'Advance Received', 4],
   ['Follow-up 2', 'Pending', 0],
   ['Follow-up 3', 'Pending', 1],
-  ['Appointment Booked', 'Pending', 0],
+  ['Follow-up 3', 'Pending', 0],
   ['Follow-up 1', 'Pending', -1],
   ['Follow-up 2', 'Pending', 3],
   ['Appointment Booked', 'Advance Received', 6],
   ['Follow-up 1', 'Pending', 0],
   ['Not Answered', 'Pending', 0],
-  ['Appointment Booked', 'Pending', 2],
+  ['Follow-up 3', 'Pending', 2],
   ['Contacted', 'Pending', -1],
   ['Follow-up 1', 'Pending', 2],
   ['Contacted', 'Pending', 0],
@@ -84,7 +85,7 @@ const SERVICE_CYCLE: readonly Service[] = [
 /** By position in STAGES: leads for the less common services. */
 const OTHER_SERVICES: Partial<Record<number, Service>> = {
   34: 'Birthday',
-  36: 'Removal existing',
+  36: 'Removal',
   39: 'Academy',
 };
 const BUDGETS: Record<Service, readonly number[]> = {
@@ -93,7 +94,6 @@ const BUDGETS: Record<Service, readonly number[]> = {
   Piercing: [800, 1500],
   Academy: [25000],
   Birthday: [2000],
-  'Removal existing': [5000],
 };
 const REMARKS: Record<Service, string> = {
   Tattoo: 'Shared a reference image',
@@ -101,7 +101,6 @@ const REMARKS: Record<Service, string> = {
   Piercing: 'Asked about aftercare',
   Academy: 'Asked about course dates',
   Birthday: 'Asked about a birthday offer',
-  'Removal existing': 'Wants to book the next sitting',
 };
 
 const TATTOO_DESIGNS: readonly Omit<TattooDetails, 'artist' | 'date'>[] = [
@@ -163,12 +162,12 @@ function recentSeeds(): Seed[] {
       leadStatus,
       bookingStatus,
       followUpDay,
-      confirmedDay: isConfirmed(bookingStatus) ? cycle([2, 6, 4, 1], index) - age : null,
+      confirmedDay: isBooked(bookingStatus) ? cycle([2, 6, 4, 1], index) - age : null,
       appointmentDay:
         bookingStatus === 'Completed'
           ? 7 - age
-          : leadStatus === 'Appointment Booked' && bookingStatus !== 'Pending'
-            ? (followUpDay ?? 0) + 2
+          : leadStatus === 'Appointment Booked'
+            ? followUpDay
             : null,
       completedDay: bookingStatus === 'Completed' ? 7 - age : null,
       postStatus: postDay === undefined ? null : 'With Face',
@@ -187,7 +186,7 @@ const PAST_NAMES = [
 const PAST_SOURCES: readonly Source[] = [
   'Meta', 'Google', 'Referral', 'Meta', 'Walk-in', 'WhatsApp', 'Meta', 'YouTube', 'Facebook',
 ];
-/** Days each executive usually takes to get a booking confirmed, so the delivery report has a spread. */
+/** Days each executive usually takes to get an advance, so the delivery report has a spread. */
 const CONFIRM_DAYS: Record<string, readonly number[]> = {
   'Executive Coimbatore': [2, 5, 9, 1],
   'Executive Coimbatore SPL': [0, 3, 6],
@@ -249,11 +248,12 @@ export function createMockLeads(today: Date): Lead[] {
   const day = (offset: number) => toIsoDate(addDays(today, offset));
   const seeds = [...recentSeeds(), ...pastSeeds()].sort((a, b) => b.age - a.age);
 
-  return seeds.map((seed, position): Lead => {
+  const leads = seeds.map((seed, position): Lead => {
     const { index, age, service, leadStatus, bookingStatus, mobile, postDay } = seed;
     const branch = branchFor(index);
     const budget = cycle(BUDGETS[service], index);
     const completed = bookingStatus === 'Completed';
+    const booked = isBooked(bookingStatus);
     const completedDate = seed.completedDay === null ? null : day(seed.completedDay);
     const artist = cycle(ARTISTS_IN[branch], index);
 
@@ -278,19 +278,19 @@ export function createMockLeads(today: Date): Lead[] {
       artist,
       starRating: completed ? 4 + (index % 2) : null,
       occupation: cycle(OCCUPATIONS, index),
-      actualBudget: completed ? seed.actualBudget : null,
+      actualBudget: booked ? seed.actualBudget : null,
       postStatus: seed.postStatus,
       igFbPostDate: postDay === null ? null : day(postDay),
       ytPostDate: null,
       mainPageDate: null,
       clientPostShared: postDay !== null && postDay < 0,
       postUploaded: postDay !== null && postDay < 0,
-      bill: completedDate
+      bill: booked
         ? {
             items: [
               {
                 description: seed.set ? `${service}, ${seed.set}` : service,
-                date: completedDate,
+                date: completedDate ?? day(seed.appointmentDay ?? 0),
                 price: seed.actualBudget,
                 discount: 0,
               },
@@ -298,8 +298,9 @@ export function createMockLeads(today: Date): Lead[] {
             offerPercent: 0,
             payments: [
               {
-                date: completedDate,
-                amount: seed.actualBudget,
+                date: completedDate ?? day(seed.confirmedDay ?? 0),
+                // Booked leads have paid about a third in advance
+                amount: completed ? seed.actualBudget : Math.ceil(seed.actualBudget / 300) * 100,
                 method: cycle(PAYMENT_METHODS, index),
               },
             ],
@@ -322,7 +323,6 @@ export function createMockLeads(today: Date): Lead[] {
             : null,
         };
       case 'Removal':
-      case 'Removal existing':
         return {
           ...base,
           service,
@@ -341,4 +341,5 @@ export function createMockLeads(today: Date): Lead[] {
         return { ...base, service, set: null, actualId: null, tattooDetails: null };
     }
   });
+  return leads.map(settle);
 }

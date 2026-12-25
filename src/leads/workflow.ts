@@ -1,4 +1,5 @@
-import type { BookingStatus, IsoDate, Lead, LeadStatus } from '../types/lead';
+import { amountsOf } from '../billing/bill';
+import type { IsoDate, Lead, LeadStatus } from '../types/lead';
 import { needsFollowUp } from '../utils/leads';
 
 /** The fields that the Follow-ups, Bookings and Posts pages change without opening the form. */
@@ -12,11 +13,85 @@ export type LeadPatch = Partial<
     | 'actualBudget'
     | 'followUpDate'
     | 'remarks'
+    | 'postStatus'
+    | 'igFbPostDate'
+    | 'ytPostDate'
+    | 'mainPageDate'
     | 'clientPostShared'
     | 'postUploaded'
     | 'bill'
   >
 >;
+
+/* The order every lead goes through */
+
+/** Statuses for a lead that is still being called. Staff choose these themselves. */
+export const CALL_STATUSES = [
+  'New',
+  'Contacted',
+  'Follow-up 1',
+  'Follow-up 2',
+  'Follow-up 3',
+  'Not Answered',
+] as const satisfies readonly LeadStatus[];
+
+export const isCallStatus = (status: string) => CALL_STATUSES.some((item) => item === status);
+
+/** What is left to do about the post. Someone who does not want one has nothing left. */
+export function missingForPost(
+  lead: Pick<Lead, 'clientPostShared' | 'postUploaded'> & { postStatus: string | null },
+): string[] {
+  if (!lead.postStatus) return ['Ask about the post'];
+  if (lead.postStatus === "Don't Post") return [];
+  return [
+    ...(lead.postUploaded ? [] : ['Upload to social media']),
+    ...(lead.clientPostShared ? [] : ['Share with client']),
+  ];
+}
+
+/** Works out both statuses from what has really happened. Every saved change goes through this.
+    An advance books the appointment. Finished work with nothing left to pay completes the booking.
+    The post then completes the lead, which makes the customer a client. */
+export function settle(lead: Lead): Lead {
+  const { total, paid, balance } = amountsOf(lead);
+  const settled = { ...lead, actualBudget: lead.bill ? total : lead.actualBudget };
+
+  if (lead.bookingStatus === 'Cancelled' || (lead.leadStatus === 'Lost' && paid > 0)) {
+    return {
+      ...settled,
+      leadStatus: 'Lost',
+      bookingStatus: 'Cancelled',
+      bookingConfirmedDate: null,
+      appointmentDate: null,
+      bookingCompletedDate: null,
+    };
+  }
+  if (paid <= 0 && !lead.bookingCompletedDate) {
+    return {
+      ...settled,
+      leadStatus: isCallStatus(lead.leadStatus) || lead.leadStatus === 'Lost' ? lead.leadStatus : 'Contacted',
+      bookingStatus: 'Pending',
+      bookingConfirmedDate: null,
+      appointmentDate: null,
+    };
+  }
+  const bookingConfirmedDate =
+    lead.bookingConfirmedDate ?? lead.bill?.payments[0]?.date ?? lead.bookingCompletedDate;
+  if (!lead.bookingCompletedDate || balance > 0) {
+    return {
+      ...settled,
+      leadStatus: 'Appointment Booked',
+      bookingStatus: 'Advance Received',
+      bookingConfirmedDate,
+    };
+  }
+  return {
+    ...settled,
+    leadStatus: missingForPost(lead).length === 0 ? 'Completed' : 'Post Pending',
+    bookingStatus: 'Completed',
+    bookingConfirmedDate,
+  };
+}
 
 /* Follow-ups */
 
@@ -39,7 +114,8 @@ export function byFollowUpPriority(a: Lead, b: Lead): number {
 }
 
 export const CALL_OUTCOMES = ['No answer', 'Call again', 'Booked', 'Not interested'] as const;
-export type CallOutcome = (typeof CALL_OUTCOMES)[number];
+/** Booked is not here, because it needs an advance: see BookAppointmentDialog. */
+export type CallOutcome = Exclude<(typeof CALL_OUTCOMES)[number], 'Booked'>;
 
 /** New > Contacted > Follow-up 1 > 2 > 3, then it stays at 3. */
 const NEXT_STEP: Partial<Record<LeadStatus, LeadStatus>> = {
@@ -51,14 +127,21 @@ const NEXT_STEP: Partial<Record<LeadStatus, LeadStatus>> = {
 };
 
 function statusAfterCall(status: LeadStatus, outcome: CallOutcome): LeadStatus {
-  if (outcome === 'Booked') return 'Appointment Booked';
   if (outcome === 'Not interested') return 'Lost';
   if (outcome === 'No answer' && status === 'New') return 'Not Answered';
   if (outcome === 'No answer' && status === 'Not Answered') return 'Not Answered';
   return NEXT_STEP[status] ?? status;
 }
 
-/** What one call changes. The remark ends with the date, as in the sheet: "No answer 25.12.26". */
+/** The remarks with one more line. It ends with the date, as in the sheet: "No answer 25.12.26". */
+export function addRemark(lead: Lead, what: string, note: string, today: IsoDate): string {
+  const [year = '', month = '', day = ''] = today.split('-');
+  const text = note.trim() ? `${what}: ${note.trim()}` : what;
+  const remark = `${text} ${day}.${month}.${year.slice(2)}`;
+  return lead.remarks ? `${lead.remarks}\n${remark}` : remark;
+}
+
+/** What one call changes. */
 export function logCall(
   lead: Lead,
   outcome: CallOutcome,
@@ -66,14 +149,11 @@ export function logCall(
   note: string,
   today: IsoDate,
 ): LeadPatch {
-  const [year = '', month = '', day = ''] = today.split('-');
-  const text = note.trim() ? `${outcome}: ${note.trim()}` : outcome;
-  const remark = `${text} ${day}.${month}.${year.slice(2)}`;
   const lost = outcome === 'Not interested';
   return {
     leadStatus: statusAfterCall(lead.leadStatus, outcome),
     followUpDate: lost ? null : nextDate,
-    remarks: lead.remarks ? `${lead.remarks}\n${remark}` : remark,
+    remarks: addRemark(lead, outcome, note, today),
     ...(lost ? { bookingStatus: 'Cancelled' as const } : {}),
   };
 }
@@ -84,50 +164,47 @@ export function lastRemark(lead: Lead): string {
 
 /* Bookings */
 
-/** A booking counts as converted from Confirmed on. Cancelling it takes that back. */
-export function isConfirmed(status: string): boolean {
-  return status === 'Confirmed' || status === 'Completed';
-}
+/** A lead becomes a booking when the advance is paid. */
+export const isBooked = (status: string) =>
+  status === 'Advance Received' || status === 'Completed';
 
-/** Every lead starts as Pending, so a pending one is a booking only with an appointment. */
-export function isBooking(lead: Lead): boolean {
-  return lead.bookingStatus !== 'Pending' || lead.leadStatus === 'Appointment Booked';
-}
+export type BookingStage = 'due' | 'upcoming' | 'balance';
 
-export const ACTIVE_BOOKINGS = [
-  { status: 'Pending', title: 'Pending', next: 'Advance Received', action: 'Advance received' },
-  /** Confirming asks for dates and the amount, so it opens a dialog. */
-  { status: 'Advance Received', title: 'Advance received', next: 'Confirmed', action: 'Confirm' },
-  /** Completing needs more details, so it opens the form. */
-  { status: 'Confirmed', title: 'Confirmed', next: null, action: 'Complete' },
-] as const satisfies readonly {
-  status: BookingStatus;
-  title: string;
-  next: BookingStatus | null;
-  action: string;
-}[];
+export const BOOKING_STAGES: readonly { stage: BookingStage; title: string }[] = [
+  { stage: 'due', title: 'Today and earlier' },
+  { stage: 'upcoming', title: 'Coming up' },
+  { stage: 'balance', title: 'Balance to collect' },
+];
+
+/** Which column an open booking belongs in, or null when it is not open. */
+export function bookingStage(lead: Lead, today: IsoDate): BookingStage | null {
+  if (lead.bookingStatus !== 'Advance Received') return null;
+  if (lead.bookingCompletedDate) return 'balance';
+  return lead.appointmentDate && lead.appointmentDate <= today ? 'due' : 'upcoming';
+}
 
 /* Clients */
 
-/** What still has to happen before a completed lead moves to Clients. Empty when it is there. */
+/** What still has to happen before a lead moves to Clients. Empty when it is there. */
 export function missingForClient(lead: Lead): string[] {
-  if (lead.leadStatus !== 'Completed') return ['Complete the work'];
-  return [
-    ...(lead.clientPostShared ? [] : ['Share with client']),
-    // Someone who does not want a post has nothing to upload
-    ...(lead.postUploaded || lead.postStatus === "Don't Post" ? [] : ['Upload to social media']),
-  ];
+  if (!isBooked(lead.bookingStatus)) return ['Book with an advance'];
+  if (lead.bookingStatus !== 'Completed') {
+    return [lead.bookingCompletedDate ? 'Collect the balance' : 'Finish the work and take full payment'];
+  }
+  return missingForPost(lead);
 }
 
 export const isClient = (lead: Lead) => missingForClient(lead).length === 0;
 
 /* Posts */
 
-export type PostView = 'plan' | 'today' | 'upcoming' | 'past';
+export type PostView = 'ask' | 'plan' | 'today' | 'upcoming' | 'past' | 'done';
 
-/** Which post list a lead belongs in, or null when there is nothing to post. */
+/** Which post list a lead belongs in, or null while the work is not finished and paid. */
 export function postView(lead: Lead, today: IsoDate): PostView | null {
-  if (lead.leadStatus !== 'Completed' || lead.postStatus === "Don't Post") return null;
+  if (lead.bookingStatus !== 'Completed') return null;
+  if (!lead.postStatus) return 'ask';
+  if (isClient(lead)) return 'done';
   if (!lead.igFbPostDate) return 'plan';
   if (lead.igFbPostDate === today) return 'today';
   return lead.igFbPostDate > today ? 'upcoming' : 'past';

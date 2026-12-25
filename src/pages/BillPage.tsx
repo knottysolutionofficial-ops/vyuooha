@@ -20,6 +20,7 @@ import { useNotify } from '../layout/NoticeContext';
 import { LeadLink } from '../leads/LeadCells';
 import { LeadRoute, useBackPath } from '../leads/LeadRoute';
 import { useLeads } from '../leads/LeadsContext';
+import { settle } from '../leads/workflow';
 import { PAYMENT_METHODS, type Lead } from '../types/lead';
 import { toIsoDate } from '../utils/dates';
 import { formatRupees } from '../utils/money';
@@ -61,10 +62,21 @@ function BillEditor({ lead }: { lead: Lead }) {
     updateLead(lead, { bill });
     setDraft(billToDraft({ ...lead, bill }, today));
     setSubmitted(false);
+    const { bookingStatus } = settle({ ...lead, bill });
+    const moved =
+      bookingStatus === lead.bookingStatus
+        ? ''
+        : bookingStatus === 'Completed'
+          ? ' Fully paid, so the booking is Completed.'
+          : bookingStatus === 'Pending'
+            ? ' Nothing is paid now, so the appointment is no longer booked.'
+            : lead.bookingStatus === 'Pending'
+              ? ' The advance is paid, so the appointment is booked.'
+              : ' A balance is left, so the booking is open again.';
     notify(
       lead.bill && bill.revision > lead.bill.revision
-        ? 'Bill saved. The bill given earlier is no longer valid, so give the new one.'
-        : 'Bill saved.',
+        ? `Bill saved. The bill given earlier is no longer valid, so give the new one.${moved}`
+        : `Bill saved.${moved}`,
     );
   };
 

@@ -9,7 +9,7 @@ import { useLayout } from '../layout/AppLayout';
 import { LeadActions } from '../leads/LeadActions';
 import { ContactCell, CustomerCell, serviceText, StatusCell } from '../leads/LeadCells';
 import { useLeads } from '../leads/LeadsContext';
-import { INTEREST_LEVELS, LEAD_STATUSES, SERVICES, type Lead } from '../types/lead';
+import { INTEREST_LEVELS, LEAD_STATUSES, SERVICES, SETS, type Lead } from '../types/lead';
 import { formatDate } from '../utils/dates';
 import { filterByBranch } from '../utils/leads';
 
@@ -37,6 +37,7 @@ export function LeadsPage() {
       const next = withoutPages(params);
       if (event.target.value) next.set(name, event.target.value);
       else next.delete(name);
+      if (next.get('service') !== 'Removal') next.delete('set');
       setParams(next, { replace: true });
     },
   });
@@ -44,10 +45,16 @@ export function LeadsPage() {
   const status = filter('status');
   const service = filter('service');
   const interest = filter('interest');
+  const set = filter('set');
 
   const text = search.value.trim().toLowerCase();
   const digits = text.replace(/\s/g, '');
-  const shown = filterByBranch(leads, branch)
+  const inBranch = filterByBranch(leads, branch);
+  /** Finished leads live in Clients. Searching or choosing Completed still finds them here. */
+  const withClients = text !== '' || status.value === 'Completed';
+  const clientCount = inBranch.filter((lead) => lead.leadStatus === 'Completed').length;
+  const shown = inBranch
+    .filter((lead) => withClients || lead.leadStatus !== 'Completed')
     .filter(
       (lead) =>
         (!text ||
@@ -56,6 +63,7 @@ export function LeadsPage() {
           lead.mobile.replace(/\s/g, '').includes(digits)) &&
         (!status.value || lead.leadStatus === status.value) &&
         (!service.value || lead.service === service.value) &&
+        (!set.value || lead.set === set.value) &&
         (!interest.value || lead.interest === interest.value),
     )
     .reverse(); // newest first
@@ -65,14 +73,17 @@ export function LeadsPage() {
       <div className="page-title page-title-actions">
         <div>
           <h1>Leads</h1>
-          <p>{place}</p>
+          <p>
+            {place}.{' '}
+            {clientCount > 0 && <Link to="/clients">{clientCount} completed are in Clients</Link>}
+          </p>
         </div>
         <Link to="/leads/new" className="button">
           Add lead
         </Link>
       </div>
 
-      <Card title="All leads" description={`${shown.length} shown`}>
+      <Card title={withClients ? 'All leads' : 'Open leads'} description={`${shown.length} shown`}>
         <div className="form-grid filters">
           <TextField label="Search" type="search" placeholder="Name, mobile or lead ID" {...search} />
           <SelectField
@@ -82,6 +93,9 @@ export function LeadsPage() {
             {...status}
           />
           <SelectField label="Service" options={SERVICES} placeholder="All services" {...service} />
+          {service.value === 'Removal' && (
+            <SelectField label="Set" options={SETS} placeholder="All sets" {...set} />
+          )}
           <SelectField
             label="Interest"
             options={INTEREST_LEVELS}

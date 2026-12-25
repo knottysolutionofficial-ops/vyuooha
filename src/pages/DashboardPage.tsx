@@ -72,21 +72,21 @@ export function DashboardPage() {
           to="/posts?view=today"
         />
         <StatCard
-          label="Pending bookings"
-          value={stats.pendingBookings}
-          hint="No advance yet"
+          label="Appointments booked"
+          value={stats.booked}
+          hint="Advance paid"
           to="/bookings"
         />
         <StatCard
-          label="Advance received"
-          value={stats.advanceReceived}
-          hint="To confirm"
-          to="/bookings"
+          label="Post pending"
+          value={stats.postPending}
+          hint="Paid in full"
+          to="/posts?view=ask"
         />
         <StatCard
           label="Completed"
           value={stats.completed}
-          hint="Finished work"
+          hint="Work done, fully paid"
           to="/bookings?view=completed"
         />
       </dl>

@@ -20,8 +20,10 @@ describe('dashboard numbers', () => {
       dueToday: 8,
       overdue: 5,
       postsDueToday: 2,
-      pendingBookings: 3,
-      advanceReceived: 4,
+      booked: 6,
+      appointmentsDue: 1,
+      postsToAsk: 2,
+      postPending: 8,
       completed: 50,
     });
   });
@@ -54,7 +56,7 @@ describe('dashboard numbers', () => {
 });
 
 describe('business rules', () => {
-  const isDoneTattoo = (lead: Lead) => lead.service === 'Tattoo' && lead.leadStatus === 'Completed';
+  const isDoneTattoo = (lead: Lead) => lead.service === 'Tattoo' && lead.bookingStatus === 'Completed';
   const idsOf = (items: readonly Lead[]) =>
     items
       .flatMap((lead) =>
@@ -90,7 +92,7 @@ describe('business rules', () => {
     if (!booked) throw new Error('No booked Ramnad tattoo in the fake leads');
     const before = leads.map((lead): Lead => {
       if (lead.leadId === booked.leadId) {
-        return { ...lead, leadStatus: 'Completed', bookingCompletedDate: today };
+        return { ...lead, bookingStatus: 'Completed', bookingCompletedDate: today };
       }
       return lead.service === 'Tattoo' && lead.branch === 'Ramanathapuram' && lead.actualId === 11
         ? { ...lead, actualId: 50 }
@@ -116,7 +118,7 @@ describe('business rules', () => {
         expect(lead.clientPostShared).toBe(false);
         continue;
       }
-      expect(lead.leadStatus).toBe('Completed');
+      expect(lead.bookingStatus).toBe('Completed');
       expect(lead.igFbPostDate >= (lead.bookingCompletedDate ?? '9999')).toBe(true);
     }
   });
@@ -126,7 +128,7 @@ describe('lead form values', () => {
   it('opens and saves every fake lead without changing it', () => {
     for (const lead of leads) {
       const values = leadToForm(lead);
-      expect(validateLeadForm(values, today)).toEqual({});
+      expect(validateLeadForm(values, today, lead.bill)).toEqual({});
       expect(formToLead(values, lead.leadId, lead, lead.lastUpdated)).toEqual(lead);
     }
   });

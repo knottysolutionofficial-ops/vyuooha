@@ -9,20 +9,25 @@ const go = (user: User, page: string) =>
   );
 
 describe('clients', () => {
-  it('moves a completed lead to Clients once it is shared and uploaded', async () => {
+  it('moves a paid lead to Clients once the post is uploaded and shared', async () => {
     const user = await openLeads();
     await fillNewLead(user, 'Piercing');
-    await user.selectOptions(screen.getByLabelText('Lead status'), 'Completed');
+    await user.type(screen.getByLabelText('Budget (₹)'), '1000');
+    await user.selectOptions(screen.getByLabelText('Booking status'), 'Completed');
+    await user.type(screen.getByLabelText('Full payment received (₹)'), '1000');
     await save(user);
     await go(user, 'Clients');
     const search = () => screen.getByLabelText('Search');
     await user.type(search(), '9000012345');
-    expect(screen.getByRole('link', { name: 'Clients 0' })).toBeInTheDocument();
-    await user.click(screen.getByRole('link', { name: 'Share or upload left 1' }));
-    await user.click(screen.getByRole('checkbox', { name: 'Shared with Test Customer' }));
+    expect(screen.getByText('No clients match.')).toBeInTheDocument();
+    await user.click(screen.getByRole('link', { name: /more waiting in Posts/ }));
+    await user.selectOptions(screen.getByLabelText('Post choice for Test Customer'), 'With Face');
+    await user.click(screen.getByRole('link', { name: /^No date/ }));
     await user.click(screen.getByRole('checkbox', { name: 'Uploaded for Test Customer' }));
+    await user.click(screen.getByRole('checkbox', { name: 'Shared with Test Customer' }));
     expect(screen.getByRole('status')).toHaveTextContent('Now in Clients.');
-    await user.click(screen.getByRole('link', { name: 'Clients 1' }));
+    await go(user, 'Clients');
+    await user.type(search(), '9000012345');
     const row = screen.getByRole('link', { name: 'Test Customer' }).closest('tr') as HTMLElement;
     expect(within(row).getAllByRole('cell')[3]).toHaveTextContent('1');
   });
@@ -50,7 +55,9 @@ describe('removals', () => {
     await user.type(screen.getByLabelText('Search'), '90000 00005');
     await user.click(screen.getByRole('button', { name: 'Add Set 04 for Praveen Raj' }));
     await user.type(screen.getByLabelText('Price (₹)'), '2000');
+    await user.type(screen.getByLabelText('Paid now (₹)'), '500');
     await user.click(screen.getByRole('button', { name: 'Save set' }));
+    expect(screen.getByRole('status')).toHaveTextContent('Balance ₹1,500.');
     expect(screen.getByRole('button', { name: 'Add Set 05 for Praveen Raj' })).toBeInTheDocument();
     await user.click(screen.getByRole('link', { name: 'Bill for Praveen Raj' }));
     expect(screen.getByLabelText('Name of service 2')).toHaveValue('Removal, Set 04');
@@ -59,8 +66,17 @@ describe('removals', () => {
     await go(user, 'Leads');
     await user.click(screen.getByRole('link', { name: 'Add lead' }));
     await user.type(screen.getByLabelText('Mobile'), '9000000005');
-    await choose(user, 'Removal existing');
+    await choose(user, 'Removal');
     expect(screen.getByRole('link', { name: 'Add the next set there' })).toBeInTheDocument();
+  });
+
+  it('filters by the last set done', async () => {
+    const user = await openDashboard();
+    await go(user, 'Removals');
+    await user.selectOptions(screen.getByLabelText('Last set done'), 'Set 03');
+    const rows = within(screen.getByRole('table', { name: 'Removal customers' })).getAllByRole('row');
+    expect(rows).toHaveLength(2);
+    expect(rows[1]).toHaveTextContent('Praveen Raj');
   });
 });
 
@@ -83,6 +99,7 @@ describe('billing', () => {
     expect(screen.getByLabelText('Amount of payment 1')).toHaveValue('3600');
     await user.click(screen.getByRole('button', { name: 'Save bill' }));
     expect(screen.getByRole('button', { name: 'Print bill' })).toBeEnabled();
+    expect(screen.getByRole('status')).toHaveTextContent('the appointment is booked');
 
     await user.click(screen.getByRole('button', { name: 'Add another service' }));
     await user.type(screen.getByLabelText('Name of service 2'), 'Second tattoo');

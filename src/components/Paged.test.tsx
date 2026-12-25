@@ -21,7 +21,7 @@ describe('pages of a list', () => {
     const [view] = table().getAllByTitle('View');
     await user.click(view as HTMLElement);
     await user.click(screen.getByRole('link', { name: 'Back' }));
-    expect(screen.getByText('21–40 of 88')).toBeInTheDocument();
+    expect(screen.getByText('21–40 of 46')).toBeInTheDocument();
     await user.selectOptions(screen.getByLabelText('Branch'), 'Coimbatore');
     expect(screen.getByText(/^1–20 of/)).toBeInTheDocument();
   });

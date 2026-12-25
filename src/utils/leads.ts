@@ -11,8 +11,14 @@ export interface DashboardStats {
   dueToday: number;
   overdue: number;
   postsDueToday: number;
-  pendingBookings: number;
-  advanceReceived: number;
+  /** Advance paid, work not finished or a balance left */
+  booked: number;
+  /** Booked appointments whose day has come */
+  appointmentsDue: number;
+  /** Clients still to be asked whether they want a post */
+  postsToAsk: number;
+  /** Paid in full, but the post is not finished */
+  postPending: number;
   completed: number;
 }
 
@@ -25,9 +31,9 @@ export function filterByBranch(leads: readonly Lead[], branch: BranchFilter): Le
   return leads.filter((lead) => branch === 'All' || lead.branch === branch);
 }
 
-/** Completed and lost leads no longer need a follow-up. */
+/** Leads with finished work and lost leads no longer need a follow-up. */
 export function needsFollowUp(lead: Lead): boolean {
-  return lead.leadStatus !== 'Completed' && lead.leadStatus !== 'Lost';
+  return !lead.bookingCompletedDate && lead.leadStatus !== 'Lost';
 }
 
 export function followUpsDueOn(leads: readonly Lead[], day: IsoDate): Lead[] {
@@ -48,7 +54,7 @@ export function nextLeadId(leads: readonly Lead[]): string {
 
 /** Only completed tattoos count towards a branch's running total. */
 function isCompletedTattoo(lead: Lead): lead is Extract<Lead, { service: 'Tattoo' }> {
-  return lead.service === 'Tattoo' && lead.leadStatus === 'Completed';
+  return lead.service === 'Tattoo' && lead.bookingStatus === 'Completed';
 }
 
 /** The last number each branch reached on paper, or null while nobody has entered it. */
@@ -106,12 +112,19 @@ export function getDashboardStats(leads: readonly Lead[], today: IsoDate): Dashb
     newLeads: count((lead) => lead.leadStatus === 'New'),
     dueToday: followUpsDueOn(leads, today).length,
     overdue: overdueFollowUps(leads, today).length,
-    postsDueToday: count((lead) => lead.igFbPostDate === today),
-    // Every lead starts as Pending, so only those with an appointment count as bookings.
-    pendingBookings: count(
-      (lead) => lead.leadStatus === 'Appointment Booked' && lead.bookingStatus === 'Pending',
+    postsDueToday: count(
+      (lead) => lead.leadStatus === 'Post Pending' && lead.igFbPostDate === today,
     ),
-    advanceReceived: count((lead) => lead.bookingStatus === 'Advance Received'),
+    booked: count((lead) => lead.bookingStatus === 'Advance Received'),
+    appointmentsDue: count(
+      (lead) =>
+        lead.bookingStatus === 'Advance Received' &&
+        !lead.bookingCompletedDate &&
+        lead.appointmentDate !== null &&
+        lead.appointmentDate <= today,
+    ),
+    postsToAsk: count((lead) => lead.bookingStatus === 'Completed' && lead.postStatus === null),
+    postPending: count((lead) => lead.leadStatus === 'Post Pending'),
     completed: count((lead) => lead.bookingStatus === 'Completed'),
   };
 }

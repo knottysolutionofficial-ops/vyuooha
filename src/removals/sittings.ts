@@ -1,10 +1,10 @@
-import { SETS, type Lead, type RemovalSet, type Sitting } from '../types/lead';
-import { billTotals, reviseBill } from '../billing/bill';
+import { SETS, type Lead, type Payment, type RemovalSet, type Sitting } from '../types/lead';
+import { reviseBill, withPayment } from '../billing/bill';
 
-export type RemovalLead = Extract<Lead, { service: 'Removal' | 'Removal existing' }>;
+export type RemovalLead = Extract<Lead, { service: 'Removal' }>;
 
 export function isRemoval(lead: Lead): lead is RemovalLead {
-  return lead.service === 'Removal' || lead.service === 'Removal existing';
+  return lead.service === 'Removal';
 }
 
 /** Adds a sitting, or replaces the one already saved for that set. */
@@ -21,15 +21,26 @@ export function openSets({ set, sittings }: RemovalLead): readonly RemovalSet[] 
   return set ? SETS.slice(SETS.indexOf(set)) : SETS;
 }
 
-/** Saves the next set on the same lead, with its price as a new line on the same bill. */
-export function addSitting(lead: RemovalLead, sitting: Sitting, price: number): RemovalLead {
+/** Saves the next set on the same lead, with its price as a new line on the same bill.
+    `settle` then decides whether money is still due. */
+export function addSitting(
+  lead: RemovalLead,
+  sitting: Sitting,
+  price: number,
+  payment?: Payment,
+): RemovalLead {
   const changed: RemovalLead = {
     ...lead,
     set: sitting.set,
     sittings: withSitting(lead.sittings, sitting),
+    bookingCompletedDate: lead.bookingCompletedDate ?? sitting.date,
   };
-  if (price === 0) return changed;
+  if (price > 0) changed.bill = billWithSet(lead, sitting, price);
+  if (payment) changed.bill = withPayment(changed, payment);
+  return changed;
+}
 
+function billWithSet(lead: RemovalLead, sitting: Sitting, price: number) {
   const item = {
     description: `${lead.service}, ${sitting.set}`,
     date: sitting.date,
@@ -50,12 +61,16 @@ export function addSitting(lead: RemovalLead, sitting: Sitting, price: number): 
         ]
       : [];
   const bill = lead.bill ?? { items: earlier, offerPercent: 0, payments: [] };
-  const next = reviseBill(lead.bill, { ...bill, items: [...bill.items, item] });
-  return { ...changed, bill: next, actualBudget: billTotals(next).total };
+  return reviseBill(lead.bill, { ...bill, items: [...bill.items, item] });
 }
 
 /** Takes back the last set. Its price stays on the bill, because it may already be paid. */
 export function removeLastSitting(lead: RemovalLead): RemovalLead {
   const sittings = lead.sittings.slice(0, -1);
-  return { ...lead, sittings, set: sittings.at(-1)?.set ?? null };
+  return {
+    ...lead,
+    sittings,
+    set: sittings.at(-1)?.set ?? null,
+    bookingCompletedDate: sittings.length > 0 ? lead.bookingCompletedDate : null,
+  };
 }

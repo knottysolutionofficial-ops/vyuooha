@@ -105,7 +105,7 @@ describe('delivery', () => {
       budget: 700,
       actualBudget: null,
       leadStatus: 'Appointment Booked',
-      bookingStatus: 'Confirmed',
+      bookingStatus: 'Advance Received',
       bookingConfirmedDate: '2026-12-06',
       bookingCompletedDate: null,
     });

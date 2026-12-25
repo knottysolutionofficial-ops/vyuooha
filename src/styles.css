@@ -1077,6 +1077,13 @@ a.nav-item:not(.active):hover {
   gap: 12px;
   margin-bottom: 8px;
 }
+.select-inline {
+  display: inline-grid;
+  width: 170px;
+}
+.select-inline select {
+  width: 100%;
+}
 .booking-actions {
   display: flex;
   flex-wrap: wrap;

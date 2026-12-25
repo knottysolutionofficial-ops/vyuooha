@@ -1,12 +1,19 @@
 # Vyuooha Tattoo Studio CRM
 
-Login, Dashboard, Leads, Clients, Removals, Billing, Follow-ups, Bookings, Posts and Reports with fake data. There is no backend yet:
+Login, Dashboard, Leads, Follow-ups, Bookings, Billing, Posts, Clients, Removals and Reports with fake data. There is no backend yet:
 saved leads stay in the browser tab and go back to the fake ones when it is closed.
 
     npm install
     npm run dev        # then open the address it prints
     npm test
     npm run build
+
+Every lead goes through the same order, and `settle` in `src/leads/workflow.ts` works out its status:
+
+1. Calls: New, Contacted, Follow-up 1 to 3
+2. Appointment Booked: only once an advance is on the bill
+3. Post Pending: the work is done and the bill is fully paid, so the booking is Completed
+4. Completed: the post is uploaded and shared, or the client wants no post. The customer is now in Clients
 
 Log in as `admin`, `cbe`, `cbespl` or `ramnad` with any password of 6 or more characters, until an
 admin sets their password on the Users page. Users added there log in with the password given. Roles only change what the screens show: the backend must

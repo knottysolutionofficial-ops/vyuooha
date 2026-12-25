@@ -71,7 +71,7 @@ export function worksIn(leads: readonly Lead[], period: Period): Lead[] {
     );
 }
 
-/** Leads converted in the period: their booking was confirmed, and not cancelled since. */
+/** Leads converted in the period: their advance came, and the booking was not cancelled since. */
 export function conversionsIn(leads: readonly Lead[], period: Period): Lead[] {
   return leads.filter((lead) => within(lead.bookingConfirmedDate, period));
 }
@@ -87,7 +87,7 @@ export const quotedAmount = (leads: readonly Lead[]) =>
 export interface Outcomes {
   total: number;
   completed: number;
-  /** Not finished yet: Pending, Advance Received or Confirmed */
+  /** Not finished yet: Pending or Advance Received */
   pending: number;
   cancelled: number;
   /** Counted from the lead status, so a lost lead is usually a cancelled booking too */
@@ -100,7 +100,7 @@ export function outcomesOf(leads: readonly Lead[]): Outcomes {
   return {
     total: leads.length,
     completed: having('Completed'),
-    pending: having('Pending', 'Advance Received', 'Confirmed'),
+    pending: having('Pending', 'Advance Received'),
     cancelled: having('Cancelled'),
     lost: leads.filter((lead) => lead.leadStatus === 'Lost').length,
   };
@@ -112,7 +112,7 @@ export function changePercent(current: number, previous: number): number | null 
   return ((current - previous) / previous) * 100;
 }
 
-/* OTD delivery: days from the enquiry to the confirmed booking */
+/* OTD delivery: days from the enquiry to the advance payment */
 
 export function deliveryDays(lead: Lead): number | null {
   return lead.bookingConfirmedDate ? daysBetween(lead.date, lead.bookingConfirmedDate) : null;
@@ -137,11 +137,11 @@ export interface Delivery {
   average: number | null;
   fastest: number | null;
   slowest: number | null;
-  /** Share confirmed within the target, 0 to 100 */
+  /** Share booked within the target, 0 to 100 */
   onTimePercent: number | null;
   /** Rupees, from bookingValue */
   value: number;
-  /** Leads not confirmed or lost, already waiting longer than the target */
+  /** Leads not booked or lost, already waiting longer than the target */
   openLate: number;
 }
 

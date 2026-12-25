@@ -6,6 +6,7 @@ import { TextField } from '../components/TextField';
 import { useNotify } from '../layout/NoticeContext';
 import type { Lead } from '../types/lead';
 import { addDays, formatDate, toIsoDate } from '../utils/dates';
+import { BookAppointmentDialog } from './BookAppointmentDialog';
 import { useLeads } from './LeadsContext';
 import { CALL_OUTCOMES, lastRemark, logCall } from './workflow';
 
@@ -18,10 +19,11 @@ export function LogCallDialog({ lead, onClose }: { lead: Lead; onClose: () => vo
   const [nextDate, setNextDate] = useState(() => toIsoDate(addDays(new Date(), 1)));
   const [note, setNote] = useState('');
   const [submitted, setSubmitted] = useState(false);
+  const [booking, setBooking] = useState(false);
 
   const today = toIsoDate(new Date());
   const outcome = CALL_OUTCOMES.find((item) => item === outcomeText);
-  const needsDate = outcome !== 'Not interested';
+  const needsDate = outcome !== 'Not interested' && outcome !== 'Booked';
   const dateError = !nextDate
     ? 'Choose the next follow-up date'
     : nextDate < today
@@ -34,12 +36,18 @@ export function LogCallDialog({ lead, onClose }: { lead: Lead; onClose: () => vo
     event.preventDefault();
     setSubmitted(true);
     if (!outcome || (needsDate && dateError)) return;
+    if (outcome === 'Booked') {
+      setBooking(true);
+      return;
+    }
     const patch = logCall(lead, outcome, nextDate, note, today);
     const undo = updateLead(lead, patch);
     const next = patch.followUpDate ? ` Next follow-up ${formatDate(patch.followUpDate)}.` : '';
     notify(`${lead.customerName} is now ${patch.leadStatus}.${next}`, undo);
     onClose();
   };
+
+  if (booking) return <BookAppointmentDialog lead={lead} callNote={note} onClose={onClose} />;
 
   return (
     <dialog ref={dialog} className="dialog" aria-labelledby="log-call-title" onClose={onClose}>
@@ -54,7 +62,8 @@ export function LogCallDialog({ lead, onClose }: { lead: Lead; onClose: () => vo
         <ChoiceField
           label="Outcome"
           name="outcome"
-          options={CALL_OUTCOMES}
+          // Someone who has paid the advance is booked already
+          options={CALL_OUTCOMES.filter((item) => item !== 'Booked' || lead.bookingStatus === 'Pending')}
           required
           value={outcomeText}
           onChange={(event) => setOutcome(event.target.value)}
@@ -84,7 +93,7 @@ export function LogCallDialog({ lead, onClose }: { lead: Lead; onClose: () => vo
           <Button className="button-secondary" onClick={onClose}>
             Cancel
           </Button>
-          <Button type="submit">Save call</Button>
+          <Button type="submit">{outcome === 'Booked' ? 'Next: advance payment' : 'Save call'}</Button>
         </div>
       </form>
     </dialog>

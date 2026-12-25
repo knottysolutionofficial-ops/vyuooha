@@ -45,8 +45,11 @@ describe('saving leads', () => {
     const user = await openLeads();
     await fillNewLead(user, 'Tattoo');
     expect(screen.queryByRole('heading', { name: 'Tattoo details' })).not.toBeInTheDocument();
-    await user.selectOptions(screen.getByLabelText('Lead status'), 'Completed');
-    expect(screen.getByLabelText('Booking status')).toHaveValue('Completed');
+    await user.type(screen.getByLabelText('Budget (₹)'), '4000');
+    await user.selectOptions(screen.getByLabelText('Booking status'), 'Completed');
+    expect(screen.getByLabelText('Lead status')).toHaveValue('Post Pending');
+    await user.type(screen.getByLabelText('Full payment received (₹)'), '4000');
+    await choose(user, 'Without Face');
     await user.type(screen.getByLabelText('Tattoo type'), 'Mandala');
     await user.click(screen.getByLabelText('Post shared with client'));
     await save(user);

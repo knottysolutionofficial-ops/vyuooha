@@ -139,7 +139,8 @@ export function OverallReport(props: ReportProps) {
         {metric('Lead lost', 'lost', true)}
       </dl>
       <p className="muted report-note">
-        Counts leads by enquiry date. Pending includes Advance Received and Confirmed.
+        Counts leads by enquiry date. Completed means paid in full. Pending includes
+        booked appointments.
       </p>
       <ReportTable
         title="Service performance"
@@ -177,7 +178,7 @@ export function OverallReport(props: ReportProps) {
   );
 }
 
-export function WorkReport({ leads, period, previous, previousLabel, today }: ReportProps) {
+export function WorkReport({ leads, period, previous, previousLabel }: ReportProps) {
   const works = worksIn(leads, period);
   const before = worksIn(leads, previous);
   const averageOf = (list: readonly Lead[]) =>
@@ -193,9 +194,8 @@ export function WorkReport({ leads, period, previous, previousLabel, today }: Re
     })
     .sort((a, b) => b.amount - a.amount);
 
-  /** The date it went out, once that day has come. */
   const postedOn = (lead: Lead) =>
-    lead.igFbPostDate && lead.igFbPostDate <= today ? lead.igFbPostDate : null;
+    lead.postUploaded ? (lead.igFbPostDate ?? 'Posted') : 'Not posted';
   const branchOf = (lead: Lead) => lead.branch;
 
   return (
@@ -304,10 +304,10 @@ export function WorkReport({ leads, period, previous, previousLabel, today }: Re
           { header: 'Face', value: (lead) => lead.postStatus },
           {
             header: 'Posted',
-            value: (lead) => postedOn(lead) ?? 'Not posted',
+            value: postedOn,
             render: (lead) => {
-              const date = postedOn(lead);
-              return date ? formatDate(date) : 'Not posted';
+              const { postUploaded, igFbPostDate } = lead;
+              return postUploaded && igFbPostDate ? formatDate(igFbPostDate) : postedOn(lead);
             },
           },
         ]}
@@ -341,9 +341,9 @@ export function AmountReport(props: ReportProps) {
           format={formatRupees}
         />
         <Metric
-          label="Value of completed leads"
-          now={quotedAmount(now.filter((lead) => lead.leadStatus === 'Completed'))}
-          before={quotedAmount(before.filter((lead) => lead.leadStatus === 'Completed'))}
+          label="Value of completed work"
+          now={quotedAmount(now.filter((lead) => lead.bookingStatus === 'Completed'))}
+          before={quotedAmount(before.filter((lead) => lead.bookingStatus === 'Completed'))}
           beforeLabel={previousLabel}
           format={formatRupees}
         />
@@ -397,7 +397,7 @@ export function DeliveryReport(props: DeliveryReportProps) {
           }}
         />
         <p className="muted">
-          Days from the enquiry to the confirmed booking, for bookings confirmed in this period. On
+          Days from the enquiry to the advance payment, for advances paid in this period. On
           time means within the target. Cancelled bookings are left out.
         </p>
       </div>
@@ -430,8 +430,8 @@ export function DeliveryReport(props: DeliveryReportProps) {
         ]}
       />
       <p className="muted report-note">
-        Booking value is the actual budget, or the first budget while that is not entered. Open past target counts leads not yet confirmed or lost that have waited longer than
-        the target. They do not lower the on-time share until they are confirmed, so read both.
+        Booking value is the actual budget, or the first budget while that is not entered. Open past target counts leads not yet booked or lost that have waited longer than
+        the target. They do not lower the on-time share until they are booked, so read both.
       </p>
       <MatrixTable
         title="How fast leads were converted"
@@ -460,7 +460,7 @@ export function DeliveryReport(props: DeliveryReportProps) {
           { header: 'Service', value: serviceOf },
           { header: 'Enquiry', value: (lead) => lead.date, render: (lead) => formatDate(lead.date) },
           {
-            header: 'Confirmed',
+            header: 'Advance paid',
             value: (lead) => lead.bookingConfirmedDate,
             render: (lead) => formatDate(lead.bookingConfirmedDate ?? lead.date),
           },

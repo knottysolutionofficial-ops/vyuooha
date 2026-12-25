@@ -1,6 +1,4 @@
-import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Button } from '../components/Button';
 import { Card } from '../components/Card';
 import { DataTable, type Column } from '../components/DataTable';
 import { Paged } from '../components/Paged';
@@ -8,15 +6,14 @@ import { StatusBadge } from '../components/StatusBadge';
 import { ViewTabs } from '../components/ViewTabs';
 import { useLayout } from '../layout/AppLayout';
 import { useNotify } from '../layout/NoticeContext';
-import { ConfirmBookingDialog } from '../leads/ConfirmBookingDialog';
 import { LeadActions } from '../leads/LeadActions';
 import { ContactCell, CustomerCell, LeadLink, serviceText } from '../leads/LeadCells';
 import { useLeads } from '../leads/LeadsContext';
 import { TattooNumberCard } from '../leads/TattooNumberCard';
-import { ACTIVE_BOOKINGS, isBooking, type LeadPatch } from '../leads/workflow';
-import { bookingValue } from '../reports/report';
+import { BOOKING_STAGES, bookingStage } from '../leads/workflow';
+import { amountsOf } from '../billing/bill';
 import { BRANCHES, type BookingStatus, type Lead } from '../types/lead';
-import { formatDate } from '../utils/dates';
+import { formatDate, toIsoDate } from '../utils/dates';
 import { filterByBranch, formatTattooNumber } from '../utils/leads';
 import { formatRupees } from '../utils/money';
 
@@ -42,6 +39,7 @@ const COMPLETED_COLUMNS: readonly Column<Lead>[] = [
     header: 'Rating',
     render: (lead) => (lead.starRating === null ? 'Not rated' : `${lead.starRating} of 5`),
   },
+  { header: 'Lead status', render: (lead) => <StatusBadge status={lead.leadStatus} /> },
   { header: 'Actions', render: (lead) => <LeadActions lead={lead} /> },
 ];
 
@@ -61,32 +59,35 @@ export function BookingsPage() {
   const { leads, updateLead } = useLeads();
   const notify = useNotify();
   const [params] = useSearchParams();
-  const [confirming, setConfirming] = useState<Lead | null>(null);
+  const today = toIsoDate(new Date());
   const view = params.get('view');
   const current = view === 'completed' || view === 'cancelled' ? view : 'active';
 
-  const bookings = filterByBranch(leads, branch).filter(isBooking);
+  const bookings = filterByBranch(leads, branch);
   const withStatus = (status: BookingStatus) =>
     bookings.filter((lead) => lead.bookingStatus === status);
   const completed = withStatus('Completed').sort((a, b) =>
     (b.bookingCompletedDate ?? '').localeCompare(a.bookingCompletedDate ?? ''),
   );
   const cancelled = withStatus('Cancelled').reverse();
-  const activeCount = ACTIVE_BOOKINGS.reduce((sum, { status }) => sum + withStatus(status).length, 0);
+  const active = withStatus('Advance Received');
 
-  const move = (lead: Lead, patch: LeadPatch, message: string) =>
-    notify(`${lead.customerName}: ${message}`, updateLead(lead, patch));
+  const cancel = (lead: Lead) =>
+    notify(
+      `${lead.customerName}: booking cancelled and lead marked Lost. The advance stays on the bill, so remove it there if you gave it back.`,
+      updateLead(lead, { bookingStatus: 'Cancelled', followUpDate: null }),
+    );
 
   return (
     <>
       <div className="page-title">
         <h1>Bookings</h1>
-        <p>{place}</p>
+        <p>{place}. Booked once the advance is paid, completed once everything is paid.</p>
       </div>
       <ViewTabs
         label="Booking lists"
         tabs={[
-          { view: 'active', label: 'Active', count: activeCount },
+          { view: 'active', label: 'Active', count: active.length },
           { view: 'completed', label: 'Completed', count: completed.length },
           { view: 'cancelled', label: 'Cancelled', count: cancelled.length },
         ]}
@@ -95,26 +96,28 @@ export function BookingsPage() {
 
       {current === 'active' && (
         <div className="board">
-          {ACTIVE_BOOKINGS.map(({ status, title, next, action }) => {
+          {BOOKING_STAGES.map(({ stage, title }) => {
             // Nearest appointment first, then those without one
-            const items = withStatus(status).sort((a, b) =>
-              (a.appointmentDate ?? '9999').localeCompare(b.appointmentDate ?? '9999'),
-            );
-            const total = items.reduce((sum, lead) => sum + bookingValue(lead), 0);
+            const items = active
+              .filter((lead) => bookingStage(lead, today) === stage)
+              .sort((a, b) =>
+                (a.appointmentDate ?? '9999').localeCompare(b.appointmentDate ?? '9999'),
+              );
+            const left = items.reduce((sum, lead) => sum + amountsOf(lead).balance, 0);
             return (
-              <section key={status} className="board-column" aria-label={title}>
+              <section key={stage} className="board-column" aria-label={title}>
                 <header>
                   <h2>
                     {title} <span className="count">{items.length}</span>
                   </h2>
-                  <p>{formatRupees(total)}</p>
+                  <p>{formatRupees(left)} to collect</p>
                 </header>
                 {items.length === 0 && <p className="empty">No bookings here.</p>}
                 <Paged
                   items={items}
                   label={title}
                   size={COLUMN_SIZE}
-                  param={`page-${status.toLowerCase().replace(' ', '-')}`}
+                  param={`page-${stage}`}
                 >
                   {(visible) => (
                     <ul>
@@ -122,10 +125,14 @@ export function BookingsPage() {
                         <li key={lead.leadId} className="booking">
                           <div className="booking-top">
                             <CustomerCell lead={lead} />
-                            <strong>{formatRupees(bookingValue(lead))}</strong>
+                            <strong>{formatRupees(amountsOf(lead).total)}</strong>
                           </div>
                           <p>{serviceText(lead)}</p>
                           <p className="muted">{lead.artist || 'No artist chosen'}</p>
+                          <p>
+                            Paid {formatRupees(amountsOf(lead).paid)}, balance{' '}
+                            {formatRupees(amountsOf(lead).balance)}
+                          </p>
                           <p>
                             {lead.appointmentDate
                               ? `Appointment ${formatDate(lead.appointmentDate)}`
@@ -134,57 +141,37 @@ export function BookingsPage() {
                           {lead.bookingConfirmedDate && (
                             <p className="muted">Booked on {formatDate(lead.bookingConfirmedDate)}</p>
                           )}
-                          <p className="muted">
-                            {lead.followUpDate
-                              ? `Follow-up ${formatDate(lead.followUpDate)}`
-                              : 'No follow-up date'}
-                          </p>
                           <div className="booking-actions">
-                            {next ? (
-                              <Button
-                                className="button-secondary button-small"
-                                aria-label={`${action}: ${lead.customerName}`}
-                                onClick={() =>
-                                  next === 'Confirmed'
-                                    ? setConfirming(lead)
-                                    : move(
-                                        lead,
-                                        { bookingStatus: next, leadStatus: 'Appointment Booked' },
-                                        `booking is now ${next}.`,
-                                      )
-                                }
+                            {stage === 'balance' ? (
+                              <LeadLink
+                                lead={lead}
+                                page="bill"
+                                className="button button-secondary button-small"
+                                label={`Take payment: ${lead.customerName}`}
                               >
-                                {action}
-                              </Button>
+                                Take payment
+                              </LeadLink>
                             ) : (
                               <LeadLink
                                 lead={lead}
                                 complete
                                 section="booking"
                                 className="button button-secondary button-small"
-                                label={`${action}: ${lead.customerName}`}
+                                label={`Complete: ${lead.customerName}`}
                               >
-                                {action}
+                                Complete
                               </LeadLink>
                             )}
-                            <button
-                              type="button"
-                              className="text-button"
-                              aria-label={`Cancel booking: ${lead.customerName}`}
-                              onClick={() =>
-                                move(
-                                  lead,
-                                  {
-                                    bookingStatus: 'Cancelled',
-                                    leadStatus: 'Lost',
-                                    followUpDate: null,
-                                  },
-                                  'booking cancelled and lead marked Lost.',
-                                )
-                              }
-                            >
-                              Cancel booking
-                            </button>
+                            {stage !== 'balance' && (
+                              <button
+                                type="button"
+                                className="text-button"
+                                aria-label={`Cancel booking: ${lead.customerName}`}
+                                onClick={() => cancel(lead)}
+                              >
+                                Cancel booking
+                              </button>
+                            )}
                           </div>
                         </li>
                       ))}
@@ -218,9 +205,6 @@ export function BookingsPage() {
             emptyMessage="No completed bookings yet."
           />
         </Card>
-      )}
-      {confirming && (
-        <ConfirmBookingDialog lead={confirming} onClose={() => setConfirming(null)} />
       )}
       {current === 'cancelled' && (
         <Card title="Cancelled">

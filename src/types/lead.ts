@@ -14,10 +14,11 @@ export const SERVICES = [
   'Removal',
   'Academy',
   'Birthday',
-  'Removal existing',
 ] as const;
 /** How likely the lead is to book. The enquiry form calls this "Lead Status". */
 export const INTEREST_LEVELS = ['Hot', 'Warm', 'Cold'] as const;
+/** From Appointment Booked on, `settle` in leads/workflow.ts works the status out from the money and
+    the post, so nobody can skip a step. */
 export const LEAD_STATUSES = [
   'New',
   'Contacted',
@@ -25,14 +26,15 @@ export const LEAD_STATUSES = [
   'Follow-up 2',
   'Follow-up 3',
   'Appointment Booked',
+  'Post Pending',
   'Completed',
   'Lost',
   'Not Answered',
 ] as const;
+/** Advance Received is a booked appointment. Completed means the work is done and fully paid. */
 export const BOOKING_STATUSES = [
   'Pending',
   'Advance Received',
-  'Confirmed',
   'Completed',
   'Cancelled',
 ] as const;
@@ -129,14 +131,14 @@ type ServiceFields =
   | {
       service: 'Tattoo';
       set: null;
-      /** The branch's running count of tattoos done, shown as CBE-1251. Null until the lead is completed,
+      /** The branch's running count of tattoos done, shown as CBE-1251. Null until the booking is completed,
           and while the branch's last number on paper is unknown. Only assignActualIds in utils/leads.ts sets it, so no two leads in a branch share a number. */
       actualId: number | null;
-      /** Null until the lead is completed. */
+      /** Null until the work is done. */
       tattooDetails: TattooDetails | null;
     }
   | {
-      service: 'Removal' | 'Removal existing';
+      service: 'Removal';
       /** The sitting: "Set 01", "Set 02" and so on. Null until the first one is booked. */
       set: RemovalSet | null;
       /** Every finished sitting, in order. The next one is added to the same lead. */
@@ -169,10 +171,12 @@ interface LeadBase {
   interest: InterestLevel | null;
   leadStatus: LeadStatus;
   bookingStatus: BookingStatus;
-  /** The day the lead was converted. Only for Confirmed and Completed bookings. */
+  /** The day the lead was converted, which is the day the advance came. Null until then. */
   bookingConfirmedDate: IsoDate | null;
   /** The day the customer is booked to come in. Null until it is fixed. */
   appointmentDate: IsoDate | null;
+  /** The day the work was done. When a later service leaves a balance, the booking goes back to
+      Advance Received but keeps this date. */
   bookingCompletedDate: IsoDate | null;
   remarks: string;
   /** Empty until one is chosen */
@@ -180,9 +184,10 @@ interface LeadBase {
   /** 1 to 5, once the work is completed */
   starRating: number | null;
   occupation: Occupation | null;
-  /** The final amount told to the customer, in rupees. Known once the booking is confirmed.
+  /** The final amount told to the customer, in rupees. Known once the appointment is booked.
       A lead with a bill always has the bill's total here. */
   actualBudget: number | null;
+  /** What the client said about posting. Null until they are asked. */
   postStatus: PostStatus | null;
   /** The day the post should go on Instagram and Facebook */
   igFbPostDate: IsoDate | null;

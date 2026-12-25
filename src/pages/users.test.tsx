@@ -40,7 +40,7 @@ describe('users', () => {
     expect(screen.queryByRole('link', { name: 'Users' })).not.toBeInTheDocument();
     expect(screen.queryByLabelText('Branch')).not.toBeInTheDocument();
     await user.click(screen.getByRole('link', { name: 'Leads' }));
-    expect(screen.getByText('34 shown')).toBeInTheDocument();
+    expect(screen.getByText('18 shown')).toBeInTheDocument();
     await user.click(screen.getByRole('link', { name: 'Add lead' }));
     expect(screen.getByLabelText('Executive')).toHaveValue('Test Person');
   });

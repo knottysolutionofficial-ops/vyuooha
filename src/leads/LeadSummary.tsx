@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import { StatusBadge } from '../components/StatusBadge';
-import { INTEREST_LEVELS, LEAD_STATUSES, type Lead } from '../types/lead';
+import { INTEREST_LEVELS, LEAD_STATUSES, type Bill, type Lead } from '../types/lead';
 import { formatDate } from '../utils/dates';
 import { requiredFields, type LeadFormErrors, type LeadFormValues } from './leadForm';
 
@@ -19,6 +19,7 @@ interface LeadSummaryProps {
   showProblems: boolean;
   /** Other leads with the same mobile number. */
   history: readonly Lead[];
+  bill: Bill | null;
 }
 
 /** Follows the form as it is filled in: who the lead is, what is left, and links to each section. */
@@ -28,8 +29,9 @@ export function LeadSummary({
   problems,
   showProblems,
   history,
+  bill,
 }: LeadSummaryProps) {
-  const required = requiredFields(values);
+  const required = requiredFields(values, bill);
   const done = required.filter((name) => !problems[name]).length;
   const name = values.customerName.trim();
   const interest = INTEREST_LEVELS.find((level) => level === values.interest);

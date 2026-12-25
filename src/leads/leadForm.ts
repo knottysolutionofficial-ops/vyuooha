@@ -4,18 +4,22 @@ import {
   INTEREST_LEVELS,
   LEAD_STATUSES,
   OCCUPATIONS,
+  PAYMENT_METHODS,
   POST_STATUSES,
   SERVICES,
   SETS,
   SOURCES,
+  type Bill,
   type Branch,
   type IsoDate,
   type Lead,
   type Sitting,
 } from '../types/lead';
-import { billTotals } from '../billing/bill';
+import { formatRupees } from '../utils/money';
+import { billTotals, withPayment } from '../billing/bill';
 import { withSitting } from '../removals/sittings';
-import { isConfirmed } from './workflow';
+import { serviceText } from './serviceText';
+import { isBooked, isCallStatus, missingForPost, settle } from './workflow';
 
 /** What the form holds while someone types. Text stays text until it is saved. */
 export interface LeadFormValues {
@@ -42,6 +46,9 @@ export interface LeadFormValues {
   appointmentDate: string;
   bookingCompletedDate: string;
   actualBudget: string;
+  /** Money taken while filling in the form. Saving adds it to the bill. */
+  paymentAmount: string;
+  paymentMethod: string;
   starRating: string;
   tattooType: string;
   designDescription: string;
@@ -86,6 +93,8 @@ export function emptyLeadForm(today: IsoDate, branch: Branch, executive: string)
     appointmentDate: '',
     bookingCompletedDate: '',
     actualBudget: '',
+    paymentAmount: '',
+    paymentMethod: 'Cash',
     starRating: '',
     tattooType: '',
     designDescription: '',
@@ -128,6 +137,8 @@ export function leadToForm(lead: Lead): LeadFormValues {
     appointmentDate: lead.appointmentDate ?? '',
     bookingCompletedDate: lead.bookingCompletedDate ?? '',
     actualBudget: lead.actualBudget === null ? '' : String(lead.actualBudget),
+    paymentAmount: '',
+    paymentMethod: 'Cash',
     starRating: lead.starRating === null ? '' : String(lead.starRating),
     tattooType: details?.tattooType ?? '',
     designDescription: details?.designDescription ?? '',
@@ -152,34 +163,64 @@ export function changeField<K extends keyof LeadFormValues>(
   today: IsoDate,
 ): LeadFormValues {
   const next = { ...values, [name]: value };
-  if ((name === 'leadStatus' || name === 'bookingStatus') && value === 'Completed') {
-    next.leadStatus = 'Completed';
-    next.bookingStatus = 'Completed';
-    next.bookingCompletedDate ||= today;
+  if (name === 'leadStatus') {
+    if (value === 'Appointment Booked') next.bookingStatus = 'Advance Received';
+    else if (value !== 'Lost') next.bookingStatus = 'Pending';
+    else if (isBooked(values.bookingStatus)) next.bookingStatus = 'Cancelled';
   }
-  if (isConfirmed(next.bookingStatus) && !isConfirmed(values.bookingStatus)) {
-    next.bookingConfirmedDate ||= today;
+  if (name === 'bookingStatus') {
+    if (value === 'Advance Received') next.leadStatus = 'Appointment Booked';
+    else if (value === 'Cancelled') next.leadStatus = 'Lost';
+    else if (!isCallStatus(values.leadStatus)) next.leadStatus = 'Contacted';
+  }
+  if (next.bookingStatus !== values.bookingStatus) {
+    next.bookingCompletedDate =
+      next.bookingStatus === 'Completed' ? values.bookingCompletedDate || today : '';
+    if (isBooked(next.bookingStatus)) {
+      next.bookingConfirmedDate ||= today;
+      next.actualBudget ||= values.budget;
+    }
+  }
+  if (next.bookingStatus === 'Completed') {
+    next.leadStatus = missingForPost(next).length === 0 ? 'Completed' : 'Post Pending';
   }
   return next;
 }
 
 /** Which conditional parts of the form apply. Saving drops whatever is hidden. */
 export function visibleSections(values: LeadFormValues) {
-  const completed = values.leadStatus === 'Completed';
+  const booked = isBooked(values.bookingStatus);
+  // Work with a balance left is not Completed, but its details stay
+  const finished =
+    values.bookingStatus === 'Completed' || (booked && values.bookingCompletedDate !== '');
   return {
-    set: values.service === 'Removal' || values.service === 'Removal existing',
-    booked:
-      values.bookingStatus !== 'Cancelled' &&
-      (values.bookingStatus !== 'Pending' || values.leadStatus === 'Appointment Booked'),
-    confirmed: isConfirmed(values.bookingStatus),
-    completed,
-    postDates: completed && values.postStatus !== "Don't Post",
-    tattooDetails: completed && values.service === 'Tattoo',
+    set: values.service === 'Removal',
+    booked,
+    finished,
+    postDates: finished && values.postStatus !== '' && values.postStatus !== "Don't Post",
+    tattooDetails: finished && values.service === 'Tattoo',
   };
 }
 
+/** The payment the chosen booking status needs, or null when enough is paid already.
+    Booking needs an advance. Completing needs everything that is left. */
+export function paymentNeeded(
+  values: LeadFormValues,
+  bill: Bill | null,
+): { kind: 'advance' | 'full'; balance: number } | null {
+  const total = parseAmount(values.actualBudget) ?? 0;
+  const { paid, balance } = bill ? billTotals(bill) : { paid: 0, balance: total };
+  if (values.bookingStatus === 'Advance Received' && paid <= 0) return { kind: 'advance', balance };
+  if (values.bookingStatus === 'Completed' && balance > 0) return { kind: 'full', balance };
+  return null;
+}
+
 /** The fields that must be filled in, given what the form is showing. */
-export function requiredFields(values: LeadFormValues): (keyof LeadFormValues)[] {
+export function requiredFields(
+  values: LeadFormValues,
+  bill: Bill | null,
+): (keyof LeadFormValues)[] {
+  const { booked, finished, set } = visibleSections(values);
   return [
     'customerName',
     'mobile',
@@ -188,8 +229,10 @@ export function requiredFields(values: LeadFormValues): (keyof LeadFormValues)[]
     'source',
     'service',
     'executive',
-    ...(visibleSections(values).confirmed ? (['bookingConfirmedDate'] as const) : []),
-    ...(visibleSections(values).completed ? (['bookingCompletedDate'] as const) : []),
+    ...(set && finished ? (['set'] as const) : []),
+    ...(booked ? (['bookingConfirmedDate', 'actualBudget'] as const) : []),
+    ...(paymentNeeded(values, bill) ? (['paymentAmount'] as const) : []),
+    ...(finished ? (['bookingCompletedDate'] as const) : []),
   ];
 }
 
@@ -208,9 +251,13 @@ export function parseAmount(value: string): number | null {
 }
 
 /** Errors in the order the fields appear, so the first key is the first field to fix. */
-export function validateLeadForm(values: LeadFormValues, today: IsoDate): LeadFormErrors {
+export function validateLeadForm(
+  values: LeadFormValues,
+  today: IsoDate,
+  bill: Bill | null = null,
+): LeadFormErrors {
   const errors: LeadFormErrors = {};
-  const { booked, confirmed, completed } = visibleSections(values);
+  const { booked, finished, set } = visibleSections(values);
   const badMobile = 'Enter a 10-digit mobile number';
   const badAmount = 'Enter an amount in rupees, such as 2500';
 
@@ -224,41 +271,50 @@ export function validateLeadForm(values: LeadFormValues, today: IsoDate): LeadFo
   if (!values.source) errors.source = 'Choose a source';
   if (!values.date) errors.date = 'Choose the enquiry date';
   else if (values.date > today) errors.date = 'The enquiry date cannot be in the future';
+  if (set && finished && !values.set) errors.set = 'Choose the set that was done';
   if (values.budget && parseAmount(values.budget) === null) errors.budget = badAmount;
   if (!values.executive) errors.executive = 'Choose an executive';
   if (values.followUpDate && values.followUpDate < values.date) {
     errors.followUpDate = 'The follow-up cannot be before the enquiry date';
   }
-  if (completed !== (values.bookingStatus === 'Completed')) {
-    errors.bookingStatus = 'Lead status and booking status must both be Completed, or neither';
+  if (values.bookingStatus === 'Pending' && bill && billTotals(bill).paid > 0) {
+    errors.bookingStatus = 'Money is already paid, so choose Advance Received or Cancelled';
   }
-  if (confirmed) {
-    if (!values.bookingConfirmedDate) errors.bookingConfirmedDate = 'Choose the confirmed date';
+  if (booked) {
+    if (!values.bookingConfirmedDate) errors.bookingConfirmedDate = 'Choose the day they booked';
     else if (values.bookingConfirmedDate > today) {
-      errors.bookingConfirmedDate = 'The confirmed date cannot be in the future';
+      errors.bookingConfirmedDate = 'This cannot be in the future';
     } else if (values.bookingConfirmedDate < values.date) {
-      errors.bookingConfirmedDate = 'The booking cannot be confirmed before the enquiry date';
+      errors.bookingConfirmedDate = 'The booking cannot come before the enquiry date';
     } else if (
-      completed &&
+      finished &&
       values.bookingCompletedDate &&
       values.bookingConfirmedDate > values.bookingCompletedDate
     ) {
-      errors.bookingConfirmedDate = 'The booking cannot be confirmed after the work was completed';
+      errors.bookingConfirmedDate = 'The booking cannot come after the work was completed';
     }
   }
   if (booked && values.appointmentDate && values.appointmentDate < values.date) {
     errors.appointmentDate = 'The appointment cannot be before the enquiry date';
   }
-  if (completed) {
+  if (booked && parseAmount(values.actualBudget) === null) errors.actualBudget = badAmount;
+  const due = paymentNeeded(values, bill);
+  if (due && !errors.actualBudget) {
+    const amount = parseAmount(values.paymentAmount);
+    if (due.kind === 'advance') {
+      if (!amount) errors.paymentAmount = 'An appointment is booked only after an advance. Enter what they paid';
+      else if (amount > due.balance) errors.paymentAmount = 'This is more than the total amount';
+    } else if (amount !== due.balance) {
+      errors.paymentAmount = `The balance is ${formatRupees(due.balance)}. Work is completed only after full payment`;
+    }
+  }
+  if (finished) {
     if (!values.bookingCompletedDate) errors.bookingCompletedDate = 'Choose the completion date';
     else if (values.bookingCompletedDate > today) {
       errors.bookingCompletedDate = 'The completion date cannot be in the future';
     } else if (values.bookingCompletedDate < values.date) {
       errors.bookingCompletedDate = 'The work cannot be completed before the enquiry date';
     }
-  }
-  if (confirmed && values.actualBudget && parseAmount(values.actualBudget) === null) {
-    errors.actualBudget = badAmount;
   }
   return errors;
 }
@@ -277,7 +333,7 @@ function formatMobile(value: string): string {
   return `${digits.slice(0, 5)} ${digits.slice(5)}`;
 }
 
-/** Builds the lead from a form that has passed validateLeadForm.
+/** Builds the lead from a form that has passed validateLeadForm, with any new payment on its bill.
     A new completed tattoo gets its actualId afterwards, from assignActualIds. */
 export function formToLead(
   values: LeadFormValues,
@@ -285,9 +341,36 @@ export function formToLead(
   existing: Lead | undefined,
   today: IsoDate,
 ): Lead {
+  const lead = leadFrom(values, leadId, existing, today);
+  const finishedOn = lead.bookingCompletedDate;
+  if (lead.bill && existing && finishedOn && !existing.bookingCompletedDate) {
+    // The bill was started with the advance, before the work date and the removal set were certain
+    const [first, ...others] = lead.bill.items;
+    if (first) {
+      const untouched = first.description === serviceText(existing);
+      const description = untouched ? serviceText(lead) : first.description;
+      lead.bill = { ...lead.bill, items: [{ ...first, description, date: finishedOn }, ...others] };
+    }
+  }
+  if (paymentNeeded(values, lead.bill)) {
+    lead.bill = withPayment(lead, {
+      date: finishedOn ?? values.bookingConfirmedDate,
+      amount: parseAmount(values.paymentAmount) ?? 0,
+      method: oneOf(PAYMENT_METHODS, values.paymentMethod) ?? 'Cash',
+    });
+  }
+  return settle(lead);
+}
+
+function leadFrom(
+  values: LeadFormValues,
+  leadId: string,
+  existing: Lead | undefined,
+  today: IsoDate,
+): Lead {
   const show = visibleSections(values);
   const service = must(oneOf(SERVICES, values.service), 'service');
-  const completedDate = show.completed ? values.bookingCompletedDate : null;
+  const completedDate = show.finished ? values.bookingCompletedDate : null;
   const mobile = formatMobile(values.mobile);
 
   const base = {
@@ -304,23 +387,23 @@ export function formToLead(
     interest: oneOf(INTEREST_LEVELS, values.interest),
     leadStatus: must(oneOf(LEAD_STATUSES, values.leadStatus), 'leadStatus'),
     bookingStatus: must(oneOf(BOOKING_STATUSES, values.bookingStatus), 'bookingStatus'),
-    bookingConfirmedDate: show.confirmed ? values.bookingConfirmedDate : null,
+    bookingConfirmedDate: show.booked ? values.bookingConfirmedDate : null,
     appointmentDate: show.booked ? values.appointmentDate || null : null,
     bookingCompletedDate: completedDate,
     remarks: values.remarks.trim(),
     artist: values.artist,
-    starRating: show.completed && values.starRating ? Number(values.starRating) : null,
+    starRating: show.finished && values.starRating ? Number(values.starRating) : null,
     occupation: oneOf(OCCUPATIONS, values.occupation),
     actualBudget: existing?.bill
       ? billTotals(existing.bill).total
-      : show.confirmed
+      : show.booked
         ? parseAmount(values.actualBudget)
         : null,
-    postStatus: show.completed ? oneOf(POST_STATUSES, values.postStatus) : null,
+    postStatus: show.finished ? oneOf(POST_STATUSES, values.postStatus) : null,
     igFbPostDate: show.postDates ? values.igFbPostDate || null : null,
     ytPostDate: show.postDates ? values.ytPostDate || null : null,
     mainPageDate: show.postDates ? values.mainPageDate || null : null,
-    clientPostShared: show.completed && values.clientPostShared,
+    clientPostShared: show.postDates && values.clientPostShared,
     postUploaded: show.postDates && values.postUploaded,
     bill: existing?.bill ?? null,
     branch: must(oneOf(BRANCHES, values.branch), 'branch'),
@@ -347,12 +430,15 @@ export function formToLead(
             }
           : null,
       };
-    case 'Removal':
-    case 'Removal existing': {
+    case 'Removal': {
       const set = oneOf(SETS, values.set);
       const before: Sitting[] = existing && 'sittings' in existing ? existing.sittings : [];
-      // Completing a removal finishes the set it was booked for
-      const finishedNow = set && completedDate && !before.some((sitting) => sitting.set === set);
+      // Completing a removal finishes the set it was booked for. Later sets come from AddSetDialog
+      const finishedNow =
+        set &&
+        completedDate &&
+        !existing?.bookingCompletedDate &&
+        !before.some((sitting) => sitting.set === set);
       return {
         ...base,
         service,

@@ -7,7 +7,7 @@ interface LeadLinkProps {
   lead: Lead;
   /** The form is the usual page. */
   page?: 'form' | 'view' | 'bill';
-  /** Opens the form with the lead already set to Completed. */
+  /** Opens the form with the booking set to Completed, to take the full payment. */
   complete?: boolean;
   /** The form section to jump to. */
   section?: string;
