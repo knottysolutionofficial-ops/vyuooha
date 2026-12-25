@@ -6,8 +6,8 @@
   --color-surface: #ffffff;
   --color-page: #f6f6f6;
   --color-line: #e8e4e0; /* website uses #f1eeeb, too faint for card edges */
-  --font-heading: 'Oswald', sans-serif;
-  --font-body: 'Barlow', sans-serif;
+  --font-heading: 'Inter Variable', Arial, sans-serif; /* neo-grotesque */
+  --font-body: 'Source Sans 3 Variable', 'Segoe UI', sans-serif; /* humanist */
 
   /* Adjusted from the website for readability */
   --color-muted: #666666; /* website uses #777777 */

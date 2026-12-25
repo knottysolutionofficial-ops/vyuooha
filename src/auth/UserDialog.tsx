@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Button } from '../components/Button';
 import { ChoiceField } from '../components/ChoiceField';
+import { ShowHideButton } from '../components/ShowHideButton';
 import { TextField } from '../components/TextField';
 import { useNotify } from '../layout/NoticeContext';
 import { useLeads } from '../leads/LeadsContext';
@@ -118,14 +119,11 @@ export function UserDialog({ editing, onClose }: UserDialogProps) {
           }
           error={submitted ? passwordError : undefined}
           action={
-            <button
-              type="button"
-              className="field-action"
-              aria-label={showPassword ? 'Hide password' : 'Show password'}
-              onClick={() => setShowPassword(!showPassword)}
-            >
-              {showPassword ? 'Hide' : 'Show'}
-            </button>
+            <ShowHideButton
+              what="password"
+              shown={showPassword}
+              onToggle={() => setShowPassword(!showPassword)}
+            />
           }
         />
         {isMe ? (

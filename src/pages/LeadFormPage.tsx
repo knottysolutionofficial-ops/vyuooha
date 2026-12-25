@@ -10,6 +10,7 @@ import { ChoiceField, RatingField } from '../components/ChoiceField';
 import { QuickDates } from '../components/QuickDates';
 import { SelectField } from '../components/SelectField';
 import { TextAreaField } from '../components/TextAreaField';
+import { ShowHideButton } from '../components/ShowHideButton';
 import { TextField } from '../components/TextField';
 import { useLayout } from '../layout/AppLayout';
 import { useNotify } from '../layout/NoticeContext';
@@ -251,14 +252,11 @@ function LeadForm({ lead }: { lead: Lead | undefined }) {
                 className={showAadhaar ? undefined : 'concealed'}
                 {...text('aadhaarNumber')}
                 action={
-                  <button
-                    type="button"
-                    className="field-action"
-                    aria-label={showAadhaar ? 'Hide Aadhaar number' : 'Show Aadhaar number'}
-                    onClick={() => setShowAadhaar(!showAadhaar)}
-                  >
-                    {showAadhaar ? 'Hide' : 'Show'}
-                  </button>
+                  <ShowHideButton
+                    what="Aadhaar number"
+                    shown={showAadhaar}
+                    onToggle={() => setShowAadhaar(!showAadhaar)}
+                  />
                 }
               />
             </div>

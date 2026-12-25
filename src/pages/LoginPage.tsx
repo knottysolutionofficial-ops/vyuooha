@@ -5,6 +5,7 @@ import { MIN_PASSWORD_LENGTH } from '../auth/password';
 import { useUsers } from '../auth/UsersContext';
 import { Button } from '../components/Button';
 import { Logo } from '../components/Logo';
+import { ShowHideButton } from '../components/ShowHideButton';
 import { TextField } from '../components/TextField';
 
 interface LoginErrors {
@@ -94,14 +95,11 @@ export function LoginPage() {
             onChange={(event) => setPassword(event.target.value)}
             error={errors.password}
             action={
-              <button
-                type="button"
-                className="field-action"
-                aria-label={showPassword ? 'Hide password' : 'Show password'}
-                onClick={() => setShowPassword(!showPassword)}
-              >
-                {showPassword ? 'Hide' : 'Show'}
-              </button>
+              <ShowHideButton
+                what="password"
+                shown={showPassword}
+                onToggle={() => setShowPassword(!showPassword)}
+              />
             }
           />
           <Button type="submit">Log in</Button>
