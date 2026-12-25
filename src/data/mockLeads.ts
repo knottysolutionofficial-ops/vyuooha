@@ -1,7 +1,9 @@
 import {
   INTEREST_LEVELS,
   OCCUPATIONS,
+  PAYMENT_METHODS,
   POST_STATUSES,
+  SETS,
   type BookingStatus,
   type Branch,
   type Lead,
@@ -228,6 +230,17 @@ function pastSeeds(): Seed[] {
   });
 }
 
+/** The sets a removal lead has finished, three days apart. A set that is only booked is left out. */
+function finishedSets({ set, completedDay, age }: Seed): { set: RemovalSet; day: number }[] {
+  if (!set) return [];
+  const reached = SETS.indexOf(set);
+  const last = completedDay ?? -1;
+  return SETS.slice(0, completedDay === null ? reached : reached + 1).map((item, index, all) => ({
+    set: item,
+    day: Math.max(last - (all.length - 1 - index) * 3, -age),
+  }));
+}
+
 const branchFor = (index: number): Branch => (index % 5 < 3 ? 'Coimbatore' : 'Ramanathapuram');
 const executiveFor = (index: number) => cycle(EXECUTIVES[branchFor(index)], index);
 
@@ -271,6 +284,28 @@ export function createMockLeads(today: Date): Lead[] {
       ytPostDate: null,
       mainPageDate: null,
       clientPostShared: postDay !== null && postDay < 0,
+      postUploaded: postDay !== null && postDay < 0,
+      bill: completedDate
+        ? {
+            items: [
+              {
+                description: seed.set ? `${service}, ${seed.set}` : service,
+                date: completedDate,
+                price: seed.actualBudget,
+                discount: 0,
+              },
+            ],
+            offerPercent: 0,
+            payments: [
+              {
+                date: completedDate,
+                amount: seed.actualBudget,
+                method: cycle(PAYMENT_METHODS, index),
+              },
+            ],
+            revision: 1,
+          }
+        : null,
       branch,
       lastUpdated: day(-Math.min(age, index % 4)),
     };
@@ -292,6 +327,11 @@ export function createMockLeads(today: Date): Lead[] {
           ...base,
           service,
           set: seed.set,
+          sittings: finishedSets(seed).map((sitting) => ({
+            set: sitting.set,
+            date: day(sitting.day),
+            artist,
+          })),
           actualId: null,
           tattooDetails: null,
         };

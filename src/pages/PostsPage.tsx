@@ -1,10 +1,9 @@
 import { useSearchParams } from 'react-router-dom';
+import { SharedCheckbox, UploadedCheckbox } from '../clients/DoneCheckboxes';
 import { Card } from '../components/Card';
-import { CheckboxField } from '../components/CheckboxField';
 import { DataTable, type Column } from '../components/DataTable';
 import { ViewTabs } from '../components/ViewTabs';
 import { useLayout } from '../layout/AppLayout';
-import { useNotify } from '../layout/NoticeContext';
 import { CustomerCell, LeadLink, serviceText } from '../leads/LeadCells';
 import { useLeads } from '../leads/LeadsContext';
 import { postView, type PostView } from '../leads/workflow';
@@ -23,8 +22,7 @@ const dateText = (date: IsoDate | null) => (date ? formatDate(date) : 'Not set')
 
 export function PostsPage() {
   const { branch, place } = useLayout();
-  const { leads, updateLead } = useLeads();
-  const notify = useNotify();
+  const { leads } = useLeads();
   const [params] = useSearchParams();
   const today = toIsoDate(new Date());
 
@@ -48,24 +46,8 @@ export function PostsPage() {
     { header: 'IG/FB', render: (lead) => dateText(lead.igFbPostDate) },
     { header: 'YouTube', render: (lead) => dateText(lead.ytPostDate) },
     { header: 'Main page', render: (lead) => dateText(lead.mainPageDate) },
-    {
-      header: 'Client',
-      render: (lead) => (
-        <CheckboxField
-          label="Shared"
-          aria-label={`Shared with ${lead.customerName}`}
-          checked={lead.clientPostShared}
-          onChange={(event) => {
-            const shared = event.target.checked;
-            const undo = updateLead(lead, { clientPostShared: shared });
-            notify(
-              `Post ${shared ? 'marked as shared' : 'marked as not shared'} with ${lead.customerName}.`,
-              undo,
-            );
-          }}
-        />
-      ),
-    },
+    { header: 'Client', render: (lead) => <SharedCheckbox lead={lead} /> },
+    { header: 'Social media', render: (lead) => <UploadedCheckbox lead={lead} /> },
     {
       header: 'Action',
       render: (lead) => (

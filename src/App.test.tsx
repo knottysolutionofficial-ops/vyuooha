@@ -41,7 +41,7 @@ describe('dashboard', () => {
     await openDashboard();
     expect(screen.getByRole('heading', { name: 'Dashboard' })).toBeInTheDocument();
     const nav = within(screen.getByRole('navigation', { name: 'Main' }));
-    expect(nav.getAllByRole('link')).toHaveLength(7);
+    expect(nav.getAllByRole('link')).toHaveLength(9);
     expect(nav.getByRole('link', { name: 'Follow-ups, 13 waiting' })).toBeInTheDocument();
   });
 

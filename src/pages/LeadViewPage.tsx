@@ -1,0 +1,209 @@
+import { useState, type ReactNode } from 'react';
+import { Link } from 'react-router-dom';
+import { billTotals } from '../billing/bill';
+import { personOf, visitDates } from '../clients/people';
+import { Button } from '../components/Button';
+import { Card } from '../components/Card';
+import { StatusBadge } from '../components/StatusBadge';
+import { useSignedInUser } from '../auth/AuthContext';
+import { useNotify } from '../layout/NoticeContext';
+import { LeadLink, serviceText, StatusCell } from '../leads/LeadCells';
+import { LeadRoute, useBackPath } from '../leads/LeadRoute';
+import { useLeads } from '../leads/LeadsContext';
+import { missingForClient } from '../leads/workflow';
+import { AddSetDialog } from '../removals/AddSetDialog';
+import { isRemoval, openSets, removeLastSitting, type RemovalLead } from '../removals/sittings';
+import type { IsoDate, Lead } from '../types/lead';
+import { formatDate } from '../utils/dates';
+import { filterByBranch, formatTattooNumber } from '../utils/leads';
+import { formatRupees } from '../utils/money';
+
+export function LeadViewPage() {
+  return <LeadRoute>{(lead) => <LeadView key={lead.leadId} lead={lead} />}</LeadRoute>;
+}
+
+const dateText = (date: IsoDate | null) => (date ? formatDate(date) : 'Not set');
+
+function Facts({ rows }: { rows: readonly (readonly [string, ReactNode])[] }) {
+  return (
+    <dl className="facts">
+      {rows.map(([label, value]) => (
+        <div key={label}>
+          <dt>{label}</dt>
+          <dd>{value || 'Not set'}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+function LeadView({ lead }: { lead: Lead }) {
+  const { leads } = useLeads();
+  const me = useSignedInUser();
+  const back = useBackPath('/leads');
+  const person = personOf(filterByBranch(leads, me.branch), lead);
+  const visits = visitDates(person.leads);
+  const missing = missingForClient(lead);
+  const details = lead.tattooDetails;
+  const totals = lead.bill && billTotals(lead.bill);
+
+  return (
+    <>
+      <div className="page-title page-title-actions">
+        <div>
+          <h1>{lead.customerName}</h1>
+          <p>
+            {lead.leadId}, {serviceText(lead)}. <Link to={back}>Back</Link>
+          </p>
+        </div>
+        <div className="title-buttons">
+          <LeadLink lead={lead} page="bill" className="button button-secondary">
+            Bill
+          </LeadLink>
+          <LeadLink lead={lead} className="button">
+            Edit
+          </LeadLink>
+        </div>
+      </div>
+
+      <div className="charts">
+        <Card title="Customer">
+          <Facts
+            rows={[
+              ['Mobile', lead.mobile],
+              ['WhatsApp', lead.whatsapp],
+              ['Aadhaar', lead.aadhaarNumber && `•••• •••• ${lead.aadhaarNumber.slice(-4)}`],
+              ['Occupation', lead.occupation],
+              ['Branch', lead.branch],
+              ['Executive', lead.executive],
+            ]}
+          />
+        </Card>
+        <Card title="Enquiry">
+          <Facts
+            rows={[
+              ['Status', <StatusCell lead={lead} />],
+              ['Enquiry date', formatDate(lead.date)],
+              ['Source', lead.source],
+              ['Budget', formatRupees(lead.budget)],
+              ['Follow-up', dateText(lead.followUpDate)],
+              ['Remarks', <span className="pre-line">{lead.remarks || 'None'}</span>],
+            ]}
+          />
+        </Card>
+        <Card title="Booking">
+          <Facts
+            rows={[
+              ['Booking status', <StatusBadge status={lead.bookingStatus} />],
+              ['Artist', details?.artist || lead.artist],
+              ['Booked on', dateText(lead.bookingConfirmedDate)],
+              ['Appointment', dateText(lead.appointmentDate)],
+              ['Completed', dateText(lead.bookingCompletedDate)],
+              ['Rating', lead.starRating && `${lead.starRating} of 5`],
+              ...(details
+                ? ([
+                    [
+                      'Tattoo number',
+                      lead.actualId === null
+                        ? 'Waiting'
+                        : formatTattooNumber(lead.branch, lead.actualId),
+                    ],
+                    [
+                      'Tattoo',
+                      [details.tattooType, details.designDescription, details.bodyPlacement, details.size]
+                        .filter(Boolean)
+                        .join(', '),
+                    ],
+                  ] as const)
+                : []),
+            ]}
+          />
+        </Card>
+        <Card title="Bill and client status">
+          <Facts
+            rows={[
+              ['Bill total', totals ? formatRupees(totals.total) : 'No bill yet'],
+              ['Paid', totals && formatRupees(totals.paid)],
+              ['Balance', totals && formatRupees(totals.balance)],
+              ['Shared with client', lead.clientPostShared ? 'Yes' : 'No'],
+              [
+                'Uploaded',
+                lead.postStatus === "Don't Post" ? 'Not needed' : lead.postUploaded ? 'Yes' : 'No',
+              ],
+              ['In Clients', missing.length === 0 ? 'Yes' : `Still to do: ${missing.join(', ')}`],
+            ]}
+          />
+        </Card>
+      </div>
+
+      {isRemoval(lead) && <SetsCard lead={lead} />}
+
+      <Card
+        title="Visits by this customer"
+        description={`${visits.length} ${visits.length === 1 ? 'visit' : 'visits'}`}
+      >
+        <p>{visits.length > 0 ? visits.map(formatDate).join(' · ') : 'No finished work yet.'}</p>
+        {person.leads.length > 1 && (
+          <ul className="visit-leads">
+            {person.leads.map((item) => (
+              <li key={item.leadId}>
+                <LeadLink lead={item} page="view">
+                  {item.leadId}
+                </LeadLink>{' '}
+                {serviceText(item)}, {item.leadStatus}
+                {item.leadId === lead.leadId && ' (this one)'}
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>
+    </>
+  );
+}
+
+function SetsCard({ lead }: { lead: RemovalLead }) {
+  const { replaceLead } = useLeads();
+  const notify = useNotify();
+  const [adding, setAdding] = useState(false);
+  const last = lead.sittings.at(-1);
+  const [next] = openSets(lead);
+
+  return (
+    <Card title="Removal sets" description={`${lead.sittings.length} done`}>
+      {last ? (
+        <ul className="visit-leads">
+          {lead.sittings.map(({ set, date, artist }) => (
+            <li key={set}>
+              <strong>{set}</strong> {formatDate(date)}
+              {artist && `, ${artist}`}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="muted">No set done yet.</p>
+      )}
+      <div className="booking-actions">
+        {next && (
+          <Button className="button-secondary button-small" onClick={() => setAdding(true)}>
+            Add {next}
+          </Button>
+        )}
+        {last && (
+          <button
+            type="button"
+            className="text-button"
+            onClick={() =>
+              notify(
+                `${last.set} removed. If it had a price, take that off the bill too.`,
+                replaceLead(removeLastSitting(lead)),
+              )
+            }
+          >
+            Remove {last.set}
+          </button>
+        )}
+      </div>
+      {adding && <AddSetDialog lead={lead} onClose={() => setAdding(false)} />}
+    </Card>
+  );
+}

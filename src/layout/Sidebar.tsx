@@ -19,6 +19,8 @@ interface NavItem {
 const NAV_ITEMS: readonly NavItem[] = [
   { label: 'Dashboard', icon: 'dashboard', to: '/dashboard' },
   { label: 'Leads', icon: 'leads', to: '/leads' },
+  { label: 'Clients', icon: 'clients', to: '/clients' },
+  { label: 'Removals', icon: 'removals', to: '/removals' },
   {
     label: 'Follow-ups',
     icon: 'followUps',

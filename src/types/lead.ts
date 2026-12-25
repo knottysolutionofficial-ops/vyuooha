@@ -62,6 +62,7 @@ export const SETS = [
   'Set 10',
 ] as const;
 export const POST_STATUSES = ['With Face', 'Without Face', "Don't Post"] as const;
+export const PAYMENT_METHODS = ['Cash', 'UPI', 'Card', 'Bank transfer'] as const;
 export const BRANCHES = ['Coimbatore', 'Ramanathapuram'] as const;
 
 /** Put before a tattoo number, because each branch keeps its own count. */
@@ -75,6 +76,7 @@ export type BookingStatus = (typeof BOOKING_STATUSES)[number];
 export type Occupation = (typeof OCCUPATIONS)[number];
 export type RemovalSet = (typeof SETS)[number];
 export type PostStatus = (typeof POST_STATUSES)[number];
+export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
 export type Branch = (typeof BRANCHES)[number];
 export type BranchFilter = 'All' | Branch;
 
@@ -89,6 +91,37 @@ export interface TattooDetails {
   size: string;
   artist: string;
   date: IsoDate;
+}
+
+/** One finished removal sitting. */
+export interface Sitting {
+  set: RemovalSet;
+  date: IsoDate;
+  artist: string;
+}
+
+/** One service on a bill. Amounts are in rupees. */
+export interface BillItem {
+  description: string;
+  /** The day the work was done */
+  date: IsoDate;
+  price: number;
+  discount: number;
+}
+
+export interface Payment {
+  date: IsoDate;
+  amount: number;
+  method: PaymentMethod;
+}
+
+export interface Bill {
+  items: BillItem[];
+  /** The redeem offer, as a share of the amount after discounts. It grows when services are added. */
+  offerPercent: number;
+  payments: Payment[];
+  /** 1 at first. Goes up when the total changes after a payment, so an older printout is not valid. */
+  revision: number;
 }
 
 /** Fields that only apply to one service. They are null for the others, so screens hide them. */
@@ -106,6 +139,8 @@ type ServiceFields =
       service: 'Removal' | 'Removal existing';
       /** The sitting: "Set 01", "Set 02" and so on. Null until the first one is booked. */
       set: RemovalSet | null;
+      /** Every finished sitting, in order. The next one is added to the same lead. */
+      sittings: Sitting[];
       actualId: null;
       tattooDetails: null;
     }
@@ -145,7 +180,8 @@ interface LeadBase {
   /** 1 to 5, once the work is completed */
   starRating: number | null;
   occupation: Occupation | null;
-  /** The final amount told to the customer, in rupees. Known once the booking is confirmed. */
+  /** The final amount told to the customer, in rupees. Known once the booking is confirmed.
+      A lead with a bill always has the bill's total here. */
   actualBudget: number | null;
   postStatus: PostStatus | null;
   /** The day the post should go on Instagram and Facebook */
@@ -156,6 +192,10 @@ interface LeadBase {
   mainPageDate: IsoDate | null;
   /** Whether the post was shared with the client ("Clients" in the sheet) */
   clientPostShared: boolean;
+  /** Whether the work really went on social media. The post dates above are only the plan. */
+  postUploaded: boolean;
+  /** Null until one is saved on the billing page. */
+  bill: Bill | null;
   branch: Branch;
   lastUpdated: IsoDate;
 }

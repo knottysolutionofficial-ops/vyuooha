@@ -79,7 +79,8 @@ export function ConfirmBookingDialog({ lead, onClose }: { lead: Lead; onClose: (
         />
         <TextField
           label="Actual budget (₹)"
-          hint="Final amount told to the customer"
+          hint={lead.bill ? 'Comes from the bill' : 'Final amount told to the customer'}
+          readOnly={lead.bill !== null}
           inputMode="decimal"
           value={amount}
           onChange={(event) => setAmount(event.target.value)}

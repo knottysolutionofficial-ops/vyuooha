@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useSignedInUser } from '../auth/AuthContext';
 import { Card } from '../components/Card';
 import { CategoryBarChart } from '../components/CategoryBarChart';
 import { DataTable, type Column } from '../components/DataTable';
@@ -6,6 +7,7 @@ import { StatCard } from '../components/StatCard';
 import { useLayout } from '../layout/AppLayout';
 import { ContactCell, CustomerCell, StatusCell } from '../leads/LeadCells';
 import { useLeads } from '../leads/LeadsContext';
+import { TargetCard } from '../target/TargetCard';
 import { SERVICES, SOURCES, type Lead } from '../types/lead';
 import { formatDate, toIsoDate } from '../utils/dates';
 import { countBy, filterByBranch, followUpsDueOn, getDashboardStats } from '../utils/leads';
@@ -24,6 +26,7 @@ const FOLLOW_UP_COLUMNS: readonly Column<Lead>[] = [
 
 export function DashboardPage() {
   const { branch, place } = useLayout();
+  const { role } = useSignedInUser();
   const { leads: allLeads } = useLeads();
   const [today] = useState(() => toIsoDate(new Date()));
 
@@ -39,6 +42,8 @@ export function DashboardPage() {
           {place}, {formatDate(today)}
         </p>
       </div>
+
+      {role === 'Admin' && <TargetCard leads={allLeads} />}
 
       <dl className="stats">
         <StatCard

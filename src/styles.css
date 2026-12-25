@@ -801,6 +801,157 @@ a.nav-item:not(.active):hover {
   text-decoration: none;
 }
 
+/* Small icons at the end of a row */
+.row-actions {
+  display: flex;
+  gap: 2px;
+}
+.row-action {
+  display: inline-grid;
+  place-items: center;
+  width: var(--control-small);
+  height: var(--control-small);
+  border-radius: var(--radius);
+}
+.row-action:hover {
+  background: var(--color-neutral-soft);
+}
+
+/* Lead details */
+.title-buttons {
+  display: flex;
+  flex: none;
+  gap: 12px;
+}
+.facts {
+  display: grid;
+  gap: 8px;
+}
+.facts > div {
+  display: grid;
+  grid-template-columns: 130px minmax(0, 1fr);
+  gap: 12px;
+}
+.facts dt {
+  color: var(--color-muted);
+}
+.facts dd {
+  overflow-wrap: anywhere;
+}
+.pre-line {
+  white-space: pre-line;
+}
+.page-title a,
+.visit-leads a,
+.callout a {
+  color: inherit;
+  text-underline-offset: 3px;
+}
+.page-title .button {
+  color: var(--color-on-dark);
+}
+.page-title .button-secondary {
+  color: var(--color-ink);
+}
+.visit-leads {
+  display: grid;
+  gap: 4px;
+  margin-top: 12px;
+}
+.callout {
+  padding: 10px 14px;
+  border-radius: var(--radius);
+  background: var(--color-warm-soft);
+  color: var(--color-warm);
+  font-weight: 500;
+}
+
+/* Sales target */
+.targets {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px 40px;
+  margin-bottom: 16px;
+}
+.goal-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+.goal h3 {
+  margin: 0;
+  font: 500 14px/1.5 var(--font-body);
+}
+.goal-top strong {
+  font: 500 22px/1.2 var(--font-heading);
+}
+.goal progress {
+  margin: 8px 0;
+}
+
+/* Billing */
+.bill-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 400px;
+  gap: 24px;
+  align-items: start;
+}
+.bill-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  min-width: 0;
+  margin: 0 0 16px;
+  padding: 0 0 16px;
+  border: 0;
+  border-bottom: 1px solid var(--color-line);
+}
+.bill-row .text-button {
+  justify-self: start;
+  align-self: end;
+}
+.bill-side {
+  position: sticky;
+  top: 74px;
+  display: grid;
+  gap: 16px;
+}
+.bill-sheet {
+  display: grid;
+  gap: 16px;
+  padding: 24px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-card);
+}
+.bill-sheet header {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding-bottom: 12px;
+  border-bottom: 3px solid var(--color-brand);
+}
+.bill-sheet h2 {
+  font-size: 18px;
+}
+.bill-sheet td {
+  white-space: normal;
+}
+.bill-total {
+  padding-top: 6px;
+  border-top: 1px solid var(--color-line);
+  font-weight: 600;
+}
+.bill-total dt {
+  color: var(--color-ink);
+}
+.button:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
 /* Lists within a page */
 .tabs {
   display: flex;
@@ -1117,6 +1268,7 @@ a.nav-item:not(.active):hover {
   margin-bottom: 6px;
   font-size: 12.5px;
 }
+.goal progress,
 .summary-progress progress {
   display: block;
   width: 100%;
@@ -1127,14 +1279,17 @@ a.nav-item:not(.active):hover {
   appearance: none;
   background: var(--color-neutral-soft);
 }
+.goal ::-webkit-progress-bar,
 .summary-progress ::-webkit-progress-bar {
   background: var(--color-neutral-soft);
 }
+.goal ::-webkit-progress-value,
 .summary-progress ::-webkit-progress-value {
   border-radius: 4px;
   background: var(--color-brand);
   transition: inline-size var(--slow) var(--ease-out);
 }
+.goal ::-moz-progress-bar,
 .summary-progress ::-moz-progress-bar {
   border-radius: 4px;
   background: var(--color-brand);
@@ -1337,6 +1492,7 @@ a.nav-item:not(.active):hover {
   .tabs,
   .period-picker,
   .notice-area,
+  .no-print,
   .button {
     display: none;
   }
@@ -1348,6 +1504,16 @@ a.nav-item:not(.active):hover {
   }
   .report-table {
     font-size: 10px;
+  }
+  .bill-layout {
+    display: block;
+  }
+  .bill-sheet {
+    border: 0;
+    box-shadow: none;
+  }
+  .bill-sheet .report-table {
+    font-size: inherit;
   }
   .report-table th,
   .report-table td {
@@ -1361,6 +1527,12 @@ a.nav-item:not(.active):hover {
 }
 
 @media (max-width: 1200px) {
+  .bill-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .bill-side {
+    position: static;
+  }
   .lead-layout {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -1369,9 +1541,9 @@ a.nav-item:not(.active):hover {
     position: static;
     order: 0;
   }
-  .summary-person,
-  .summary-badges,
-  .summary-facts {
+  .lead-summary .summary-person,
+  .lead-summary .summary-badges,
+  .lead-summary .summary-facts {
     display: none;
   }
   .lead-summary nav {
@@ -1488,6 +1660,7 @@ a.nav-item:not(.active):hover {
   .card {
     padding: 16px;
   }
+  .targets,
   .form-grid,
   .lead-layout .form-grid {
     grid-template-columns: minmax(0, 1fr);
@@ -1544,6 +1717,9 @@ a.nav-item:not(.active):hover {
   .data-table tr {
     padding: 12px 0;
     border-top: 1px solid var(--color-line);
+  }
+  .page-title-actions {
+    flex-wrap: wrap;
   }
   .data-table td {
     display: flex;

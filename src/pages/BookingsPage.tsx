@@ -8,6 +8,7 @@ import { ViewTabs } from '../components/ViewTabs';
 import { useLayout } from '../layout/AppLayout';
 import { useNotify } from '../layout/NoticeContext';
 import { ConfirmBookingDialog } from '../leads/ConfirmBookingDialog';
+import { LeadActions } from '../leads/LeadActions';
 import { ContactCell, CustomerCell, LeadLink, serviceText } from '../leads/LeadCells';
 import { useLeads } from '../leads/LeadsContext';
 import { TattooNumberCard } from '../leads/TattooNumberCard';
@@ -40,6 +41,7 @@ const COMPLETED_COLUMNS: readonly Column<Lead>[] = [
     header: 'Rating',
     render: (lead) => (lead.starRating === null ? 'Not rated' : `${lead.starRating} of 5`),
   },
+  { header: 'Actions', render: (lead) => <LeadActions lead={lead} /> },
 ];
 
 const CANCELLED_COLUMNS: readonly Column<Lead>[] = [

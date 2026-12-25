@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useSignedInUser } from '../auth/AuthContext';
 import { executivesIn, useUsers } from '../auth/UsersContext';
 import { Button } from '../components/Button';
@@ -14,6 +14,7 @@ import { ARTISTS } from '../data/staff';
 import { useLayout } from '../layout/AppLayout';
 import { useNotify } from '../layout/NoticeContext';
 import {
+  aadhaarDigits,
   changeField,
   emptyLeadForm,
   leadToForm,
@@ -22,8 +23,11 @@ import {
   visibleSections,
   type LeadFormValues,
 } from '../leads/leadForm';
+import { LeadLink } from '../leads/LeadCells';
+import { LeadNotFound, useBackPath } from '../leads/LeadRoute';
 import { LeadSummary, type FormSection } from '../leads/LeadSummary';
 import { useLeads } from '../leads/LeadsContext';
+import { isRemoval } from '../removals/sittings';
 import {
   BOOKING_STATUSES,
   BRANCHES,
@@ -73,16 +77,7 @@ export function LeadFormPage() {
   const { branch } = useSignedInUser();
   const lead = filterByBranch(leads, branch).find((item) => item.leadId === leadId);
 
-  if (leadId && !lead) {
-    return (
-      <div className="page-title">
-        <h1>Lead not found</h1>
-        <p>
-          There is no lead {leadId}. <Link to="/leads">Back to all leads</Link>
-        </p>
-      </div>
-    );
-  }
+  if (leadId && !lead) return <LeadNotFound leadId={leadId} />;
   return <LeadForm key={leadId ?? 'new'} lead={lead} />;
 }
 
@@ -94,11 +89,7 @@ function LeadForm({ lead }: { lead: Lead | undefined }) {
   const notify = useNotify();
   const navigate = useNavigate();
   const [params] = useSearchParams();
-  const { state }: { state: unknown } = useLocation();
-  const back =
-    state && typeof state === 'object' && 'from' in state && typeof state.from === 'string'
-      ? state.from
-      : '/leads';
+  const back = useBackPath('/leads');
   const [today] = useState(() => toIsoDate(new Date()));
   /** Chosen already when it is the person adding the lead, or the branch has only one executive. */
   const defaultExecutive = (inBranch: Branch) => {
@@ -146,12 +137,21 @@ function LeadForm({ lead }: { lead: Lead | undefined }) {
 
   // The same person often enquires again, so this is a note and not an error.
   const digits = mobileDigits(values.mobile);
-  const sameMobile = filterByBranch(leads, me.branch).filter(
-    (item) => digits && item.leadId !== lead?.leadId && mobileDigits(item.mobile) === digits,
+  const aadhaar = aadhaarDigits(values.aadhaarNumber);
+  const others = filterByBranch(leads, me.branch).filter((item) => item.leadId !== lead?.leadId);
+  const sameMobile = others.filter((item) => digits && mobileDigits(item.mobile) === digits);
+  const sameAadhaar = others.filter(
+    (item) => aadhaar.length === 12 && item.aadhaarNumber === aadhaar,
   );
-  const repeatHint =
-    sameMobile.length > 0
-      ? `Also on ${sameMobile.map((item) => `${item.leadId} (${item.customerName})`).join(', ')}`
+  const history = others.filter((item) => sameMobile.includes(item) || sameAadhaar.includes(item));
+  const alsoOn = (items: readonly Lead[]) =>
+    items.length > 0
+      ? `Also on ${items.map((item) => `${item.leadId} (${item.customerName})`).join(', ')}`
+      : undefined;
+  // The next set belongs on the ID the customer already has
+  const earlierRemoval =
+    !lead && show.set
+      ? history.filter((item) => isRemoval(item) && item.leadStatus !== 'Lost').at(-1)
       : undefined;
 
   const change = <K extends keyof LeadFormValues>(name: K, value: LeadFormValues[K]) =>
@@ -210,7 +210,7 @@ function LeadForm({ lead }: { lead: Lead | undefined }) {
           sections={sections}
           problems={problems}
           showProblems={submitted}
-          history={sameMobile}
+          history={history}
         />
         <form className="lead-form" onSubmit={handleSubmit} noValidate autoComplete="off">
           <Card id={SECTIONS.customer.id} title={SECTIONS.customer.title}>
@@ -220,7 +220,7 @@ function LeadForm({ lead }: { lead: Lead | undefined }) {
                 label="Mobile"
                 type="tel"
                 required
-                hint={repeatHint}
+                hint={alsoOn(sameMobile)}
                 {...text('mobile')}
               />
               {!values.whatsappSame && (
@@ -237,7 +237,7 @@ function LeadForm({ lead }: { lead: Lead | undefined }) {
                 label="Aadhaar number"
                 inputMode="numeric"
                 maxLength={14}
-                hint="12 digits"
+                hint={alsoOn(sameAadhaar) ?? '12 digits'}
                 autoComplete="off"
                 className={showAadhaar ? undefined : 'concealed'}
                 {...text('aadhaarNumber')}
@@ -263,6 +263,14 @@ function LeadForm({ lead }: { lead: Lead | undefined }) {
               <div className="span-all">
                 <ChoiceField label="Source" options={SOURCES} required {...text('source')} />
               </div>
+              {earlierRemoval && (
+                <p className="span-all callout">
+                  This customer already has a removal on {earlierRemoval.leadId}.{' '}
+                  <LeadLink lead={earlierRemoval} page="view">
+                    Add the next set there
+                  </LeadLink>
+                </p>
+              )}
               <TextField label="Date" type="date" max={today} required {...text('date')} />
               {show.set && (
                 <SelectField
@@ -341,8 +349,9 @@ function LeadForm({ lead }: { lead: Lead | undefined }) {
                   />
                   <TextField
                     label="Actual budget (₹)"
-                    hint="Final amount told to the customer"
+                    hint={lead?.bill ? 'Comes from the bill' : 'Final amount told to the customer'}
                     inputMode="decimal"
+                    readOnly={Boolean(lead?.bill)}
                     {...text('actualBudget')}
                   />
                 </>
@@ -412,6 +421,7 @@ function LeadForm({ lead }: { lead: Lead | undefined }) {
                     />
                     <TextField label="YouTube post date" type="date" {...text('ytPostDate')} />
                     <TextField label="Main page date" type="date" {...text('mainPageDate')} />
+                    <CheckboxField label="Uploaded to social media" {...check('postUploaded')} />
                   </>
                 )}
                 <CheckboxField label="Post shared with client" {...check('clientPostShared')} />

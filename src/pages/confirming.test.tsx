@@ -5,7 +5,7 @@ import { openDashboard } from '../test/app';
 import { addDays, formatDate, toIsoDate } from '../utils/dates';
 
 const stored = (name: string) =>
-  (JSON.parse(sessionStorage.getItem('vyuooha-crm-leads-v8') ?? '[]') as Lead[]).find(
+  (JSON.parse(sessionStorage.getItem('vyuooha-crm-leads-v9') ?? '[]') as Lead[]).find(
     (lead) => lead.customerName === name,
   );
 const day = (offset: number) => toIsoDate(addDays(new Date(), offset));

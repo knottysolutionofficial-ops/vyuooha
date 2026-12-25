@@ -11,7 +11,10 @@ import {
   type Branch,
   type IsoDate,
   type Lead,
+  type Sitting,
 } from '../types/lead';
+import { billTotals } from '../billing/bill';
+import { withSitting } from '../removals/sittings';
 import { isConfirmed } from './workflow';
 
 /** What the form holds while someone types. Text stays text until it is saved. */
@@ -53,6 +56,7 @@ export interface LeadFormValues {
   ytPostDate: string;
   mainPageDate: string;
   clientPostShared: boolean;
+  postUploaded: boolean;
 }
 
 export type LeadFormErrors = Partial<Record<keyof LeadFormValues, string>>;
@@ -94,6 +98,7 @@ export function emptyLeadForm(today: IsoDate, branch: Branch, executive: string)
     ytPostDate: '',
     mainPageDate: '',
     clientPostShared: false,
+    postUploaded: false,
   };
 }
 
@@ -135,6 +140,7 @@ export function leadToForm(lead: Lead): LeadFormValues {
     ytPostDate: lead.ytPostDate ?? '',
     mainPageDate: lead.mainPageDate ?? '',
     clientPostShared: lead.clientPostShared,
+    postUploaded: lead.postUploaded,
   };
 }
 
@@ -193,7 +199,7 @@ export function mobileDigits(value: string): string | null {
   return /^[6-9]\d{9}$/.test(digits) ? digits : null;
 }
 
-const aadhaarDigits = (value: string) => value.replace(/[\s-]/g, '');
+export const aadhaarDigits = (value: string) => value.replace(/[\s-]/g, '');
 
 /** Rupees, or null when the text is not an amount. */
 export function parseAmount(value: string): number | null {
@@ -305,12 +311,18 @@ export function formToLead(
     artist: values.artist,
     starRating: show.completed && values.starRating ? Number(values.starRating) : null,
     occupation: oneOf(OCCUPATIONS, values.occupation),
-    actualBudget: show.confirmed ? parseAmount(values.actualBudget) : null,
+    actualBudget: existing?.bill
+      ? billTotals(existing.bill).total
+      : show.confirmed
+        ? parseAmount(values.actualBudget)
+        : null,
     postStatus: show.completed ? oneOf(POST_STATUSES, values.postStatus) : null,
     igFbPostDate: show.postDates ? values.igFbPostDate || null : null,
     ytPostDate: show.postDates ? values.ytPostDate || null : null,
     mainPageDate: show.postDates ? values.mainPageDate || null : null,
     clientPostShared: show.completed && values.clientPostShared,
+    postUploaded: show.postDates && values.postUploaded,
+    bill: existing?.bill ?? null,
     branch: must(oneOf(BRANCHES, values.branch), 'branch'),
     lastUpdated: today,
   };
@@ -336,14 +348,22 @@ export function formToLead(
           : null,
       };
     case 'Removal':
-    case 'Removal existing':
+    case 'Removal existing': {
+      const set = oneOf(SETS, values.set);
+      const before: Sitting[] = existing && 'sittings' in existing ? existing.sittings : [];
+      // Completing a removal finishes the set it was booked for
+      const finishedNow = set && completedDate && !before.some((sitting) => sitting.set === set);
       return {
         ...base,
         service,
-        set: oneOf(SETS, values.set),
+        set,
+        sittings: finishedNow
+          ? withSitting(before, { set, date: completedDate, artist: values.artist })
+          : before,
         actualId: null,
         tattooDetails: null,
       };
+    }
     case 'Piercing':
     case 'Academy':
     case 'Birthday':

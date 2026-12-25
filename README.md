@@ -1,6 +1,6 @@
 # Vyuooha Tattoo Studio CRM
 
-Login, Dashboard, Leads, Follow-ups, Bookings, Posts and Reports with fake data. There is no backend yet:
+Login, Dashboard, Leads, Clients, Removals, Billing, Follow-ups, Bookings, Posts and Reports with fake data. There is no backend yet:
 saved leads stay in the browser tab and go back to the fake ones when it is closed.
 
     npm install
@@ -17,6 +17,10 @@ enforce them.
 - `src/types/lead.ts`: the Lead type and its allowed values
 - `src/reports/report.ts`: how every report figure is counted
 - `src/leads/workflow.ts`: how calls, bookings and posts move a lead along
+- `src/billing/bill.ts`: bill totals, the redeem offer and when a bill replaces an earlier one
+- `src/target/target.ts`: the sales target and what is carried into the next month
+- `src/removals/sittings.ts`: removal sets kept on one lead
+- `src/clients/people.ts`: which leads belong to one customer, and how visits are counted
 - `src/leads/leadForm.ts`: what the lead form checks, shows and saves
 - `src/data/staff.ts`: executive and artist names
 - `src/data/mockLeads.ts`: fake leads, dated relative to today

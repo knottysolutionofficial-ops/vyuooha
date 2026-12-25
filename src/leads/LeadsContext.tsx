@@ -3,11 +3,12 @@ import { createMockLeads } from '../data/mockLeads';
 import type { Branch, Lead } from '../types/lead';
 import { toIsoDate } from '../utils/dates';
 import { assignActualIds, nextLeadId, shiftActualIds, type OldNumbers } from '../utils/leads';
+import { billTotals } from '../billing/bill';
 import { formToLead, type LeadFormValues } from './leadForm';
 import { isConfirmed, type LeadPatch } from './workflow';
 
 /** Change the version whenever the Lead type changes, so old saved data is ignored. */
-const STORAGE_KEY = 'vyuooha-crm-leads-v8';
+const STORAGE_KEY = 'vyuooha-crm-leads-v9';
 const OLD_NUMBERS_KEY = 'vyuooha-crm-old-tattoo-numbers';
 
 interface LeadsValue {
@@ -16,6 +17,8 @@ interface LeadsValue {
   saveLead: (values: LeadFormValues, existing?: Lead) => Lead;
   /** Changes a few fields. Returns a function that puts the lead back as it was. */
   updateLead: (lead: Lead, patch: LeadPatch) => () => void;
+  /** Replaces a whole lead, for changes that touch service fields. Returns an undo function. */
+  replaceLead: (lead: Lead) => () => void;
   /** The last tattoo number each branch reached on paper. */
   oldNumbers: OldNumbers;
   /** Sets or corrects a branch's paper count and its CRM numbers with it. Returns an undo function. */
@@ -54,9 +57,21 @@ export function LeadsProvider({ children }: { children: ReactNode }) {
     sessionStorage.setItem(OLD_NUMBERS_KEY, JSON.stringify(oldNumbers));
   }, [leads, oldNumbers]);
 
-  const value = useMemo<LeadsValue>(
-    () => ({
+  const value = useMemo<LeadsValue>(() => {
+    const replaceLead = (lead: Lead) => {
+      const before = leads.find((item) => item.leadId === lead.leadId) ?? lead;
+      const put = (item: Lead) =>
+        setStore((current) => ({ ...current, leads: replace(current.leads, item) }));
+      put({
+        ...lead,
+        actualBudget: lead.bill ? billTotals(lead.bill).total : lead.actualBudget,
+        lastUpdated: toIsoDate(new Date()),
+      });
+      return () => put(before);
+    };
+    return {
       leads,
+      replaceLead,
       saveLead: (values, existing) => {
         const leadId = existing?.leadId ?? nextLeadId(leads);
         const lead = formToLead(values, leadId, existing, toIsoDate(new Date()));
@@ -69,15 +84,12 @@ export function LeadsProvider({ children }: { children: ReactNode }) {
       },
       updateLead: (lead, patch) => {
         const today = toIsoDate(new Date());
-        const changed: Lead = { ...lead, ...patch, lastUpdated: today };
+        const changed: Lead = { ...lead, ...patch };
         changed.bookingConfirmedDate = isConfirmed(changed.bookingStatus)
           ? (changed.bookingConfirmedDate ?? today)
           : null;
         if (changed.bookingStatus === 'Cancelled') changed.appointmentDate = null;
-        const put = (item: Lead) =>
-          setStore((current) => ({ ...current, leads: replace(current.leads, item) }));
-        put(changed);
-        return () => put(lead);
+        return replaceLead(changed);
       },
       oldNumbers,
       setOldNumber: (branch, number) => {
@@ -97,9 +109,8 @@ export function LeadsProvider({ children }: { children: ReactNode }) {
             lead.executive === from ? { ...lead, executive: to } : lead,
           ),
         })),
-    }),
-    [store, leads, oldNumbers],
-  );
+    };
+  }, [store, leads, oldNumbers]);
 
   return <LeadsContext.Provider value={value}>{children}</LeadsContext.Provider>;
 }

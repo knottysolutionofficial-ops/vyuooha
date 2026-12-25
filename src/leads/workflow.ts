@@ -13,6 +13,8 @@ export type LeadPatch = Partial<
     | 'followUpDate'
     | 'remarks'
     | 'clientPostShared'
+    | 'postUploaded'
+    | 'bill'
   >
 >;
 
@@ -104,6 +106,20 @@ export const ACTIVE_BOOKINGS = [
   next: BookingStatus | null;
   action: string;
 }[];
+
+/* Clients */
+
+/** What still has to happen before a completed lead moves to Clients. Empty when it is there. */
+export function missingForClient(lead: Lead): string[] {
+  if (lead.leadStatus !== 'Completed') return ['Complete the work'];
+  return [
+    ...(lead.clientPostShared ? [] : ['Share with client']),
+    // Someone who does not want a post has nothing to upload
+    ...(lead.postUploaded || lead.postStatus === "Don't Post" ? [] : ['Upload to social media']),
+  ];
+}
+
+export const isClient = (lead: Lead) => missingForClient(lead).length === 0;
 
 /* Posts */
 

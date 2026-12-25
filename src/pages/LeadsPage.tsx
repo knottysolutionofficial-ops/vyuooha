@@ -5,6 +5,7 @@ import { SelectField } from '../components/SelectField';
 import { StatusBadge } from '../components/StatusBadge';
 import { TextField } from '../components/TextField';
 import { useLayout } from '../layout/AppLayout';
+import { LeadActions } from '../leads/LeadActions';
 import { ContactCell, CustomerCell, serviceText, StatusCell } from '../leads/LeadCells';
 import { useLeads } from '../leads/LeadsContext';
 import { INTEREST_LEVELS, LEAD_STATUSES, SERVICES, type Lead } from '../types/lead';
@@ -21,6 +22,7 @@ const COLUMNS: readonly Column<Lead>[] = [
     header: 'Follow-up date',
     render: (lead) => (lead.followUpDate ? formatDate(lead.followUpDate) : 'Not set'),
   },
+  { header: 'Actions', render: (lead) => <LeadActions lead={lead} /> },
 ];
 
 export function LeadsPage() {

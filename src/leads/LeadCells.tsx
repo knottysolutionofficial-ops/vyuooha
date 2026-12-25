@@ -5,27 +5,41 @@ import type { Lead } from '../types/lead';
 
 interface LeadLinkProps {
   lead: Lead;
+  /** The form is the usual page. */
+  page?: 'form' | 'view' | 'bill';
   /** Opens the form with the lead already set to Completed. */
   complete?: boolean;
   /** The form section to jump to. */
   section?: string;
   className?: string;
   label?: string;
+  /** Shown when the mouse rests on it */
+  title?: string;
   children: ReactNode;
 }
 
-/** Opens a lead's form. Saving or cancelling there comes back to this page. */
-export function LeadLink({ lead, complete, section, className, label, children }: LeadLinkProps) {
+/** Opens a lead's form, details or bill. Leaving that page comes back to this one. */
+export function LeadLink({
+  lead,
+  page = 'form',
+  complete,
+  section,
+  className,
+  label,
+  title,
+  children,
+}: LeadLinkProps) {
   const { pathname, search } = useLocation();
   return (
     <Link
       to={{
-        pathname: `/leads/${lead.leadId}`,
+        pathname: page === 'form' ? `/leads/${lead.leadId}` : `/leads/${lead.leadId}/${page}`,
         search: complete ? '?complete=1' : '',
       }}
       state={{ from: pathname + search, section }}
       className={className}
       aria-label={label}
+      title={title}
     >
       {children}
     </Link>
@@ -72,6 +86,4 @@ export function StatusCell({ lead }: { lead: Lead }) {
   );
 }
 
-export function serviceText(lead: Lead): string {
-  return lead.set ? `${lead.service}, ${lead.set}` : lead.service;
-}
+export { serviceText } from './serviceText';
