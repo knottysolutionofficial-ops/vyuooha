@@ -80,7 +80,7 @@ button {
   background: var(--color-action-hover);
 }
 .button:active {
-  transform: scale(0.985);
+  transform: scale(0.97);
 }
 .button-secondary {
   border: 1px solid var(--color-control-line);
@@ -165,6 +165,25 @@ button {
 .field input[aria-invalid] {
   border-color: var(--color-bad);
 }
+/* Every field answers the pointer and shows where you are typing */
+.field input:not([type='checkbox']),
+.field textarea,
+.field .select select {
+  transition:
+    border-color var(--fast),
+    box-shadow var(--fast);
+}
+.field input:hover,
+.field textarea:hover {
+  border-color: var(--color-ink);
+}
+.field input:not([type='checkbox']):focus,
+.field textarea:focus,
+.field .select select:focus {
+  border-color: var(--color-brand);
+  outline: none;
+  box-shadow: var(--ring);
+}
 /* Dots like a password, without the browser offering to save it as one */
 .concealed {
   -webkit-text-security: disc;
@@ -179,7 +198,12 @@ button {
   border-radius: 4px;
   background: none;
   color: var(--color-muted);
-  transition: color var(--fast);
+  transition:
+    color var(--fast),
+    transform var(--fast);
+}
+.field-action:active {
+  transform: scale(0.85);
 }
 .field-action:hover {
   color: var(--color-ink);
@@ -235,9 +259,9 @@ button {
   gap: 20px;
   width: 100%;
   padding: 32px;
+  border: 1px solid var(--color-dark-line);
   border-radius: 12px;
-  background: var(--color-surface);
-  color: var(--color-ink);
+  background: var(--color-dark-raised);
   animation-delay: 0.1s;
 }
 .login-form h1 {
@@ -245,9 +269,50 @@ button {
   font-size: 22px;
   text-align: center;
 }
+.login .field label {
+  color: var(--color-on-dark-muted);
+  transition: color var(--fast);
+}
+.login .field:focus-within label {
+  color: var(--color-brand);
+}
 .login .field input {
   height: 46px;
+  border-color: var(--color-dark-control-line);
+  background: var(--color-ink);
   font-size: 16px; /* smaller makes iPhones zoom in */
+}
+.login .field input:hover {
+  border-color: var(--color-on-dark-muted);
+}
+.login .field input:focus {
+  border-color: var(--color-brand);
+}
+.login .field input[aria-invalid] {
+  border-color: var(--color-bad-on-dark);
+  animation: shake 0.35s;
+}
+.login .field-error {
+  color: var(--color-bad-on-dark);
+}
+/* Stops the browser painting saved logins pale blue. The delay never ends in practice */
+.login .field input:autofill {
+  -webkit-text-fill-color: var(--color-on-dark);
+  caret-color: var(--color-on-dark);
+  transition:
+    background-color 99999s 99999s,
+    border-color var(--fast),
+    box-shadow var(--fast);
+}
+.login .field-action {
+  color: var(--color-on-dark-muted);
+}
+.login .field-action:hover {
+  color: var(--color-on-dark);
+}
+.login .field-action:focus-visible,
+.login .button:focus-visible {
+  outline-color: var(--color-on-dark);
 }
 .login .button {
   min-height: 46px;
@@ -548,10 +613,16 @@ a.nav-item:not(.active):hover {
 }
 .stat {
   position: relative;
-  transition: border-color var(--fast);
+  transition:
+    border-color var(--fast),
+    box-shadow var(--fast);
 }
 .stat:has(a):hover {
-  border-color: var(--color-control-line);
+  border-color: var(--color-brand);
+  box-shadow: var(--shadow-raised);
+}
+.stat:has(a):active {
+  box-shadow: none;
 }
 .stat-hint a {
   color: inherit;
@@ -1528,6 +1599,15 @@ a.nav-item:not(.active):hover {
   from {
     opacity: 0;
     transform: scale(0.96) translateY(-4px);
+  }
+}
+@keyframes shake {
+  25%,
+  75% {
+    transform: translateX(-5px);
+  }
+  50% {
+    transform: translateX(5px);
   }
 }
 @keyframes settle {
