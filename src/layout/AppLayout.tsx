@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { Navigate, Outlet, useLocation, useOutletContext } from 'react-router-dom';
+import { Navigate, Outlet, useLocation, useOutletContext, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
+import { withoutPages } from '../components/Paged';
 import type { BranchFilter } from '../types/lead';
 import { Sidebar } from './Sidebar';
 import { TopBar } from './TopBar';
@@ -22,6 +23,7 @@ export function AppLayout() {
   const [menuOpen, setMenuOpen] = useState(false);
   const menuButton = useRef<HTMLButtonElement>(null);
   const { pathname, state }: { pathname: string; state: unknown } = useLocation();
+  const [, setParams] = useSearchParams();
   const arrivedAt = useRef('');
 
   useEffect(() => {
@@ -69,7 +71,10 @@ export function AppLayout() {
         <TopBar
           branch={branch}
           canChangeBranch={user.branch === 'All'}
-          onBranchChange={setBranch}
+          onBranchChange={(next) => {
+            setBranch(next);
+            setParams(withoutPages, { replace: true });
+          }}
           menuOpen={menuOpen}
           onMenuOpen={() => setMenuOpen(true)}
           menuButtonRef={menuButton}

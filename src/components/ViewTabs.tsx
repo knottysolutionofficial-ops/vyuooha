@@ -1,4 +1,5 @@
 import { Link, useSearchParams } from 'react-router-dom';
+import { withoutPages } from './Paged';
 
 export interface ViewTab<View extends string> {
   view: View;
@@ -16,7 +17,7 @@ interface ViewTabsProps<View extends string> {
 export function ViewTabs<View extends string>({ label, tabs, current }: ViewTabsProps<View>) {
   const [params] = useSearchParams();
   const search = (view: View) => {
-    const next = new URLSearchParams(params);
+    const next = withoutPages(params);
     next.set('view', view);
     return `?${next}`;
   };

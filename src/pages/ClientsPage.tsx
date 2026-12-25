@@ -4,6 +4,7 @@ import { SharedCheckbox, UploadedCheckbox } from '../clients/DoneCheckboxes';
 import { groupPeople, matchesSearch, visitDates, type Person } from '../clients/people';
 import { Card } from '../components/Card';
 import { DataTable, type Column } from '../components/DataTable';
+import { withoutPages } from '../components/Paged';
 import { TextField } from '../components/TextField';
 import { ViewTabs } from '../components/ViewTabs';
 import { receivedFrom } from '../billing/bill';
@@ -59,7 +60,7 @@ const WAITING_COLUMNS: readonly Column<Lead>[] = [
 export function ClientsPage() {
   const { branch, place } = useLayout();
   const { leads } = useLeads();
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
   // Not kept in the address, because it can be an Aadhaar number
   const [search, setSearch] = useState('');
   const current = params.get('view') === 'waiting' ? 'waiting' : 'clients';
@@ -98,7 +99,10 @@ export function ClientsPage() {
             placeholder="Name, mobile or full Aadhaar"
             autoComplete="off"
             value={search}
-            onChange={(event) => setSearch(event.target.value)}
+            onChange={(event) => {
+              setSearch(event.target.value);
+              setParams(withoutPages, { replace: true });
+            }}
           />
         </div>
         {current === 'clients' ? (

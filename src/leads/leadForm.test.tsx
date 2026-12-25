@@ -56,7 +56,11 @@ describe('lead form', () => {
   it('searches and filters the list', async () => {
     const user = await openLeads();
     const rows = () => within(screen.getByRole('table', { name: 'Leads' })).getAllByRole('row').slice(1);
-    expect(rows()).toHaveLength(88);
+    expect(rows()).toHaveLength(20);
+    expect(screen.getByText('1–20 of 88')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Page 5' }));
+    expect(rows()).toHaveLength(8);
+    // A filter starts again from the first page
     await user.selectOptions(screen.getByLabelText('Service'), 'Removal');
     expect(rows()).toHaveLength(10);
     await user.type(screen.getByLabelText('Search'), 'nobody');

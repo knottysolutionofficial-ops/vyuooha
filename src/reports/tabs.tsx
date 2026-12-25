@@ -276,6 +276,7 @@ export function WorkReport({ leads, period, previous, previousLabel, today }: Re
       />
       <ReportTable
         title="Completed works"
+        paged
         description={`${works.length} works`}
         rows={works}
         rowKey={(lead) => lead.leadId}
@@ -444,6 +445,7 @@ export function DeliveryReport(props: DeliveryReportProps) {
       />
       <ReportTable
         title="Converted leads"
+        paged
         description="Slowest first"
         rows={slowestFirst}
         rowKey={(lead) => lead.leadId}

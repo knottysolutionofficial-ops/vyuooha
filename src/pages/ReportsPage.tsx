@@ -2,6 +2,7 @@ import { Navigate, useSearchParams } from 'react-router-dom';
 import { useSignedInUser } from '../auth/AuthContext';
 import { useUsers } from '../auth/UsersContext';
 import { Button } from '../components/Button';
+import { withoutPages } from '../components/Paged';
 import { ViewTabs } from '../components/ViewTabs';
 import { useLayout } from '../layout/AppLayout';
 import { useLeads } from '../leads/LeadsContext';
@@ -40,7 +41,7 @@ export function ReportsPage() {
   const target = Number(params.get('target') ?? DEFAULT_TARGET);
 
   const change = (values: Record<string, string>) => {
-    const next = new URLSearchParams(params);
+    const next = withoutPages(params);
     for (const [name, value] of Object.entries(values)) next.set(name, value);
     setParams(next, { replace: true });
   };

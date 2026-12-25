@@ -1,8 +1,10 @@
 import { useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { matchesSearch } from '../clients/people';
 import { Button } from '../components/Button';
 import { Card } from '../components/Card';
 import { DataTable, type Column } from '../components/DataTable';
+import { withoutPages } from '../components/Paged';
 import { TextField } from '../components/TextField';
 import { useLayout } from '../layout/AppLayout';
 import { LeadActions } from '../leads/LeadActions';
@@ -17,6 +19,7 @@ import { filterByBranch } from '../utils/leads';
 export function RemovalsPage() {
   const { branch, place } = useLayout();
   const { leads } = useLeads();
+  const [, setParams] = useSearchParams();
   // Not kept in the address, because it can be an Aadhaar number
   const [search, setSearch] = useState('');
   const [adding, setAdding] = useState<RemovalLead | null>(null);
@@ -80,7 +83,10 @@ export function RemovalsPage() {
             placeholder="Mobile, full Aadhaar or name"
             autoComplete="off"
             value={search}
-            onChange={(event) => setSearch(event.target.value)}
+            onChange={(event) => {
+              setSearch(event.target.value);
+              setParams(withoutPages, { replace: true });
+            }}
           />
         </div>
         <DataTable

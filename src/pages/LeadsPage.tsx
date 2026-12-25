@@ -1,6 +1,7 @@
 import { Link, useSearchParams } from 'react-router-dom';
 import { Card } from '../components/Card';
 import { DataTable, type Column } from '../components/DataTable';
+import { withoutPages } from '../components/Paged';
 import { SelectField } from '../components/SelectField';
 import { StatusBadge } from '../components/StatusBadge';
 import { TextField } from '../components/TextField';
@@ -33,7 +34,7 @@ export function LeadsPage() {
   const filter = (name: string) => ({
     value: params.get(name) ?? '',
     onChange: (event: { target: { value: string } }) => {
-      const next = new URLSearchParams(params);
+      const next = withoutPages(params);
       if (event.target.value) next.set(name, event.target.value);
       else next.delete(name);
       setParams(next, { replace: true });

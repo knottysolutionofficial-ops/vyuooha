@@ -66,7 +66,16 @@ describe('tattoo numbers', () => {
     await go(user, /Bookings/);
     await user.click(screen.getByRole('link', { name: 'Completed 50' }));
     const table = () => within(screen.getByRole('table', { name: 'Completed bookings' }));
-    expect(table().getAllByText('Waiting')).toHaveLength(30);
+    /** Adds up every page of the list. */
+    const waiting = async () => {
+      let total = 0;
+      for (const page of ['Page 1', 'Page 2', 'Page 3']) {
+        await user.click(screen.getByRole('button', { name: page }));
+        total += table().queryAllByText('Waiting').length;
+      }
+      return total;
+    };
+    expect(await waiting()).toBe(30);
 
     const input = () => screen.getByLabelText('Last Coimbatore number on paper');
     const save = () => user.click(screen.getByRole('button', { name: 'Save the Coimbatore number' }));
@@ -76,8 +85,9 @@ describe('tattoo numbers', () => {
     await user.clear(input());
     await user.type(input(), '1250');
     await save();
+    // The oldest work has the lowest number, on the last page
+    expect(await waiting()).toBe(11); // Ramnad has its own count
     expect(table().getByText('CBE-1251')).toBeInTheDocument();
-    expect(table().getAllByText('Waiting')).toHaveLength(11); // Ramnad has its own count
     expect(screen.getByText('Next: CBE-1270')).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Correct the Coimbatore number' }));

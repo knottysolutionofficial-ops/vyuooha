@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { Button } from '../components/Button';
 import { Card } from '../components/Card';
 import { DataTable, type Column } from '../components/DataTable';
+import { Paged } from '../components/Paged';
 import { StatusBadge } from '../components/StatusBadge';
 import { ViewTabs } from '../components/ViewTabs';
 import { useLayout } from '../layout/AppLayout';
@@ -51,6 +52,9 @@ const CANCELLED_COLUMNS: readonly Column<Lead>[] = [
   { header: 'Lead status', render: (lead) => <StatusBadge status={lead.leadStatus} /> },
   { header: 'Remarks', render: (lead) => lead.remarks || 'None' },
 ];
+
+/** Bookings are tall cards, so each column shows fewer than a table does. */
+const COLUMN_SIZE = 10;
 
 export function BookingsPage() {
   const { branch, place } = useLayout();
@@ -106,78 +110,87 @@ export function BookingsPage() {
                   <p>{formatRupees(total)}</p>
                 </header>
                 {items.length === 0 && <p className="empty">No bookings here.</p>}
-                <ul>
-                  {items.map((lead) => (
-                    <li key={lead.leadId} className="booking">
-                      <div className="booking-top">
-                        <CustomerCell lead={lead} />
-                        <strong>{formatRupees(bookingValue(lead))}</strong>
-                      </div>
-                      <p>{serviceText(lead)}</p>
-                      <p className="muted">{lead.artist || 'No artist chosen'}</p>
-                      <p>
-                        {lead.appointmentDate
-                          ? `Appointment ${formatDate(lead.appointmentDate)}`
-                          : 'No appointment date'}
-                      </p>
-                      {lead.bookingConfirmedDate && (
-                        <p className="muted">Booked on {formatDate(lead.bookingConfirmedDate)}</p>
-                      )}
-                      <p className="muted">
-                        {lead.followUpDate
-                          ? `Follow-up ${formatDate(lead.followUpDate)}`
-                          : 'No follow-up date'}
-                      </p>
-                      <div className="booking-actions">
-                        {next ? (
-                          <Button
-                            className="button-secondary button-small"
-                            aria-label={`${action}: ${lead.customerName}`}
-                            onClick={() =>
-                              next === 'Confirmed'
-                                ? setConfirming(lead)
-                                : move(
-                                    lead,
-                                    { bookingStatus: next, leadStatus: 'Appointment Booked' },
-                                    `booking is now ${next}.`,
-                                  )
-                            }
-                          >
-                            {action}
-                          </Button>
-                        ) : (
-                          <LeadLink
-                            lead={lead}
-                            complete
-                            section="booking"
-                            className="button button-secondary button-small"
-                            label={`${action}: ${lead.customerName}`}
-                          >
-                            {action}
-                          </LeadLink>
-                        )}
-                        <button
-                          type="button"
-                          className="text-button"
-                          aria-label={`Cancel booking: ${lead.customerName}`}
-                          onClick={() =>
-                            move(
-                              lead,
-                              {
-                                bookingStatus: 'Cancelled',
-                                leadStatus: 'Lost',
-                                followUpDate: null,
-                              },
-                              'booking cancelled and lead marked Lost.',
-                            )
-                          }
-                        >
-                          Cancel booking
-                        </button>
-                      </div>
-                    </li>
-                  ))}
-                </ul>
+                <Paged
+                  items={items}
+                  label={title}
+                  size={COLUMN_SIZE}
+                  param={`page-${status.toLowerCase().replace(' ', '-')}`}
+                >
+                  {(visible) => (
+                    <ul>
+                      {visible.map((lead) => (
+                        <li key={lead.leadId} className="booking">
+                          <div className="booking-top">
+                            <CustomerCell lead={lead} />
+                            <strong>{formatRupees(bookingValue(lead))}</strong>
+                          </div>
+                          <p>{serviceText(lead)}</p>
+                          <p className="muted">{lead.artist || 'No artist chosen'}</p>
+                          <p>
+                            {lead.appointmentDate
+                              ? `Appointment ${formatDate(lead.appointmentDate)}`
+                              : 'No appointment date'}
+                          </p>
+                          {lead.bookingConfirmedDate && (
+                            <p className="muted">Booked on {formatDate(lead.bookingConfirmedDate)}</p>
+                          )}
+                          <p className="muted">
+                            {lead.followUpDate
+                              ? `Follow-up ${formatDate(lead.followUpDate)}`
+                              : 'No follow-up date'}
+                          </p>
+                          <div className="booking-actions">
+                            {next ? (
+                              <Button
+                                className="button-secondary button-small"
+                                aria-label={`${action}: ${lead.customerName}`}
+                                onClick={() =>
+                                  next === 'Confirmed'
+                                    ? setConfirming(lead)
+                                    : move(
+                                        lead,
+                                        { bookingStatus: next, leadStatus: 'Appointment Booked' },
+                                        `booking is now ${next}.`,
+                                      )
+                                }
+                              >
+                                {action}
+                              </Button>
+                            ) : (
+                              <LeadLink
+                                lead={lead}
+                                complete
+                                section="booking"
+                                className="button button-secondary button-small"
+                                label={`${action}: ${lead.customerName}`}
+                              >
+                                {action}
+                              </LeadLink>
+                            )}
+                            <button
+                              type="button"
+                              className="text-button"
+                              aria-label={`Cancel booking: ${lead.customerName}`}
+                              onClick={() =>
+                                move(
+                                  lead,
+                                  {
+                                    bookingStatus: 'Cancelled',
+                                    leadStatus: 'Lost',
+                                    followUpDate: null,
+                                  },
+                                  'booking cancelled and lead marked Lost.',
+                                )
+                              }
+                            >
+                              Cancel booking
+                            </button>
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </Paged>
               </section>
             );
           })}

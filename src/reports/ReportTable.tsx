@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { Button } from '../components/Button';
 import { Card } from '../components/Card';
+import { Paged } from '../components/Paged';
 import type { Lead } from '../types/lead';
 import { downloadCsv, type CsvValue } from './csv';
 
@@ -22,6 +23,8 @@ interface ReportTableProps<Row> {
   rowKey: (row: Row) => string;
   rowTone?: (row: Row) => 'total' | 'previous' | undefined;
   emptyMessage?: string;
+  /** For long lists of leads. Summaries stay whole, so their totals make sense. */
+  paged?: boolean;
 }
 
 /** A figures table with a download. It scrolls sideways on phones, so columns stay comparable. */
@@ -33,6 +36,7 @@ export function ReportTable<Row>({
   rowKey,
   rowTone,
   emptyMessage = 'Nothing in this period.',
+  paged = false,
 }: ReportTableProps<Row>) {
   const show = ({ value, format, render }: ReportColumn<Row>, row: Row): ReactNode => {
     if (render) return render(row);
@@ -47,30 +51,39 @@ export function ReportTable<Row>({
         <p className="empty">{emptyMessage}</p>
       ) : (
         <>
-          <div className="table-scroll" tabIndex={0} role="group" aria-label={`${title}, scrollable`}>
-            <table className="report-table" aria-label={title}>
-              <thead>
-                <tr>
-                  {columns.map((column) => (
-                    <th key={column.header} scope="col" className={column.numeric ? 'num' : undefined}>
-                      {column.header}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((row) => (
-                  <tr key={rowKey(row)} className={rowTone?.(row)}>
-                    {columns.map((column) => (
-                      <td key={column.header} className={column.numeric ? 'num' : undefined}>
-                        {show(column, row)}
-                      </td>
+          <Paged items={rows} label={title} size={paged ? undefined : rows.length}>
+            {(visible, start) => (
+              <div className="table-scroll" tabIndex={0} role="group" aria-label={`${title}, scrollable`}>
+                <table className="report-table" aria-label={title}>
+                  <thead>
+                    <tr>
+                      {columns.map((column) => (
+                        <th key={column.header} scope="col" className={column.numeric ? 'num' : undefined}>
+                          {column.header}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {rows.map((row, index) => (
+                      // Rows on other pages stay here, because printing shows them all
+                      <tr
+                        key={rowKey(row)}
+                        hidden={index < start || index >= start + visible.length}
+                        className={rowTone?.(row)}
+                      >
+                        {columns.map((column) => (
+                          <td key={column.header} className={column.numeric ? 'num' : undefined}>
+                            {show(column, row)}
+                          </td>
+                        ))}
+                      </tr>
                     ))}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </Paged>
           <Button
             className="button-secondary button-small download"
             aria-label={`Download ${title}`}

@@ -801,6 +801,47 @@ a.nav-item:not(.active):hover {
   text-decoration: none;
 }
 
+/* Pages of a list */
+.paged {
+  scroll-margin-top: 74px; /* clears the sticky top bar */
+}
+.pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin-top: 16px;
+}
+.pager-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+.pager button {
+  min-width: var(--control-small);
+  min-height: var(--control-small);
+  padding: 0 10px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  font-weight: 500;
+}
+.pager button:hover:not(:disabled) {
+  border-color: var(--color-ink);
+}
+.pager button:disabled {
+  color: var(--color-muted);
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+.pager [aria-current] {
+  border-color: var(--color-ink);
+  background: var(--color-ink);
+  color: var(--color-on-dark);
+}
+
 /* Small icons at the end of a row */
 .row-actions {
   display: flex;
@@ -1492,6 +1533,7 @@ a.nav-item:not(.active):hover {
   .tabs,
   .period-picker,
   .notice-area,
+  .pager,
   .no-print,
   .button {
     display: none;
@@ -1504,6 +1546,9 @@ a.nav-item:not(.active):hover {
   }
   .report-table {
     font-size: 10px;
+  }
+  .report-table tr[hidden] {
+    display: table-row;
   }
   .bill-layout {
     display: block;
