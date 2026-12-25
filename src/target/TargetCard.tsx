@@ -10,7 +10,7 @@ import { formatDate, toIsoDate } from '../utils/dates';
 import { formatRupees } from '../utils/money';
 import { DEFAULT_TARGET, targetProgress, targetYear, type TargetSettings } from './target';
 
-const STORAGE_KEY = 'vyuooha-crm-target';
+const STORAGE_KEY = 'vyuooha-crm-target-v2';
 const MONTHS = [
   'January', 'February', 'March', 'April', 'May', 'June', 'July',
   'August', 'September', 'October', 'November', 'December',
@@ -46,35 +46,28 @@ export function TargetCard({ leads }: { leads: readonly Lead[] }) {
     );
   }
 
-  const carried = Math.abs(progress.carried);
-  const monthParts: GoalPart[] = [
-    { label: 'Monthly share', amount: progress.monthShare },
-    ...(progress.carried > 0
-      ? [{ label: 'Missed in earlier months', amount: carried, sign: '+', tone: 'bad' } as const]
+  // Says why this month's amount is not simply a twelfth of the year
+  const carried = formatRupees(Math.abs(progress.carried));
+  const note =
+    progress.carried > 0
+      ? `Includes ${carried} missed in earlier months`
       : progress.carried < 0
-        ? [{ label: 'Achieved ahead', amount: carried, sign: '−', tone: 'good' } as const]
-        : []),
-  ];
+        ? `Less ${carried} already achieved ahead`
+        : undefined;
 
   return (
     <Card title="Sales target" description="Both branches, from payments received">
       <div className="targets">
         <Goal
-          title={`${month} target`}
+          title={`This month (${month})`}
           done={progress.monthDone}
           target={progress.monthTarget}
-          partsTitle={`How the ${month} target is made up`}
-          parts={monthParts}
+          note={note}
         />
         <Goal
-          title="Annual target"
+          title={`This year (from ${formatDate(progress.yearStart)})`}
           done={progress.yearDone}
           target={settings.annual}
-          partsTitle={`Achieved since ${formatDate(progress.yearStart)}`}
-          parts={[
-            { label: 'Earlier months', amount: progress.yearDone - progress.monthDone },
-            { label: month, amount: progress.monthDone, sign: '+', tone: 'good' },
-          ]}
         />
       </div>
       <Button className="button-secondary button-small" onClick={() => setEditing(true)}>
@@ -84,24 +77,15 @@ export function TargetCard({ leads }: { leads: readonly Lead[] }) {
   );
 }
 
-interface GoalPart {
-  label: string;
-  amount: number;
-  sign?: '+' | '−';
-  tone?: 'good' | 'bad';
-}
-
 interface GoalProps {
   title: string;
   done: number;
   target: number;
-  /** Says which amount the parts explain */
-  partsTitle: string;
-  parts: readonly GoalPart[];
+  note?: string | undefined;
 }
 
-/** Target, achieved and what is left side by side, then how one of those amounts is made up. */
-function Goal({ title, done, target, partsTitle, parts }: GoalProps) {
+/** What to achieve, what is achieved and the balance, side by side. */
+function Goal({ title, done, target, note }: GoalProps) {
   const percent = target === 0 ? 100 : Math.floor((done / target) * 100);
   const reached = done >= target;
   return (
@@ -115,7 +99,7 @@ function Goal({ title, done, target, partsTitle, parts }: GoalProps) {
       <progress aria-label={title} value={Math.min(done, target)} max={target || 1} />
       <dl className="goal-figures">
         <div>
-          <dt>Target</dt>
+          <dt>To achieve</dt>
           <dd>{formatRupees(target)}</dd>
         </div>
         <div className="goal-good">
@@ -123,22 +107,11 @@ function Goal({ title, done, target, partsTitle, parts }: GoalProps) {
           <dd>{formatRupees(done)}</dd>
         </div>
         <div className={reached ? 'goal-good' : 'goal-bad'}>
-          <dt>{reached ? 'Above target' : 'Still to go'}</dt>
+          <dt>{reached ? 'Extra achieved' : 'Balance'}</dt>
           <dd>{formatRupees(Math.abs(target - done))}</dd>
         </div>
       </dl>
-      <h4>{partsTitle}</h4>
-      <dl className="goal-parts">
-        {parts.map(({ label, amount, sign, tone }) => (
-          <div key={label}>
-            <dt>{label}</dt>
-            <dd className={tone && `goal-text-${tone}`}>
-              {sign && `${sign} `}
-              {formatRupees(amount)}
-            </dd>
-          </div>
-        ))}
-      </dl>
+      {note && <p className="muted">{note}</p>}
     </section>
   );
 }
@@ -152,7 +125,7 @@ interface TargetFormProps {
 
 function TargetForm({ settings, year, onSave, onCancel }: TargetFormProps) {
   const [annual, setAnnual] = useState(String(settings.annual));
-  const [startName, setStartName] = useState<string>(MONTHS[settings.startMonth - 1] ?? 'April');
+  const [startName, setStartName] = useState<string>(MONTHS[settings.startMonth - 1] ?? 'December');
   const [earlier, setEarlier] = useState(() =>
     settings.earlier.year === year(settings.startMonth) ? String(settings.earlier.amount) : '',
   );

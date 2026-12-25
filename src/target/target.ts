@@ -4,7 +4,7 @@ import type { IsoDate, Lead } from '../types/lead';
 export interface TargetSettings {
   /** Rupees for the whole year, for both branches together */
   annual: number;
-  /** The month the target year starts in: 4 for April, 1 for January */
+  /** The month the target year starts in: 12 for December, 4 for April */
   startMonth: number;
   /** Sales made in one target year before the CRM was used. `year` is the year it started in. */
   earlier: { year: number; amount: number };
@@ -12,7 +12,8 @@ export interface TargetSettings {
 
 export const DEFAULT_TARGET: TargetSettings = {
   annual: 46_00_000,
-  startMonth: 4,
+  // The studio starts counting fresh in December 2026, so nothing from before is carried in
+  startMonth: 12,
   earlier: { year: 0, amount: 0 },
 };
 
