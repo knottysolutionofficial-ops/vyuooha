@@ -49,15 +49,13 @@ describe('saving leads', () => {
     await user.selectOptions(screen.getByLabelText('Booking status'), 'Completed');
     expect(screen.getByLabelText('Lead status')).toHaveValue('Post Pending');
     await user.type(screen.getByLabelText('Full payment received (₹)'), '4000');
-    await choose(user, 'Without Face');
+
     await user.type(screen.getByLabelText('Tattoo type'), 'Mandala');
-    await user.click(screen.getByLabelText('Post shared with client'));
     await save(user);
     expect(screen.getByRole('status')).toHaveTextContent('Tattoo number CBE-20.');
 
     await user.click(screen.getByRole('link', { name: 'Test Customer' }));
     expect(screen.getByLabelText('Tattoo type')).toHaveValue('Mandala');
-    expect(screen.getByLabelText('Post shared with client')).toBeChecked();
     await user.type(screen.getByLabelText('Size'), '4 x 4 in');
     await save(user);
     expect(screen.getByRole('status')).toHaveTextContent('saved as LD-0089. Tattoo number CBE-20.');

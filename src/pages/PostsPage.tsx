@@ -1,14 +1,17 @@
+import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { PostChoice, SharedCheckbox, UploadedCheckbox } from '../clients/DoneCheckboxes';
+import { PostDatesDialog } from '../clients/PostDatesDialog';
+import { Button } from '../components/Button';
 import { Card } from '../components/Card';
 import { DataTable, type Column } from '../components/DataTable';
 import { ViewTabs } from '../components/ViewTabs';
 import { useLayout } from '../layout/AppLayout';
-import { ContactCell, CustomerCell, LeadLink, serviceText } from '../leads/LeadCells';
+import { ContactCell, CustomerCell, serviceText } from '../leads/LeadCells';
 import { useLeads } from '../leads/LeadsContext';
 import { postView, type PostView } from '../leads/workflow';
-import type { IsoDate, Lead } from '../types/lead';
-import { formatDate, toIsoDate } from '../utils/dates';
+import type { IsoDate, Lead, PostStatus } from '../types/lead';
+import { daysBetween, formatDate, toIsoDate } from '../utils/dates';
 import { filterByBranch } from '../utils/leads';
 
 const VIEWS: readonly { view: PostView; label: string; empty: string }[] = [
@@ -22,10 +25,12 @@ const VIEWS: readonly { view: PostView; label: string; empty: string }[] = [
 
 const dateText = (date: IsoDate | null) => (date ? formatDate(date) : 'Not set');
 
+/** Every post is done here. The lead form has no post fields. */
 export function PostsPage() {
   const { branch, place } = useLayout();
   const { leads } = useLeads();
   const [params] = useSearchParams();
+  const [dating, setDating] = useState<{ lead: Lead; choice: PostStatus | null } | null>(null);
   const today = toIsoDate(new Date());
 
   const inBranch = filterByBranch(leads, branch);
@@ -37,15 +42,37 @@ export function PostsPage() {
   };
   const rows = inView(current.view).sort(
     (a, b) =>
-      (a.igFbPostDate ?? '').localeCompare(b.igFbPostDate ?? '') *
+      (a.igFbPostDate ?? a.bookingCompletedDate ?? '').localeCompare(
+        b.igFbPostDate ?? b.bookingCompletedDate ?? '',
+      ) *
       (current.view === 'done' ? -1 : 1),
   );
 
   const columns: readonly Column<Lead>[] = [
     { header: 'Customer', render: (lead) => <CustomerCell lead={lead} /> },
     { header: 'Service', render: serviceText },
+    {
+      header: 'Work done',
+      render: ({ bookingCompletedDate, leadStatus }) => {
+        if (!bookingCompletedDate) return 'Not set';
+        const days = daysBetween(bookingCompletedDate, today);
+        return (
+          <div>
+            {days === 0 ? <strong>Today</strong> : formatDate(bookingCompletedDate)}
+            {leadStatus === 'Post Pending' && days > 0 && (
+              <span className="cell-note late">{days === 1 ? '1 day ago' : `${days} days ago`}</span>
+            )}
+          </div>
+        );
+      },
+    },
     { header: 'Contact', render: (lead) => <ContactCell lead={lead} /> },
-    { header: 'Post?', render: (lead) => <PostChoice lead={lead} /> },
+    {
+      header: 'Post?',
+      render: (lead) => (
+        <PostChoice lead={lead} onWanted={(choice) => setDating({ lead, choice })} />
+      ),
+    },
     { header: 'IG/FB', render: (lead) => dateText(lead.igFbPostDate) },
     { header: 'YouTube', render: (lead) => dateText(lead.ytPostDate) },
     { header: 'Main page', render: (lead) => dateText(lead.mainPageDate) },
@@ -57,14 +84,13 @@ export function PostsPage() {
         lead.postStatus === null || lead.postStatus === "Don't Post" ? (
           <span className="muted">None</span>
         ) : (
-          <LeadLink
-            lead={lead}
-            section="posts"
-            className="button button-secondary button-small"
-            label={`Set dates for ${lead.customerName}`}
+          <Button
+            className="button-secondary button-small"
+            onClick={() => setDating({ lead, choice: lead.postStatus })}
+            aria-label={`Edit post for ${lead.customerName}`}
           >
-            Set dates
-          </LeadLink>
+            Edit post
+          </Button>
         ),
     },
   ];
@@ -92,6 +118,7 @@ export function PostsPage() {
           emptyMessage={current.empty}
         />
       </Card>
+      {dating && <PostDatesDialog {...dating} onClose={() => setDating(null)} />}
     </>
   );
 }

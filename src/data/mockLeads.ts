@@ -16,7 +16,7 @@ import {
 } from '../types/lead';
 import { isBooked, settle } from '../leads/workflow';
 import { addDays, toIsoDate } from '../utils/dates';
-import { ARTISTS_IN, EXECUTIVES } from './staff';
+import { ADMINS, ARTISTS_IN } from './staff';
 
 /** Lead status, booking status, and follow-up day counted from today. Oldest lead first.
     `settle` turns Completed into Post Pending where the post is not finished. */
@@ -186,12 +186,12 @@ const PAST_NAMES = [
 const PAST_SOURCES: readonly Source[] = [
   'Meta', 'Google', 'Referral', 'Meta', 'Walk-in', 'WhatsApp', 'Meta', 'YouTube', 'Facebook',
 ];
-/** Days each executive usually takes to get an advance, so the delivery report has a spread. */
-const CONFIRM_DAYS: Record<string, readonly number[]> = {
-  'Executive Coimbatore': [2, 5, 9, 1],
-  'Executive Coimbatore SPL': [0, 3, 6],
-  'Executive Ramnad': [1, 4, 12],
-};
+/** Days it usually takes to get an advance, so the delivery report has a spread. */
+const CONFIRM_DAYS = [
+  [2, 5, 9, 1],
+  [0, 3, 6],
+  [1, 4, 12],
+] as const;
 
 /** Finished leads from the last 11 weeks, so reports have an earlier month to compare with. */
 function pastSeeds(): Seed[] {
@@ -199,7 +199,7 @@ function pastSeeds(): Seed[] {
     const age = 1 + Math.floor(index * 1.6);
     const service = cycle(SERVICE_CYCLE, index);
     const lost = index % 8 === 6;
-    const usual = cycle(CONFIRM_DAYS[executiveFor(index)] ?? [3], index);
+    const usual = cycle(CONFIRM_DAYS[branchFor(index) === 'Ramanathapuram' ? 2 : index % 2 === 0 ? 0 : 1], index);
     const confirmedDay = lost ? null : Math.min(usual - age, 0);
     const completedDay =
       confirmedDay === null ? null : Math.min(confirmedDay + cycle([0, 2, 4], index), 0);
@@ -241,7 +241,7 @@ function finishedSets({ set, completedDay, age }: Seed): { set: RemovalSet; day:
 }
 
 const branchFor = (index: number): Branch => (index % 5 < 3 ? 'Coimbatore' : 'Ramanathapuram');
-const executiveFor = (index: number) => cycle(EXECUTIVES[branchFor(index)], index);
+const executiveFor = (index: number) => cycle(ADMINS, index);
 
 /** Fake leads dated relative to `today`, so there are always follow-ups due and overdue. */
 export function createMockLeads(today: Date): Lead[] {

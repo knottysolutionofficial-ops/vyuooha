@@ -3,7 +3,7 @@ import { amountsOf } from '../billing/bill';
 import { Button } from '../components/Button';
 import { SelectField } from '../components/SelectField';
 import { TextField } from '../components/TextField';
-import { ARTISTS } from '../data/staff';
+import { artistChoices, useUsers } from '../auth/UsersContext';
 import { useNotify } from '../layout/NoticeContext';
 import { parseAmount } from '../leads/leadForm';
 import { useLeads } from '../leads/LeadsContext';
@@ -15,6 +15,7 @@ import { addSitting, openSets, type RemovalLead } from './sittings';
 /** Saves the next removal set on the customer's existing lead. */
 export function AddSetDialog({ lead, onClose }: { lead: RemovalLead; onClose: () => void }) {
   const { replaceLead } = useLeads();
+  const { users } = useUsers();
   const notify = useNotify();
   const dialog = useRef<HTMLDialogElement>(null);
   const today = toIsoDate(new Date());
@@ -97,7 +98,7 @@ export function AddSetDialog({ lead, onClose }: { lead: RemovalLead; onClose: ()
         />
         <SelectField
           label="Artist"
-          options={ARTISTS}
+          options={artistChoices(users, artist)}
           placeholder="Not set"
           value={artist}
           onChange={(event) => setArtist(event.target.value)}

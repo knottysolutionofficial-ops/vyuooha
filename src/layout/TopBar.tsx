@@ -55,7 +55,7 @@ export function TopBar({
         </label>
       ) : (
         <p className="branch-filter">
-          <span className="branch-label">Branch</span> <strong>{branch}</strong>
+          <span className="branch-label">Branch</span> <strong>{branch === 'All' ? 'Both' : branch}</strong>
         </p>
       )}
       <UserMenu />

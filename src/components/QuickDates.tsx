@@ -7,10 +7,16 @@ const CHOICES = [
   { label: 'In a week', days: 7 },
 ] as const;
 
-export function QuickDates({ onPick }: { onPick: (date: IsoDate) => void }) {
+interface QuickDatesProps {
+  onPick: (date: IsoDate) => void;
+  /** Offers today as well */
+  today?: boolean;
+}
+
+export function QuickDates({ onPick, today = false }: QuickDatesProps) {
   return (
     <div className="quick-dates">
-      {CHOICES.map(({ label, days }) => (
+      {[...(today ? [{ label: 'Today', days: 0 }] : []), ...CHOICES].map(({ label, days }) => (
         <button
           key={label}
           type="button"

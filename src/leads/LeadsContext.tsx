@@ -3,11 +3,12 @@ import { createMockLeads } from '../data/mockLeads';
 import type { Branch, Lead } from '../types/lead';
 import { toIsoDate } from '../utils/dates';
 import { assignActualIds, nextLeadId, shiftActualIds, type OldNumbers } from '../utils/leads';
+import { isRemoval } from '../removals/sittings';
 import { formToLead, type LeadFormValues } from './leadForm';
 import { settle, type LeadPatch } from './workflow';
 
 /** Change the version whenever the Lead type changes, so old saved data is ignored. */
-const STORAGE_KEY = 'vyuooha-crm-leads-v10';
+const STORAGE_KEY = 'vyuooha-crm-leads-v11';
 const OLD_NUMBERS_KEY = 'vyuooha-crm-old-tattoo-numbers';
 
 interface LeadsValue {
@@ -22,8 +23,8 @@ interface LeadsValue {
   oldNumbers: OldNumbers;
   /** Sets or corrects a branch's paper count and its CRM numbers with it. Returns an undo function. */
   setOldNumber: (branch: Branch, value: number) => () => void;
-  /** Keeps leads with their executive when that user's name changes. */
-  renameExecutive: (from: string, to: string) => void;
+  /** Keeps leads with their admin and artist when that user's name changes. */
+  renameStaff: (from: string, to: string) => void;
 }
 
 const LeadsContext = createContext<LeadsValue | null>(null);
@@ -92,12 +93,24 @@ export function LeadsProvider({ children }: { children: ReactNode }) {
         setStore({ leads: moved, oldNumbers: next });
         return () => setStore(store);
       },
-      renameExecutive: (from, to) =>
+      renameStaff: (from, to) =>
         setStore((current) => ({
           ...current,
-          leads: current.leads.map((lead) =>
-            lead.executive === from ? { ...lead, executive: to } : lead,
-          ),
+          leads: current.leads.map((lead) => {
+            const name = (current: string) => (current === from ? to : current);
+            const renamed = { ...lead, executive: name(lead.executive), artist: name(lead.artist) };
+            if (renamed.tattooDetails) {
+              const { artist } = renamed.tattooDetails;
+              renamed.tattooDetails = { ...renamed.tattooDetails, artist: name(artist) };
+            }
+            if (isRemoval(renamed)) {
+              return {
+                ...renamed,
+                sittings: renamed.sittings.map((item) => ({ ...item, artist: name(item.artist) })),
+              };
+            }
+            return renamed;
+          }),
         })),
     };
   }, [store, leads, oldNumbers]);

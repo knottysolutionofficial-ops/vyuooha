@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { groupPeople, matchesSearch, visitDates, type Person } from '../clients/people';
+import { can } from '../auth/access';
+import { useSignedInUser } from '../auth/AuthContext';
 import { Card } from '../components/Card';
 import { DataTable, type Column } from '../components/DataTable';
 import { withoutPages } from '../components/Paged';
@@ -43,6 +45,7 @@ const CLIENT_COLUMNS: readonly Column<Person>[] = [
 /** Customers whose work is done, fully paid and finished on social media. */
 export function ClientsPage() {
   const { branch, place } = useLayout();
+  const me = useSignedInUser();
   const { leads } = useLeads();
   const [, setParams] = useSearchParams();
   // Not kept in the address, because it can be an Aadhaar number
@@ -63,7 +66,12 @@ export function ClientsPage() {
         <h1>Clients</h1>
         <p>
           {place}. Work done, fully paid and the post finished.{' '}
-          {waiting > 0 && <Link to="/posts?view=ask">{waiting} more waiting in Posts</Link>}
+          {waiting > 0 &&
+            (can(me, 'posts') ? (
+              <Link to="/posts?view=ask">{waiting} more waiting in Posts</Link>
+            ) : (
+              `${waiting} more waiting for their post.`
+            ))}
         </p>
       </div>
       <Card title="All clients" description={`${clients.length} shown`}>

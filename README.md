@@ -13,11 +13,19 @@ Every lead goes through the same order, and `settle` in `src/leads/workflow.ts` 
 1. Calls: New, Contacted, Follow-up 1 to 3
 2. Appointment Booked: only once an advance is on the bill
 3. Post Pending: the work is done and the bill is fully paid, so the booking is Completed
-4. Completed: the post is uploaded and shared, or the client wants no post. The customer is now in Clients
+4. Completed: the post is finished on the Posts page, so it is uploaded and shared, or the client wants no post. The customer is now in Clients
 
-Log in as `admin`, `cbe`, `cbespl` or `ramnad` with any password of 6 or more characters, until an
-admin sets their password on the Users page. Users added there log in with the password given. Roles only change what the screens show: the backend must
-enforce them.
+Until the MD sets their password on the Users page, these logins work with any password of 6 or more characters:
+
+| Login | Role | Opens |
+|---|---|---|
+| `md` | MD | Everything |
+| `manager` | Manager | Everything except Users |
+| `admin1` | Lead Admin | Calls, entries, bookings, bills, clients, removals |
+| `admin2` | Lead & Post Admin | The same, and Posts |
+| `vetri`, `pranav`, `dinesh`, `munish` | Artist | Only customers booked with them, to fill in the tattoo details |
+
+Roles only change what the screens show: the backend must enforce them.
 
 - `src/theme/theme.css`: all colours and fonts
 - `src/motion/`: smooth scrolling and animations, all off when the device asks for reduced motion
@@ -29,7 +37,8 @@ enforce them.
 - `src/removals/sittings.ts`: removal sets kept on one lead
 - `src/clients/people.ts`: which leads belong to one customer, and how visits are counted
 - `src/leads/leadForm.ts`: what the lead form checks, shows and saves
-- `src/data/staff.ts`: executive and artist names
+- `src/data/staff.ts`: the first admin and artist names
+- `src/auth/access.ts`: what each role can open
 - `src/data/mockLeads.ts`: fake leads, dated relative to today
 - `src/utils/leads.ts`: how each dashboard number is counted
 

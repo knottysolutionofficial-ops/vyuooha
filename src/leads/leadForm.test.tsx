@@ -12,36 +12,41 @@ describe('lead form', () => {
     expect(screen.getByText('Choose a service')).toBeInTheDocument();
   });
 
-  it('hides and drops the post dates for "Don\'t Post"', async () => {
+  it('has no post fields, and an edit keeps what the Posts page saved', async () => {
     const user = await openLeads();
     await fillNewLead(user, 'Piercing');
-    await choose(user, 'Hot');
     await user.type(screen.getByLabelText('Budget (₹)'), '1000');
     await user.selectOptions(screen.getByLabelText('Booking status'), 'Completed');
     await user.type(screen.getByLabelText('Full payment received (₹)'), '1000');
-    expect(screen.queryByLabelText('Main page date')).not.toBeInTheDocument();
-    await choose(user, 'With Face');
-    const today = (screen.getByLabelText('Work completed') as HTMLInputElement).value;
-    await user.type(screen.getByLabelText('Instagram/Facebook post date'), today);
-    await user.type(screen.getByLabelText('Main page date'), today);
-    await choose(user, "Don't Post");
-    expect(screen.queryByLabelText('Main page date')).not.toBeInTheDocument();
+    expect(screen.queryByText(/post date/i)).not.toBeInTheDocument();
     await save(user);
-    // Nothing is left to do, so it is in Clients and only a search finds it here
+
+    await user.click(screen.getByRole('link', { name: /^Posts/ }));
+    await user.selectOptions(screen.getByLabelText('Post choice for Test Customer'), 'With Face');
+    await user.click(screen.getByLabelText('Uploaded to social media'));
+    await user.click(screen.getByLabelText('Shared with client'));
+    await user.click(screen.getByRole('button', { name: 'Save post' }));
+    expect(screen.getByRole('status')).toHaveTextContent('Now in Clients.');
+
+    // Finished, so only a search finds it among the leads
+    await user.click(screen.getByRole('link', { name: 'Leads' }));
     expect(screen.queryByRole('link', { name: 'Test Customer' })).not.toBeInTheDocument();
     await user.type(screen.getByLabelText('Search'), 'Test');
-    expect(screen.getByRole('link', { name: 'Test Customer' }).closest('tr')).toHaveTextContent('Hot');
-    await user.click(screen.getByRole('link', { name: 'Dashboard' }));
-    expect(screen.getByText('Posts due today').parentElement?.querySelector('dd')).toHaveTextContent('2');
+    await user.click(screen.getByRole('link', { name: 'Test Customer' }));
+    await choose(user, 'Hot');
+    await save(user);
+    const row = screen.getByRole('link', { name: 'Test Customer' }).closest('tr');
+    expect(row).toHaveTextContent('Hot');
+    expect(row).not.toHaveTextContent('Post Pending');
   });
 
-  it('offers the set for removals and picks the only Ramnad executive', async () => {
+  it('offers the set for removals and offers the admins of the branch', async () => {
     const user = await openLeads();
     await fillNewLead(user, 'Removal');
     expect(screen.getByLabelText('Set')).toBeInTheDocument();
     const branches = screen.getAllByLabelText('Branch');
     await user.selectOptions(branches[branches.length - 1] as HTMLElement, 'Ramanathapuram');
-    expect(screen.getByLabelText('Executive')).toHaveValue('Executive Ramnad');
+    expect(screen.getByLabelText('Admin')).toHaveTextContent('Admin 2');
   });
 
   it('tracks progress, notes a repeat customer and fills a quick follow-up date', async () => {

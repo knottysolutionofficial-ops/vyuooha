@@ -1,22 +1,17 @@
 import { CheckboxField } from '../components/CheckboxField';
 import { Icon } from '../components/Icon';
-import { useNotify } from '../layout/NoticeContext';
-import { useLeads } from '../leads/LeadsContext';
-import { isClient, type LeadPatch } from '../leads/workflow';
-import { POST_STATUSES, type Lead } from '../types/lead';
+import { POST_STATUSES, type Lead, type PostStatus } from '../types/lead';
+import { useMarkDone } from './useMarkDone';
 
-/** Saves one of the post steps that move a paid lead to Clients, and says when it gets there. */
-function useMarkDone(lead: Lead) {
-  const { updateLead } = useLeads();
-  const notify = useNotify();
-  return (patch: LeadPatch, message: string) => {
-    const arrives = !isClient(lead) && isClient({ ...lead, ...patch } as Lead);
-    notify(arrives ? `${message} Now in Clients.` : message, updateLead(lead, patch));
-  };
-}
-
-/** What the client said about a social media post. This is the first thing to ask after full payment. */
-export function PostChoice({ lead }: { lead: Lead }) {
+/** What the client said about a social media post. This is the first thing to ask after full payment.
+    Wanting a post needs dates too, so `onWanted` asks for them before anything is saved. */
+export function PostChoice({
+  lead,
+  onWanted,
+}: {
+  lead: Lead;
+  onWanted: (choice: PostStatus) => void;
+}) {
   const mark = useMarkDone(lead);
   return (
     <div className="select select-inline">
@@ -25,6 +20,10 @@ export function PostChoice({ lead }: { lead: Lead }) {
         value={lead.postStatus ?? ''}
         onChange={(event) => {
           const postStatus = POST_STATUSES.find((item) => item === event.target.value) ?? null;
+          if (postStatus && postStatus !== "Don't Post") {
+            onWanted(postStatus);
+            return;
+          }
           mark(
             postStatus === "Don't Post"
               ? {

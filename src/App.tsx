@@ -1,4 +1,5 @@
 import { Navigate, Route, Routes } from 'react-router-dom';
+import { Allowed } from './auth/Allowed';
 import { AuthProvider } from './auth/AuthContext';
 import { UsersProvider } from './auth/UsersContext';
 import { AppLayout } from './layout/AppLayout';
@@ -14,6 +15,7 @@ import { LeadFormPage } from './pages/LeadFormPage';
 import { LeadsPage } from './pages/LeadsPage';
 import { LeadViewPage } from './pages/LeadViewPage';
 import { LoginPage } from './pages/LoginPage';
+import { MyBookingsPage } from './pages/MyBookingsPage';
 import { PostsPage } from './pages/PostsPage';
 import { RemovalsPage } from './pages/RemovalsPage';
 import { ReportsPage } from './pages/ReportsPage';
@@ -36,19 +38,30 @@ export function App() {
               </LeadsProvider>
             }
           >
-            <Route path="/dashboard" element={<DashboardPage />} />
-            <Route path="/leads" element={<LeadsPage />} />
-            <Route path="/leads/new" element={<LeadFormPage />} />
-            <Route path="/leads/:leadId" element={<LeadFormPage />} />
-            <Route path="/leads/:leadId/view" element={<LeadViewPage />} />
-            <Route path="/leads/:leadId/bill" element={<BillPage />} />
-            <Route path="/clients" element={<ClientsPage />} />
-            <Route path="/removals" element={<RemovalsPage />} />
-            <Route path="/follow-ups" element={<FollowUpsPage />} />
-            <Route path="/bookings" element={<BookingsPage />} />
-            <Route path="/posts" element={<PostsPage />} />
-            <Route path="/reports" element={<ReportsPage />} />
-            <Route path="/users" element={<UsersPage />} />
+            <Route element={<Allowed to="work" />}>
+              <Route path="/dashboard" element={<DashboardPage />} />
+              <Route path="/leads" element={<LeadsPage />} />
+              <Route path="/leads/new" element={<LeadFormPage />} />
+              <Route path="/leads/:leadId" element={<LeadFormPage />} />
+              <Route path="/leads/:leadId/view" element={<LeadViewPage />} />
+              <Route path="/leads/:leadId/bill" element={<BillPage />} />
+              <Route path="/clients" element={<ClientsPage />} />
+              <Route path="/removals" element={<RemovalsPage />} />
+              <Route path="/follow-ups" element={<FollowUpsPage />} />
+              <Route path="/bookings" element={<BookingsPage />} />
+            </Route>
+            <Route element={<Allowed to="posts" />}>
+              <Route path="/posts" element={<PostsPage />} />
+            </Route>
+            <Route element={<Allowed to="manage" />}>
+              <Route path="/reports" element={<ReportsPage />} />
+            </Route>
+            <Route element={<Allowed to="users" />}>
+              <Route path="/users" element={<UsersPage />} />
+            </Route>
+            <Route element={<Allowed to="artist" />}>
+              <Route path="/my-bookings" element={<MyBookingsPage />} />
+            </Route>
           </Route>
           <Route path="*" element={<Navigate to="/dashboard" replace />} />
         </Routes>

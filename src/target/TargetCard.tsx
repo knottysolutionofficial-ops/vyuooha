@@ -46,12 +46,15 @@ export function TargetCard({ leads }: { leads: readonly Lead[] }) {
     );
   }
 
-  const carriedText =
-    progress.carried > 0
-      ? `${formatRupees(progress.monthShare)} + ${formatRupees(progress.carried)} missed in earlier months`
+  const carried = Math.abs(progress.carried);
+  const monthParts: GoalPart[] = [
+    { label: 'Monthly share', amount: progress.monthShare },
+    ...(progress.carried > 0
+      ? [{ label: 'Missed in earlier months', amount: carried, sign: '+', tone: 'bad' } as const]
       : progress.carried < 0
-        ? `${formatRupees(progress.monthShare)} less ${formatRupees(-progress.carried)} already achieved ahead`
-        : 'Nothing carried over from earlier months';
+        ? [{ label: 'Achieved ahead', amount: carried, sign: '−', tone: 'good' } as const]
+        : []),
+  ];
 
   return (
     <Card title="Sales target" description="Both branches, from payments received">
@@ -60,15 +63,18 @@ export function TargetCard({ leads }: { leads: readonly Lead[] }) {
           title={`${month} target`}
           done={progress.monthDone}
           target={progress.monthTarget}
-          left={progress.monthLeft}
-          note={carriedText}
+          partsTitle={`How the ${month} target is made up`}
+          parts={monthParts}
         />
         <Goal
           title="Annual target"
           done={progress.yearDone}
           target={settings.annual}
-          left={progress.yearLeft}
-          note={`Year started ${formatDate(progress.yearStart)}`}
+          partsTitle={`Achieved since ${formatDate(progress.yearStart)}`}
+          parts={[
+            { label: 'Earlier months', amount: progress.yearDone - progress.monthDone },
+            { label: month, amount: progress.monthDone, sign: '+', tone: 'good' },
+          ]}
         />
       </div>
       <Button className="button-secondary button-small" onClick={() => setEditing(true)}>
@@ -78,29 +84,62 @@ export function TargetCard({ leads }: { leads: readonly Lead[] }) {
   );
 }
 
+interface GoalPart {
+  label: string;
+  amount: number;
+  sign?: '+' | '−';
+  tone?: 'good' | 'bad';
+}
+
 interface GoalProps {
   title: string;
   done: number;
   target: number;
-  left: number;
-  note: string;
+  /** Says which amount the parts explain */
+  partsTitle: string;
+  parts: readonly GoalPart[];
 }
 
-function Goal({ title, done, target, left, note }: GoalProps) {
+/** Target, achieved and what is left side by side, then how one of those amounts is made up. */
+function Goal({ title, done, target, partsTitle, parts }: GoalProps) {
   const percent = target === 0 ? 100 : Math.floor((done / target) * 100);
+  const reached = done >= target;
   return (
-    <div className="goal">
+    <section className="goal" aria-label={title}>
       <div className="goal-top">
         <h3>{title}</h3>
-        <strong>{formatRupees(target)}</strong>
+        <span className={reached ? 'badge badge-good' : 'badge badge-warm'}>
+          {reached ? 'Target reached' : `${percent}% achieved`}
+        </span>
       </div>
       <progress aria-label={title} value={Math.min(done, target)} max={target || 1} />
-      <p>
-        <strong>{formatRupees(done)}</strong> achieved ({percent}%),{' '}
-        {left > 0 ? `${formatRupees(left)} to go` : 'target reached'}
-      </p>
-      <p className="muted">{note}</p>
-    </div>
+      <dl className="goal-figures">
+        <div>
+          <dt>Target</dt>
+          <dd>{formatRupees(target)}</dd>
+        </div>
+        <div className="goal-good">
+          <dt>Achieved</dt>
+          <dd>{formatRupees(done)}</dd>
+        </div>
+        <div className={reached ? 'goal-good' : 'goal-bad'}>
+          <dt>{reached ? 'Above target' : 'Still to go'}</dt>
+          <dd>{formatRupees(Math.abs(target - done))}</dd>
+        </div>
+      </dl>
+      <h4>{partsTitle}</h4>
+      <dl className="goal-parts">
+        {parts.map(({ label, amount, sign, tone }) => (
+          <div key={label}>
+            <dt>{label}</dt>
+            <dd className={tone && `goal-text-${tone}`}>
+              {sign && `${sign} `}
+              {formatRupees(amount)}
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </section>
   );
 }
 

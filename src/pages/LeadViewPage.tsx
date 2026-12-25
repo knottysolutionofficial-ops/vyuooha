@@ -89,7 +89,7 @@ function LeadView({ lead }: { lead: Lead }) {
               ['Aadhaar', lead.aadhaarNumber && `•••• •••• ${lead.aadhaarNumber.slice(-4)}`],
               ['Occupation', lead.occupation],
               ['Branch', lead.branch],
-              ['Executive', lead.executive],
+              ['Admin', lead.executive],
             ]}
           />
         </Card>

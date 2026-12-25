@@ -6,9 +6,12 @@ import { useNotify } from '../layout/NoticeContext';
 import { useLeads } from '../leads/LeadsContext';
 import { BRANCHES } from '../types/lead';
 import { ROLES, type User } from '../types/user';
+import { ROLE_HINTS } from './access';
 import { useSignedInUser } from './AuthContext';
 import { hashPassword, MIN_PASSWORD_LENGTH } from './password';
 import { useUsers } from './UsersContext';
+
+const BOTH = 'Both branches';
 
 interface UserDialogProps {
   /** Leave out to add a new user. */
@@ -18,22 +21,24 @@ interface UserDialogProps {
 
 export function UserDialog({ editing, onClose }: UserDialogProps) {
   const { users, saveUser } = useUsers();
-  const { renameExecutive } = useLeads();
+  const { renameStaff } = useLeads();
   const me = useSignedInUser();
   const notify = useNotify();
   const dialog = useRef<HTMLDialogElement>(null);
   const [name, setName] = useState(editing?.name ?? '');
   const [username, setUsername] = useState(editing?.username ?? '');
-  const [roleText, setRole] = useState<string>(editing?.role ?? 'Executive');
-  const [branchText, setBranch] = useState<string>(editing?.branch ?? '');
+  const [roleText, setRole] = useState<string>(editing?.role ?? 'Artist');
+  const [branchText, setBranch] = useState<string>(editing?.branch === 'All' ? BOTH : (editing?.branch ?? '')
+  );
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [saving, setSaving] = useState(false);
 
   const isMe = editing?.userId === me.userId;
-  const role = ROLES.find((item) => item === roleText) ?? 'Executive';
-  const branch = role === 'Admin' ? 'All' : BRANCHES.find((item) => item === branchText);
+  const role = ROLES.find((item) => item === roleText) ?? 'Artist';
+  const everywhere = role === 'MD' || role === 'Manager';
+  const branch = everywhere || branchText === BOTH ? 'All' : BRANCHES.find((item) => item === branchText);
   const cleanName = name.trim().replace(/\s+/g, ' ');
   const login = username.trim().toLowerCase();
   const others = users.filter((user) => user.userId !== editing?.userId);
@@ -43,8 +48,8 @@ export function UserDialog({ editing, onClose }: UserDialogProps) {
     : others.some((user) => user.name.toLowerCase() === cleanName.toLowerCase())
       ? 'Another user already has this name'
       : undefined;
-  const usernameError = !/^[a-z0-9._]{3,20}$/.test(login)
-    ? 'Use 3 to 20 letters, numbers, dots or underscores'
+  const usernameError = !/^[a-z0-9._]{2,20}$/.test(login)
+    ? 'Use 2 to 20 letters, numbers, dots or underscores'
     : others.some((user) => user.username === login)
       ? 'This username is already taken'
       : undefined;
@@ -72,7 +77,7 @@ export function UserDialog({ editing, onClose }: UserDialogProps) {
       active: editing?.active ?? true,
       password: newPassword,
     });
-    if (editing && editing.name !== cleanName) renameExecutive(editing.name, cleanName);
+    if (editing && editing.name !== cleanName) renameStaff(editing.name, cleanName);
     notify(editing ? `${cleanName} updated.` : `${cleanName} added. Username: ${login}`);
     onClose();
   };
@@ -124,7 +129,7 @@ export function UserDialog({ editing, onClose }: UserDialogProps) {
           }
         />
         {isMe ? (
-          <p className="muted">You cannot change your own role, so an admin always remains.</p>
+          <p className="muted">You cannot change your own role, so an MD always remains.</p>
         ) : (
           <ChoiceField
             label="Role"
@@ -133,18 +138,14 @@ export function UserDialog({ editing, onClose }: UserDialogProps) {
             required
             value={role}
             onChange={(event) => setRole(event.target.value)}
-            hint={
-              role === 'Admin'
-                ? 'Sees both branches and manages users'
-                : 'Sees only their branch, and can be given leads there'
-            }
+            hint={ROLE_HINTS[role]}
           />
         )}
-        {role === 'Executive' && (
+        {!everywhere && (
           <ChoiceField
             label="Works in"
             name="branch"
-            options={BRANCHES}
+            options={[BOTH, ...BRANCHES]}
             required
             value={branchText}
             onChange={(event) => setBranch(event.target.value)}

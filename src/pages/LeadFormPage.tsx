@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useSignedInUser } from '../auth/AuthContext';
-import { executivesIn, useUsers } from '../auth/UsersContext';
+import { takesLeads } from '../auth/access';
+import { adminsIn, artistChoices, useUsers } from '../auth/UsersContext';
 import { Button } from '../components/Button';
 import { Card } from '../components/Card';
 import { CheckboxField } from '../components/CheckboxField';
@@ -10,7 +11,6 @@ import { QuickDates } from '../components/QuickDates';
 import { SelectField } from '../components/SelectField';
 import { TextAreaField } from '../components/TextAreaField';
 import { TextField } from '../components/TextField';
-import { ARTISTS } from '../data/staff';
 import { useLayout } from '../layout/AppLayout';
 import { useNotify } from '../layout/NoticeContext';
 import {
@@ -36,7 +36,6 @@ import {
   INTEREST_LEVELS,
   OCCUPATIONS,
   PAYMENT_METHODS,
-  POST_STATUSES,
   SERVICES,
   SETS,
   SOURCES,
@@ -77,7 +76,6 @@ const SECTIONS = {
     ],
   },
   tattoo: { id: 'tattoo-details', title: 'Tattoo details', fields: [] },
-  posts: { id: 'posts', title: 'Social media posts', fields: [] },
 } as const satisfies Record<string, FormSection>;
 
 /** /leads/new adds a lead and /leads/LD-0001 edits one. With ?complete=1 the booking starts as Completed. */
@@ -101,10 +99,10 @@ function LeadForm({ lead }: { lead: Lead | undefined }) {
   const [params] = useSearchParams();
   const back = useBackPath('/leads');
   const [today] = useState(() => toIsoDate(new Date()));
-  /** Chosen already when it is the person adding the lead, or the branch has only one executive. */
+  /** Chosen already when it is the person adding the lead, or the branch has only one admin. */
   const defaultExecutive = (inBranch: Branch) => {
-    const [first = '', ...others] = executivesIn(users, inBranch);
-    if (me.role === 'Executive' && me.branch === inBranch) return me.name;
+    const [first = '', ...others] = adminsIn(users, inBranch);
+    if (takesLeads(me.role) && (me.branch === 'All' || me.branch === inBranch)) return me.name;
     return others.length === 0 ? first : '';
   };
   const [values, setValues] = useState(() => {
@@ -130,11 +128,10 @@ function LeadForm({ lead }: { lead: Lead | undefined }) {
     SECTIONS.followUp,
     SECTIONS.booking,
     ...(show.tattooDetails ? [SECTIONS.tattoo] : []),
-    ...(show.finished ? [SECTIONS.posts] : []),
   ];
 
   const formBranch = BRANCHES.find((item) => item === values.branch) ?? 'Coimbatore';
-  const executives = executivesIn(users, formBranch);
+  const executives = adminsIn(users, formBranch);
   // An older lead may belong to someone who has since been switched off
   if (values.executive && !executives.includes(values.executive)) executives.push(values.executive);
 
@@ -297,7 +294,7 @@ function LeadForm({ lead }: { lead: Lead | undefined }) {
               <TextField label="Budget (₹)" inputMode="decimal" {...text('budget')} />
               <SelectField label="Branch" options={me.branch === 'All' ? BRANCHES : [me.branch]} required {...text('branch')} />
               <SelectField
-                label="Executive"
+                label="Admin"
                 options={executives}
                 placeholder="Choose"
                 required
@@ -315,7 +312,7 @@ function LeadForm({ lead }: { lead: Lead | undefined }) {
                 label="Lead status"
                 hint={
                   values.bookingStatus === 'Completed'
-                    ? 'Becomes Completed when the post is finished'
+                    ? 'Becomes Completed when the post is finished on the Posts page'
                     : 'Appointment Booked needs an advance payment'
                 }
                 options={
@@ -349,8 +346,9 @@ function LeadForm({ lead }: { lead: Lead | undefined }) {
                 {...text('bookingStatus')}
               />
               <SelectField
-                label="Preferred artist"
-                options={ARTISTS}
+                label="Artist"
+                hint="They see this customer in their login once the advance is paid"
+                options={artistChoices(users, values.artist)}
                 placeholder="Not set"
                 {...text('artist')}
               />
@@ -426,7 +424,7 @@ function LeadForm({ lead }: { lead: Lead | undefined }) {
                 <TextField label="Size" {...text('size')} />
                 <SelectField
                   label="Tattoo artist"
-                  options={ARTISTS}
+                  options={artistChoices(users, values.tattooArtist || values.artist)}
                   placeholder="Not set"
                   {...text('tattooArtist')}
                   value={values.tattooArtist || values.artist}
@@ -440,33 +438,6 @@ function LeadForm({ lead }: { lead: Lead | undefined }) {
                 <div className="span-all">
                   <TextAreaField label="Design description" {...text('designDescription')} />
                 </div>
-              </div>
-            </Card>
-          )}
-
-          {show.finished && (
-            <Card id={SECTIONS.posts.id} title={SECTIONS.posts.title}>
-              <div className="form-grid">
-                <div className="span-all">
-                  <ChoiceField
-                    label="Does the client want a post?"
-                    options={POST_STATUSES}
-                    {...text('postStatus')}
-                  />
-                </div>
-                {show.postDates && (
-                  <>
-                    <TextField
-                      label="Instagram/Facebook post date"
-                      type="date"
-                      {...text('igFbPostDate')}
-                    />
-                    <TextField label="YouTube post date" type="date" {...text('ytPostDate')} />
-                    <TextField label="Main page date" type="date" {...text('mainPageDate')} />
-                    <CheckboxField label="Uploaded to social media" {...check('postUploaded')} />
-                    <CheckboxField label="Post shared with client" {...check('clientPostShared')} />
-                  </>
-                )}
               </div>
             </Card>
           )}

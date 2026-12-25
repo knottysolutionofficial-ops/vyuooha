@@ -149,14 +149,14 @@ export function OverallReport(props: ReportProps) {
         rowKey={(row) => row.name}
       />
       <ReportTable
-        title="Executive performance"
-        columns={performanceColumns('Executive', previousLabel)}
+        title="Admin performance"
+        columns={performanceColumns('Admin', previousLabel)}
         rows={rowsFor(executives, executiveOf)}
         rowKey={(row) => row.name}
       />
       <MatrixTable
-        title="Leads by executive and service"
-        rowHeader="Executive"
+        title="Leads by admin and service"
+        rowHeader="Admin"
         rowNames={executives}
         columnNames={SERVICES}
         rowOf={executiveOf}
@@ -165,8 +165,8 @@ export function OverallReport(props: ReportProps) {
         current={now}
       />
       <MatrixTable
-        title="Leads by executive and status"
-        rowHeader="Executive"
+        title="Leads by admin and status"
+        rowHeader="Admin"
         rowNames={executives}
         columnNames={LEAD_STATUSES}
         rowOf={executiveOf}
@@ -294,7 +294,7 @@ export function WorkReport({ leads, period, previous, previousLabel }: ReportPro
           { header: 'Source', value: sourceOf },
           { header: 'Service', value: serviceOf },
           { header: 'Artist', value: artistOf },
-          { header: 'Executive', value: executiveOf },
+          { header: 'Admin', value: executiveOf },
           {
             header: 'Actual amount',
             numeric: true,
@@ -355,7 +355,7 @@ export function AmountReport(props: ReportProps) {
         <MatrixTable
           key={split.title}
           {...split}
-          rowHeader="Executive"
+          rowHeader="Admin"
           rowNames={executives}
           rowOf={executiveOf}
           measure={quotedAmount}
@@ -402,12 +402,12 @@ export function DeliveryReport(props: DeliveryReportProps) {
         </p>
       </div>
       <ReportTable<Delivery>
-        title="Delivery by executive"
+        title="Delivery by admin"
         description="Best on-time share first"
         rows={rows}
         rowKey={(row) => row.executive}
         columns={[
-          { header: 'Executive', value: (row) => row.executive },
+          { header: 'Admin', value: (row) => row.executive },
           { header: 'Converted', numeric: true, value: (row) => row.converted },
           { header: 'On time', numeric: true, value: (row) => row.onTimePercent, format: percent },
           { header: 'Average days', numeric: true, value: (row) => row.average, format: days },
@@ -435,7 +435,7 @@ export function DeliveryReport(props: DeliveryReportProps) {
       </p>
       <MatrixTable
         title="How fast leads were converted"
-        rowHeader="Executive"
+        rowHeader="Admin"
         rowNames={executives}
         columnNames={SPEEDS.map((speed) => speed.label)}
         rowOf={executiveOf}
@@ -456,7 +456,7 @@ export function DeliveryReport(props: DeliveryReportProps) {
             render: (lead) => <LeadLink lead={lead}>{lead.leadId}</LeadLink>,
           },
           { header: 'Customer', value: (lead) => lead.customerName },
-          { header: 'Executive', value: executiveOf },
+          { header: 'Admin', value: executiveOf },
           { header: 'Service', value: serviceOf },
           { header: 'Enquiry', value: (lead) => lead.date, render: (lead) => formatDate(lead.date) },
           {

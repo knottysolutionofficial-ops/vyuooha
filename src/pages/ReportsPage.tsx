@@ -1,5 +1,5 @@
-import { Navigate, useSearchParams } from 'react-router-dom';
-import { useSignedInUser } from '../auth/AuthContext';
+import { useSearchParams } from 'react-router-dom';
+import { takesLeads } from '../auth/access';
 import { useUsers } from '../auth/UsersContext';
 import { Button } from '../components/Button';
 import { withoutPages } from '../components/Paged';
@@ -24,14 +24,11 @@ const isDate = (value: string | null): value is string =>
   value !== null && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value));
 
 export function ReportsPage() {
-  const me = useSignedInUser();
   const { branch, place } = useLayout();
   const { leads } = useLeads();
   const { users } = useUsers();
   const [params, setParams] = useSearchParams();
   const today = toIsoDate(new Date());
-
-  if (me.role !== 'Admin') return <Navigate to="/dashboard" replace />;
 
   const view = TABS.find((tab) => tab.view === params.get('view'))?.view ?? 'overall';
   const from = params.get('from');
@@ -51,8 +48,8 @@ export function ReportsPage() {
   const executives = [
     ...new Set([
       ...users
-        .filter((user) => user.role === 'Executive' && user.active)
-        .filter((user) => branch === 'All' || user.branch === branch)
+        .filter((user) => takesLeads(user.role) && user.active)
+        .filter((user) => branch === 'All' || user.branch === 'All' || user.branch === branch)
         .map((user) => user.name),
       ...inBranch.map((lead) => lead.executive),
     ]),

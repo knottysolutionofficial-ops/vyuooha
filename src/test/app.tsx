@@ -12,13 +12,15 @@ export function open(path = '/') {
   return userEvent.setup();
 }
 
-export async function openDashboard() {
+export async function logIn(username: string) {
   const user = open();
-  await user.type(screen.getByLabelText('Username'), 'admin');
+  await user.type(screen.getByLabelText('Username'), username);
   await user.type(screen.getByLabelText('Password'), 'secret1');
   await user.click(screen.getByRole('button', { name: 'Log in' }));
   return user;
 }
+
+export const openDashboard = () => logIn('md');
 
 export async function openLeads() {
   const user = await openDashboard();
@@ -36,6 +38,6 @@ export async function fillNewLead(user: User, service: string) {
   await user.type(screen.getByLabelText('Mobile'), '+91 9000012345');
   await choose(user, 'Walk-in');
   await choose(user, service);
-  await user.selectOptions(screen.getByLabelText('Executive'), 'Executive Coimbatore');
+  await user.selectOptions(screen.getByLabelText('Admin'), 'Admin 1');
 }
 export const save = (user: User) => user.click(screen.getByRole('button', { name: 'Save lead' }));

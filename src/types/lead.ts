@@ -92,7 +92,8 @@ export interface TattooDetails {
   bodyPlacement: string;
   size: string;
   artist: string;
-  date: IsoDate;
+  /** Null while the tattoo is only booked. */
+  date: IsoDate | null;
 }
 
 /** One finished removal sitting. */
@@ -134,7 +135,7 @@ type ServiceFields =
       /** The branch's running count of tattoos done, shown as CBE-1251. Null until the booking is completed,
           and while the branch's last number on paper is unknown. Only assignActualIds in utils/leads.ts sets it, so no two leads in a branch share a number. */
       actualId: number | null;
-      /** Null until the work is done. */
+      /** Null until the artist or an admin fills them in. A booked lead can already have them. */
       tattooDetails: TattooDetails | null;
     }
   | {
@@ -156,6 +157,7 @@ type ServiceFields =
 interface LeadBase {
   /** LD-0001 */
   leadId: string;
+  /** The admin who takes the calls */
   executive: string;
   date: IsoDate;
   customerName: string;
@@ -179,7 +181,7 @@ interface LeadBase {
       Advance Received but keeps this date. */
   bookingCompletedDate: IsoDate | null;
   remarks: string;
-  /** Empty until one is chosen */
+  /** Empty until one is chosen. That artist then sees the booking in their own login. */
   artist: string;
   /** 1 to 5, once the work is completed */
   starRating: number | null;

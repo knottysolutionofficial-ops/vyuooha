@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { can } from '../auth/access';
 import { useSignedInUser } from '../auth/AuthContext';
 import { Card } from '../components/Card';
 import { CategoryBarChart } from '../components/CategoryBarChart';
@@ -21,12 +22,13 @@ const FOLLOW_UP_COLUMNS: readonly Column<Lead>[] = [
     header: 'Follow-up date',
     render: (lead) => (lead.followUpDate ? formatDate(lead.followUpDate) : 'Not set'),
   },
-  { header: 'Executive', render: (lead) => lead.executive },
+  { header: 'Admin', render: (lead) => lead.executive },
 ];
 
 export function DashboardPage() {
   const { branch, place } = useLayout();
-  const { role } = useSignedInUser();
+  const me = useSignedInUser();
+  const posts = can(me, 'posts');
   const { leads: allLeads } = useLeads();
   const [today] = useState(() => toIsoDate(new Date()));
 
@@ -43,9 +45,9 @@ export function DashboardPage() {
         </p>
       </div>
 
-      {role === 'Admin' && <TargetCard leads={allLeads} />}
+      {can(me, 'manage') && <TargetCard leads={allLeads} />}
 
-      <dl className="stats">
+      <dl className={posts ? 'stats' : 'stats stats-few'}>
         <StatCard
           label="New leads"
           value={stats.newLeads}
@@ -65,24 +67,28 @@ export function DashboardPage() {
           to="/follow-ups?view=overdue"
           alert={stats.overdue > 0}
         />
-        <StatCard
-          label="Posts due today"
-          value={stats.postsDueToday}
-          hint="Instagram, Facebook"
-          to="/posts?view=today"
-        />
+        {posts && (
+          <StatCard
+            label="Posts due today"
+            value={stats.postsDueToday}
+            hint="Instagram, Facebook"
+            to="/posts?view=today"
+          />
+        )}
         <StatCard
           label="Appointments booked"
           value={stats.booked}
           hint="Advance paid"
           to="/bookings"
         />
-        <StatCard
-          label="Post pending"
-          value={stats.postPending}
-          hint="Paid in full"
-          to="/posts?view=ask"
-        />
+        {posts && (
+          <StatCard
+            label="Post pending"
+            value={stats.postPending}
+            hint="Paid in full"
+            to="/posts?view=ask"
+          />
+        )}
         <StatCard
           label="Completed"
           value={stats.completed}

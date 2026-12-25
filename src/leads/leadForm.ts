@@ -5,7 +5,6 @@ import {
   LEAD_STATUSES,
   OCCUPATIONS,
   PAYMENT_METHODS,
-  POST_STATUSES,
   SERVICES,
   SETS,
   SOURCES,
@@ -19,7 +18,7 @@ import { formatRupees } from '../utils/money';
 import { billTotals, withPayment } from '../billing/bill';
 import { withSitting } from '../removals/sittings';
 import { serviceText } from './serviceText';
-import { isBooked, isCallStatus, missingForPost, settle } from './workflow';
+import { isBooked, isCallStatus, settle } from './workflow';
 
 /** What the form holds while someone types. Text stays text until it is saved. */
 export interface LeadFormValues {
@@ -58,12 +57,6 @@ export interface LeadFormValues {
   tattooArtist: string;
   /** Empty means "same as the booking". */
   tattooDate: string;
-  postStatus: string;
-  igFbPostDate: string;
-  ytPostDate: string;
-  mainPageDate: string;
-  clientPostShared: boolean;
-  postUploaded: boolean;
 }
 
 export type LeadFormErrors = Partial<Record<keyof LeadFormValues, string>>;
@@ -102,12 +95,6 @@ export function emptyLeadForm(today: IsoDate, branch: Branch, executive: string)
     size: '',
     tattooArtist: '',
     tattooDate: '',
-    postStatus: '',
-    igFbPostDate: '',
-    ytPostDate: '',
-    mainPageDate: '',
-    clientPostShared: false,
-    postUploaded: false,
   };
 }
 
@@ -145,13 +132,7 @@ export function leadToForm(lead: Lead): LeadFormValues {
     bodyPlacement: details?.bodyPlacement ?? '',
     size: details?.size ?? '',
     tattooArtist: details && details.artist !== lead.artist ? details.artist : '',
-    tattooDate: details && details.date !== lead.bookingCompletedDate ? details.date : '',
-    postStatus: lead.postStatus ?? '',
-    igFbPostDate: lead.igFbPostDate ?? '',
-    ytPostDate: lead.ytPostDate ?? '',
-    mainPageDate: lead.mainPageDate ?? '',
-    clientPostShared: lead.clientPostShared,
-    postUploaded: lead.postUploaded,
+    tattooDate: details && details.date !== lead.bookingCompletedDate ? (details.date ?? '') : '',
   };
 }
 
@@ -170,6 +151,7 @@ export function changeField<K extends keyof LeadFormValues>(
   }
   if (name === 'bookingStatus') {
     if (value === 'Advance Received') next.leadStatus = 'Appointment Booked';
+    else if (value === 'Completed') next.leadStatus = 'Post Pending';
     else if (value === 'Cancelled') next.leadStatus = 'Lost';
     else if (!isCallStatus(values.leadStatus)) next.leadStatus = 'Contacted';
   }
@@ -180,9 +162,6 @@ export function changeField<K extends keyof LeadFormValues>(
       next.bookingConfirmedDate ||= today;
       next.actualBudget ||= values.budget;
     }
-  }
-  if (next.bookingStatus === 'Completed') {
-    next.leadStatus = missingForPost(next).length === 0 ? 'Completed' : 'Post Pending';
   }
   return next;
 }
@@ -197,8 +176,7 @@ export function visibleSections(values: LeadFormValues) {
     set: values.service === 'Removal',
     booked,
     finished,
-    postDates: finished && values.postStatus !== '' && values.postStatus !== "Don't Post",
-    tattooDetails: finished && values.service === 'Tattoo',
+    tattooDetails: booked && values.service === 'Tattoo',
   };
 }
 
@@ -273,7 +251,7 @@ export function validateLeadForm(
   else if (values.date > today) errors.date = 'The enquiry date cannot be in the future';
   if (set && finished && !values.set) errors.set = 'Choose the set that was done';
   if (values.budget && parseAmount(values.budget) === null) errors.budget = badAmount;
-  if (!values.executive) errors.executive = 'Choose an executive';
+  if (!values.executive) errors.executive = 'Choose an admin';
   if (values.followUpDate && values.followUpDate < values.date) {
     errors.followUpDate = 'The follow-up cannot be before the enquiry date';
   }
@@ -372,6 +350,15 @@ function leadFrom(
   const service = must(oneOf(SERVICES, values.service), 'service');
   const completedDate = show.finished ? values.bookingCompletedDate : null;
   const mobile = formatMobile(values.mobile);
+  const describesTattoo = [
+    values.tattooType,
+    values.designDescription,
+    values.bodyPlacement,
+    values.size,
+    values.tattooArtist,
+    values.tattooDate,
+  ].some((text) => text.trim());
+  const posted = show.finished ? existing : undefined;
 
   const base = {
     leadId,
@@ -399,12 +386,13 @@ function leadFrom(
       : show.booked
         ? parseAmount(values.actualBudget)
         : null,
-    postStatus: show.finished ? oneOf(POST_STATUSES, values.postStatus) : null,
-    igFbPostDate: show.postDates ? values.igFbPostDate || null : null,
-    ytPostDate: show.postDates ? values.ytPostDate || null : null,
-    mainPageDate: show.postDates ? values.mainPageDate || null : null,
-    clientPostShared: show.postDates && values.clientPostShared,
-    postUploaded: show.postDates && values.postUploaded,
+    // Only the Posts page changes these
+    postStatus: posted?.postStatus ?? null,
+    igFbPostDate: posted?.igFbPostDate ?? null,
+    ytPostDate: posted?.ytPostDate ?? null,
+    mainPageDate: posted?.mainPageDate ?? null,
+    clientPostShared: posted?.clientPostShared ?? false,
+    postUploaded: posted?.postUploaded ?? false,
     bill: existing?.bill ?? null,
     branch: must(oneOf(BRANCHES, values.branch), 'branch'),
     lastUpdated: today,
@@ -418,15 +406,15 @@ function leadFrom(
         set: null,
         // Each branch has its own count, so a lead that changes branch gets a new number
         actualId:
-          show.tattooDetails && existing?.branch === base.branch ? existing.actualId : null,
-        tattooDetails: completedDate
+          show.finished && existing?.branch === base.branch ? existing.actualId : null,
+        tattooDetails: completedDate || (show.tattooDetails && describesTattoo)
           ? {
               tattooType: values.tattooType.trim(),
               designDescription: values.designDescription.trim(),
               bodyPlacement: values.bodyPlacement.trim(),
               size: values.size.trim(),
               artist: values.tattooArtist || values.artist,
-              date: values.tattooDate || completedDate,
+              date: values.tattooDate || completedDate || null,
             }
           : null,
       };

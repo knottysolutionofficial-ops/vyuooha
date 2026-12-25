@@ -79,7 +79,7 @@ describe('dashboard', () => {
 
   it('logs out from the user menu', async () => {
     const user = await openDashboard();
-    await user.click(screen.getByRole('button', { name: 'Account menu for Admin' }));
+    await user.click(screen.getByRole('button', { name: 'Account menu for MD' }));
     await user.click(screen.getByRole('button', { name: 'Log out' }));
     expect(screen.getByRole('heading', { name: 'Log in to the CRM' })).toBeInTheDocument();
   });

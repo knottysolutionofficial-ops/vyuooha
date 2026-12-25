@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { can } from '../auth/access';
 import { useSignedInUser } from '../auth/AuthContext';
 import { Button } from '../components/Button';
 import { Card } from '../components/Card';
@@ -8,10 +9,10 @@ import type { Branch } from '../types/lead';
 import { formatTattooNumber, lastActualId } from '../utils/leads';
 import { useLeads } from './LeadsContext';
 
-/** Connects one branch's tattoo numbers to the count it kept on paper. Only admins change it. */
+/** Connects one branch's tattoo numbers to the count it kept on paper. Only the MD and managers change it. */
 export function TattooNumberCard({ branch }: { branch: Branch }) {
   const { leads, oldNumbers, setOldNumber } = useLeads();
-  const { role } = useSignedInUser();
+  const mayChange = can(useSignedInUser(), 'manage');
   const notify = useNotify();
   const [editing, setEditing] = useState(false);
   const [text, setText] = useState('');
@@ -37,16 +38,16 @@ export function TattooNumberCard({ branch }: { branch: Branch }) {
     setEditing(false);
   };
 
-  if (role !== 'Admin' || (old !== null && !editing)) {
+  if (!mayChange || (old !== null && !editing)) {
     return (
       <Card title={title} description={status}>
         <div className="tattoo-number">
           <p>
             {old === null
-              ? 'An admin still has to enter the last number from the paper record.'
+              ? 'The MD or manager still has to enter the last number from the paper record.'
               : `The paper record ended at ${old}. The CRM continues from there.`}
           </p>
-          {role === 'Admin' && (
+          {mayChange && (
             <Button
               className="button-secondary button-small"
               aria-label={`Correct the ${branch} number`}

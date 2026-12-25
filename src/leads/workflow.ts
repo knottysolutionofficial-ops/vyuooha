@@ -168,6 +168,9 @@ export function lastRemark(lead: Lead): string {
 export const isBooked = (status: string) =>
   status === 'Advance Received' || status === 'Completed';
 
+/** The artist who sees this customer in their own login. */
+export const artistOf = (lead: Lead) => lead.tattooDetails?.artist || lead.artist;
+
 export type BookingStage = 'due' | 'upcoming' | 'balance';
 
 export const BOOKING_STAGES: readonly { stage: BookingStage; title: string }[] = [

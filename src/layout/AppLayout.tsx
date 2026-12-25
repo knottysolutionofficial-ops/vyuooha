@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Navigate, Outlet, useLocation, useOutletContext, useSearchParams } from 'react-router-dom';
+import { can } from '../auth/access';
 import { useAuth } from '../auth/AuthContext';
 import { withoutPages } from '../components/Paged';
 import type { BranchFilter } from '../types/lead';
@@ -60,7 +61,7 @@ export function AppLayout() {
 
   if (!user) return <Navigate to="/login" replace />;
 
-  // Executives stay in their own branch
+  // Some staff are kept to one branch
   const branch = user.branch === 'All' ? chosenBranch : user.branch;
 
   return (
@@ -70,7 +71,7 @@ export function AppLayout() {
       <div className="app-body" inert={menuOpen}>
         <TopBar
           branch={branch}
-          canChangeBranch={user.branch === 'All'}
+          canChangeBranch={user.branch === 'All' && can(user, 'work')}
           onBranchChange={(next) => {
             setBranch(next);
             setParams(withoutPages, { replace: true });

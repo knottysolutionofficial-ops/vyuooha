@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { Navigate } from 'react-router-dom';
 import { useSignedInUser } from '../auth/AuthContext';
 import { UserDialog } from '../auth/UserDialog';
 import { useUsers } from '../auth/UsersContext';
@@ -14,8 +13,6 @@ export function UsersPage() {
   const { users, saveUser } = useUsers();
   const notify = useNotify();
   const [dialog, setDialog] = useState<{ editing?: User } | null>(null);
-
-  if (me.role !== 'Admin') return <Navigate to="/dashboard" replace />;
 
   const setActive = (user: User, active: boolean) => {
     saveUser({ ...user, active });

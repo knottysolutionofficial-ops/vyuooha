@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { artistChoices, useUsers } from '../auth/UsersContext';
 import { amountsOf, withPayment } from '../billing/bill';
 import { Button } from '../components/Button';
 import { SelectField } from '../components/SelectField';
@@ -21,6 +22,7 @@ interface BookAppointmentDialogProps {
 /** Books an appointment by taking the advance. There is no other way to book one. */
 export function BookAppointmentDialog({ lead, callNote, onClose }: BookAppointmentDialogProps) {
   const { updateLead } = useLeads();
+  const { users } = useUsers();
   const notify = useNotify();
   const dialog = useRef<HTMLDialogElement>(null);
   const today = toIsoDate(new Date());
@@ -29,6 +31,7 @@ export function BookAppointmentDialog({ lead, callNote, onClose }: BookAppointme
   const [method, setMethod] = useState<string>('Cash');
   const [paidOn, setPaidOn] = useState(today);
   const [appointment, setAppointment] = useState('');
+  const [artist, setArtist] = useState(lead.artist);
   const [submitted, setSubmitted] = useState(false);
 
   useEffect(() => dialog.current?.showModal(), []);
@@ -60,6 +63,7 @@ export function BookAppointmentDialog({ lead, callNote, onClose }: BookAppointme
     if (Object.values(errors).some(Boolean) || !totalAmount || !advanceAmount) return;
     const booked = {
       ...lead,
+      artist,
       actualBudget: totalAmount,
       appointmentDate: appointment || null,
       bookingConfirmedDate: paidOn,
@@ -128,6 +132,14 @@ export function BookAppointmentDialog({ lead, callNote, onClose }: BookAppointme
           value={appointment}
           onChange={(event) => setAppointment(event.target.value)}
           error={shown.appointment}
+        />
+        <SelectField
+          label="Artist"
+          hint="They see this customer in their login"
+          options={artistChoices(users, artist)}
+          placeholder="Not chosen yet"
+          value={artist}
+          onChange={(event) => setArtist(event.target.value)}
         />
         <div className="dialog-actions">
           <Button className="button-secondary" onClick={onClose}>
