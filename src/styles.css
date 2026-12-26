@@ -118,7 +118,7 @@ button {
   width: 100%;
   padding: 12px 14px;
   border: 1px solid var(--color-control-line);
-  border-radius: var(--radius);
+  border-radius: var(--radius-field);
   background: var(--color-surface);
   resize: vertical;
 }
@@ -156,7 +156,7 @@ button {
   height: var(--control);
   padding: 0 14px;
   border: 1px solid var(--color-control-line);
-  border-radius: var(--radius);
+  border-radius: var(--radius-field);
   background: var(--color-surface);
 }
 .field input:not(:only-child) {
@@ -465,7 +465,7 @@ a.nav-item:not(.active):hover {
 }
 .select select {
   border: 1px solid var(--color-control-line);
-  border-radius: var(--radius);
+  border-radius: var(--radius-field);
   background: var(--color-surface);
   height: var(--control);
   padding: 0 38px 0 14px;
@@ -1084,6 +1084,23 @@ a.nav-item:not(.active):hover {
 .button:disabled {
   cursor: not-allowed;
   opacity: 0.5;
+}
+
+.bill-line {
+  display: flex;
+  grid-column: 1 / -1;
+  align-items: center;
+  gap: 16px;
+}
+.bill-line p {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+/* Shown for information, such as a total that comes from the bill */
+.field input:read-only {
+  border-color: var(--color-line);
+  background: var(--color-neutral-soft);
 }
 
 /* Lists within a page */
@@ -1712,7 +1729,7 @@ a.nav-item:not(.active):hover {
   min-height: var(--control);
   padding: 0 18px;
   border: 1px solid var(--color-control-line);
-  border-radius: var(--radius);
+  border-radius: var(--radius-field);
   background: var(--color-surface);
   font-weight: 500;
   transition:

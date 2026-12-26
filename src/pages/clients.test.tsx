@@ -77,7 +77,11 @@ describe('removals', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Balance ₹1,500.');
     expect(screen.getByRole('button', { name: 'Add Set 05 for Praveen Raj' })).toBeInTheDocument();
     await user.click(screen.getByRole('link', { name: 'Bill for Praveen Raj' }));
+    // Saved lines are text until someone opens one
+    expect(screen.queryByLabelText('Name of service 2')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Edit service 2' }));
     expect(screen.getByLabelText('Name of service 2')).toHaveValue('Removal, Set 04');
+    expect(screen.queryByLabelText('Name of service 1')).not.toBeInTheDocument();
 
     // The same mobile on a new removal lead points back to that ID
     await go(user, 'Leads');
@@ -109,6 +113,8 @@ describe('billing', () => {
     await user.click(screen.getByRole('link', { name: 'Bill for Test Customer' }));
     const sheet = () => screen.getByRole('region', { name: 'Bill' });
     expect(screen.getByRole('button', { name: 'Print bill' })).toBeDisabled();
+    // The service and date come from the lead, so only the amounts are open
+    expect(screen.queryByLabelText('Name of service 1')).not.toBeInTheDocument();
     await user.type(screen.getByLabelText('Discount on service 1'), '6000');
     await user.click(screen.getByRole('button', { name: 'Save bill' }));
     expect(screen.getByText('The discount is more than the price')).toBeInTheDocument();
@@ -120,6 +126,8 @@ describe('billing', () => {
     await user.click(screen.getByRole('button', { name: 'Save bill' }));
     expect(screen.getByRole('button', { name: 'Print bill' })).toBeEnabled();
     expect(screen.getByRole('status')).toHaveTextContent('the appointment is booked');
+    expect(screen.queryByLabelText('Amount of payment 1')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Price of service 1')).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Add another service' }));
     await user.type(screen.getByLabelText('Name of service 2'), 'Second tattoo');

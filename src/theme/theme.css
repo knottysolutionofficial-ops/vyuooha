@@ -35,7 +35,8 @@
   --color-warm-soft: #fcefe4;
   --color-neutral-soft: #eeecea;
 
-  --radius: 8px; /* buttons, fields and badges */
+  --radius: 8px; /* buttons and badges */
+  --radius-field: 0; /* everything typed in or chosen from in a form */
   --radius-card: 14px;
   --shadow-card: 0 1px 2px rgb(16 16 16 / 0.04), 0 6px 20px rgb(16 16 16 / 0.04);
   --ring: 0 0 0 3px rgb(222 118 34 / 0.28); /* around the field being typed in */

@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useState, type FormEvent, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { BillSheet } from '../billing/BillSheet';
 import { billTotals, reviseBill } from '../billing/bill';
@@ -22,11 +22,50 @@ import { LeadRoute, useBackPath } from '../leads/LeadRoute';
 import { useLeads } from '../leads/LeadsContext';
 import { settle } from '../leads/workflow';
 import { PAYMENT_METHODS, type Lead } from '../types/lead';
-import { toIsoDate } from '../utils/dates';
+import { formatDate, toIsoDate } from '../utils/dates';
 import { formatRupees } from '../utils/money';
 
 export function BillPage() {
   return <LeadRoute>{(lead) => <BillEditor key={lead.leadId} lead={lead} />}</LeadRoute>;
+}
+
+/** What can be typed in a row. Saved rows are closed, so nothing on a bill changes by accident. The first
+    row of a new bill comes from the lead, so only its amounts are open. */
+type RowState = 'closed' | 'amounts' | 'open';
+
+function rowsOf(lead: Lead): { items: RowState[]; payments: RowState[] } {
+  return {
+    items: lead.bill ? lead.bill.items.map(() => 'closed') : ['amounts'],
+    payments: lead.bill?.payments.map(() => 'closed') ?? [],
+  };
+}
+
+/** A row as plain text, with a button that opens it to correct a mistake. */
+function BillLine({
+  title,
+  note,
+  amount,
+  label,
+  onEdit,
+}: {
+  title: string;
+  note: ReactNode;
+  amount?: string;
+  label: string;
+  onEdit: () => void;
+}) {
+  return (
+    <div className="bill-line">
+      <p>
+        <strong>{title}</strong>
+        <span className="cell-note">{note}</span>
+      </p>
+      {amount && <strong>{amount}</strong>}
+      <Button className="button-secondary button-small" aria-label={`Edit ${label}`} onClick={onEdit}>
+        Edit
+      </Button>
+    </div>
+  );
 }
 
 /** Prices, discounts, the redeem offer and payments for one lead, with the bill beside them. */
@@ -36,6 +75,7 @@ function BillEditor({ lead }: { lead: Lead }) {
   const back = useBackPath(`/leads/${lead.leadId}/view`);
   const [today] = useState(() => toIsoDate(new Date()));
   const [draft, setDraft] = useState(() => billToDraft(lead, today));
+  const [rows, setRows] = useState(() => rowsOf(lead));
   const [submitted, setSubmitted] = useState(false);
 
   const allErrors = draftErrors(draft, today);
@@ -54,6 +94,13 @@ function BillEditor({ lead }: { lead: Lead }) {
       payments: draft.payments.map((item, at) => (at === index ? { ...item, ...patch } : item)),
     });
 
+  const openRow = (kind: 'items' | 'payments', index: number) =>
+    setRows({ ...rows, [kind]: rows[kind].map((state, at) => (at === index ? 'open' : state)) });
+  const addRow = (kind: 'items' | 'payments') =>
+    setRows({ ...rows, [kind]: [...rows[kind], 'open'] });
+  const removeRow = (kind: 'items' | 'payments', index: number) =>
+    setRows({ ...rows, [kind]: rows[kind].filter((_, at) => at !== index) });
+
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault();
     setSubmitted(true);
@@ -61,6 +108,7 @@ function BillEditor({ lead }: { lead: Lead }) {
     const bill = reviseBill(lead.bill, next);
     updateLead(lead, { bill });
     setDraft(billToDraft({ ...lead, bill }, today));
+    setRows(rowsOf({ ...lead, bill }));
     setSubmitted(false);
     const { bookingStatus } = settle({ ...lead, bill });
     const moved =
@@ -96,9 +144,30 @@ function BillEditor({ lead }: { lead: Lead }) {
           <Card title="Services" description="Tattoo, removal, piercing or anything else">
             {draft.items.map((item, index) => {
               const label = `service ${index + 1}`;
+              const state = rows.items[index];
+              const line = (
+                <BillLine
+                  title={item.description}
+                  note={
+                    state === 'closed' && Number(item.discount) > 0
+                      ? `${formatDate(item.date)}. Price ${formatRupees(Number(item.price))}, discount ${formatRupees(Number(item.discount))}`
+                      : formatDate(item.date)
+                  }
+                  {...(state === 'closed'
+                    ? { amount: formatRupees(Number(item.price) - Number(item.discount)) }
+                    : {})}
+                  label={label}
+                  onEdit={() => openRow('items', index)}
+                />
+              );
+              if (state === 'closed') return <div key={index} className="bill-row">{line}</div>;
               return (
                 <fieldset key={index} className="bill-row">
                   <legend className="sr-only">Service {index + 1}</legend>
+                  {state === 'amounts' ? (
+                    line
+                  ) : (
+                    <>
                   <TextField
                     label="Service"
                     aria-label={`Name of ${label}`}
@@ -116,6 +185,8 @@ function BillEditor({ lead }: { lead: Lead }) {
                     onChange={(event) => changeItem(index, { date: event.target.value })}
                     error={errors[`items.${index}.date`]}
                   />
+                    </>
+                  )}
                   <TextField
                     label="Price (₹)"
                     aria-label={`Price of ${label}`}
@@ -138,7 +209,10 @@ function BillEditor({ lead }: { lead: Lead }) {
                       type="button"
                       className="text-button"
                       aria-label={`Remove ${label}`}
-                      onClick={() => change({ items: draft.items.filter((_, at) => at !== index) })}
+                      onClick={() => {
+                        change({ items: draft.items.filter((_, at) => at !== index) });
+                        removeRow('items', index);
+                      }}
                     >
                       Remove
                     </button>
@@ -148,7 +222,10 @@ function BillEditor({ lead }: { lead: Lead }) {
             })}
             <Button
               className="button-secondary button-small"
-              onClick={() => change({ items: [...draft.items, newItem(today)] })}
+              onClick={() => {
+                change({ items: [...draft.items, newItem(today)] });
+                addRow('items');
+              }}
             >
               Add another service
             </Button>
@@ -170,6 +247,19 @@ function BillEditor({ lead }: { lead: Lead }) {
           <Card title="Payments" description={`Balance ${formatRupees(totals.balance)}`}>
             {draft.payments.map((payment, index) => {
               const label = `payment ${index + 1}`;
+              if (rows.payments[index] === 'closed') {
+                return (
+                  <div key={index} className="bill-row">
+                    <BillLine
+                      title={formatDate(payment.date)}
+                      note={payment.method}
+                      amount={formatRupees(Number(payment.amount))}
+                      label={label}
+                      onEdit={() => openRow('payments', index)}
+                    />
+                  </div>
+                );
+              }
               return (
                 <fieldset key={index} className="bill-row">
                   <legend className="sr-only">Payment {index + 1}</legend>
@@ -203,9 +293,10 @@ function BillEditor({ lead }: { lead: Lead }) {
                     type="button"
                     className="text-button"
                     aria-label={`Remove ${label}`}
-                    onClick={() =>
-                      change({ payments: draft.payments.filter((_, at) => at !== index) })
-                    }
+                    onClick={() => {
+                      change({ payments: draft.payments.filter((_, at) => at !== index) });
+                      removeRow('payments', index);
+                    }}
                   >
                     Remove
                   </button>
@@ -214,9 +305,10 @@ function BillEditor({ lead }: { lead: Lead }) {
             })}
             <Button
               className="button-secondary button-small"
-              onClick={() =>
-                change({ payments: [...draft.payments, newPayment(today, totals.balance)] })
-              }
+              onClick={() => {
+                change({ payments: [...draft.payments, newPayment(today, totals.balance)] });
+                addRow('payments');
+              }}
             >
               Add payment
             </Button>
