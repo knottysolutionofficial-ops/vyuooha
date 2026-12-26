@@ -10,14 +10,14 @@ const menu = () =>
 const stored = () =>
   JSON.parse(localStorage.getItem('vyuooha-crm-leads-v11') ?? '[]') as Lead[];
 
-const WORK = ['/dashboard', '/leads', '/follow-ups', '/bookings'];
+const WORK = ['/dashboard', '/leads', '/follow-ups', '/bookings', '/billing'];
 
 describe('what each role can open', () => {
   it.each([
-    ['md', [...WORK, '/posts', '/clients', '/removals', '/reports', '/backup', '/users']],
-    ['manager', [...WORK, '/posts', '/clients', '/removals', '/reports', '/backup']],
-    ['admin1', [...WORK, '/clients', '/removals']],
-    ['admin2', [...WORK, '/posts', '/clients', '/removals']],
+    ['md', [...WORK, '/posts', '/clients', '/reports', '/backup', '/users']],
+    ['manager', [...WORK, '/posts', '/clients', '/reports', '/backup']],
+    ['admin1', [...WORK, '/clients']],
+    ['admin2', [...WORK, '/posts', '/clients']],
     ['vetri', ['/my-bookings']],
   ])('%s', async (username, pages) => {
     await logIn(username);

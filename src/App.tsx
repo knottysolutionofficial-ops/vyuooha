@@ -8,6 +8,7 @@ import { NoticeProvider } from './layout/NoticeContext';
 import { LeadsProvider } from './leads/LeadsContext';
 import { useSmoothScroll } from './motion/useSmoothScroll';
 import { BackupPage } from './pages/BackupPage';
+import { BillingPage } from './pages/BillingPage';
 import { BillPage } from './pages/BillPage';
 import { BookingsPage } from './pages/BookingsPage';
 import { ClientsPage } from './pages/ClientsPage';
@@ -19,7 +20,6 @@ import { LeadViewPage } from './pages/LeadViewPage';
 import { LoginPage } from './pages/LoginPage';
 import { MyBookingsPage } from './pages/MyBookingsPage';
 import { PostsPage } from './pages/PostsPage';
-import { RemovalsPage } from './pages/RemovalsPage';
 import { ReportsPage } from './pages/ReportsPage';
 import { UsersPage } from './pages/UsersPage';
 
@@ -50,7 +50,9 @@ export function App() {
               <Route path="/leads/:leadId/view" element={<LeadViewPage />} />
               <Route path="/leads/:leadId/bill" element={<BillPage />} />
               <Route path="/clients" element={<ClientsPage />} />
-              <Route path="/removals" element={<RemovalsPage />} />
+              <Route path="/billing" element={<BillingPage />} />
+              {/* Removals had their own page before */}
+              <Route path="/removals" element={<Navigate to="/leads?service=Removal" replace />} />
               <Route path="/follow-ups" element={<FollowUpsPage />} />
               <Route path="/bookings" element={<BookingsPage />} />
             </Route>

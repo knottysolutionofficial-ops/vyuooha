@@ -1,6 +1,6 @@
 # Vyuooha Tattoo Studio CRM
 
-Login, Dashboard, Leads, Follow-ups, Bookings, Billing, Posts, Clients, Removals and Reports with fake data. There is no backend yet:
+Login, Dashboard, Leads, Follow-ups, Bookings, Billing, Posts, Clients and Reports with fake data. There is no backend yet:
 leads, bills and users are saved in that browser only, so other devices do not see them. Clearing the
 browser's data deletes them.
 
@@ -23,7 +23,7 @@ Users page, they work with any password of 6 or more characters:
 |---|---|---|
 | `vyuooha.ceo` | MD | Everything |
 | `vyuooha.manager` | Manager | Everything except Users |
-| `admin1` | Lead Admin | Calls, entries, bookings, bills, clients, removals |
+| `admin1` | Lead Admin | Calls, entries, bookings, billing, removal sets, clients |
 | `admin2` | Lead & Post Admin | The same, and Posts |
 | `vetri`, `pranav`, `dinesh`, `munish` | Artist | Only customers booked with them, to fill in the tattoo details |
 
@@ -34,6 +34,7 @@ Roles only change what the screens show: the backend must enforce them.
 - `src/types/lead.ts`: the Lead type and its allowed values
 - `src/reports/report.ts`: how every report figure is counted
 - `src/leads/workflow.ts`: how calls, bookings and posts move a lead along
+- `src/billing/ledger.ts`: what is still to collect, and the payments in a period
 - `src/billing/bill.ts`: bill totals, the redeem offer and when a bill replaces an earlier one
 - `src/target/target.ts`: the sales target and what is carried into the next month
 - `src/removals/sittings.ts`: removal sets kept on one lead

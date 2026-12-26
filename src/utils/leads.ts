@@ -1,3 +1,4 @@
+import { isDueNow } from '../billing/ledger';
 import { postView } from '../leads/workflow';
 import { reminderFor } from '../reminders/reminders';
 import {
@@ -19,6 +20,8 @@ export interface DashboardStats {
   appointmentsDue: number;
   /** Of those, the ones whose day has passed */
   appointmentsMissed: number;
+  /** Finished work that is not fully paid */
+  balancesDue: number;
   /** Posts that need work now, as in the To do list */
   postsToDo: number;
   /** Of those, the ones whose post date has passed */
@@ -131,6 +134,7 @@ export function getDashboardStats(leads: readonly Lead[], today: IsoDate): Dashb
     ),
     appointmentsMissed: count((lead) => reminderFor(lead, today) === 'appointment-missed'),
     postsLate: count((lead) => reminderFor(lead, today) === 'post-late'),
+    balancesDue: count(isDueNow),
     postsToDo: count((lead) => postView(lead, today) === 'todo'),
     postPending: count((lead) => lead.leadStatus === 'Post Pending'),
     completed: count((lead) => lead.bookingStatus === 'Completed'),

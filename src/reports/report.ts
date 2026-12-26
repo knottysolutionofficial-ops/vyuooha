@@ -26,6 +26,16 @@ export function thisMonth(today: IsoDate): Period {
   return { from: `${today.slice(0, 8)}01`, to: today };
 }
 
+const isDate = (value: string | null): value is string =>
+  value !== null && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value));
+
+/** The period in the page address, or this month while none is chosen. */
+export function periodFrom(params: URLSearchParams, today: IsoDate): Period {
+  const from = params.get('from');
+  const to = params.get('to');
+  return isDate(from) && isDate(to) ? { from, to } : thisMonth(today);
+}
+
 export function lastMonth(today: IsoDate): Period {
   const from = shiftMonths(`${today.slice(0, 8)}01`, -1);
   return { from, to: shiftMonths(from, 0, true) };

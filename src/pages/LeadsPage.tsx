@@ -58,8 +58,10 @@ export function LeadsPage() {
   const text = search.value.trim().toLowerCase();
   const digits = text.replace(/\s/g, '');
   const inBranch = filterByBranch(leads, branch);
-  /** Finished leads live in Clients. Searching or choosing Completed still finds them here. */
-  const withClients = text !== '' || status.value === 'Completed';
+  /** Finished leads live in Clients. Searching or choosing Completed still finds them here, and so does
+      choosing Removal, because a finished set is often followed by the next one. */
+  const withClients =
+    text !== '' || status.value === 'Completed' || service.value === 'Removal';
   const clientCount = inBranch.filter((lead) => lead.leadStatus === 'Completed').length;
   const shown = inBranch
     .filter((lead) => withClients || lead.leadStatus !== 'Completed')

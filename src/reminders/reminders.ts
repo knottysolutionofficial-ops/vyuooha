@@ -30,7 +30,7 @@ export const REMINDER_KINDS: Record<ReminderKind, KindInfo> = {
   'post-late': { title: 'Late posts', level: 'missed', to: '/posts', posts: true },
   'appointment-today': { title: 'Appointments today', level: 'today', to: '/bookings' },
   'call-today': { title: 'Calls today', level: 'today', to: '/follow-ups?view=today' },
-  balance: { title: 'Balance to collect', level: 'open', to: '/bookings' },
+  balance: { title: 'Balance to collect', level: 'open', to: '/billing' },
   'post-waiting': { title: 'Posts to do', level: 'open', to: '/posts', posts: true },
   'no-appointment-date': { title: 'Appointment day not fixed', level: 'open', to: '/bookings' },
   'no-follow-up-date': { title: 'No follow-up date', level: 'open', to: '/follow-ups?view=no-date' },

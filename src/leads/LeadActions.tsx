@@ -1,8 +1,12 @@
+import { useState } from 'react';
 import { Icon } from '../components/Icon';
+import { AddSetDialog } from '../removals/AddSetDialog';
+import { isRemoval, openSets, type RemovalLead } from '../removals/sittings';
 import type { Lead } from '../types/lead';
 import { LeadLink } from './LeadCells';
+import { isBooked } from './workflow';
 
-/** Small View, Edit and Bill icons at the end of a row. */
+/** Small View, Edit and Bill icons at the end of a row. A booked removal also gets its next set. */
 export function LeadActions({ lead }: { lead: Lead }) {
   const name = lead.customerName;
   return (
@@ -16,6 +20,27 @@ export function LeadActions({ lead }: { lead: Lead }) {
       <LeadLink lead={lead} page="bill" className="row-action" label={`Bill for ${name}`} title="Bill">
         <Icon name="bill" size={18} />
       </LeadLink>
+      {isRemoval(lead) && isBooked(lead.bookingStatus) && <NextSet lead={lead} />}
     </div>
+  );
+}
+
+function NextSet({ lead }: { lead: RemovalLead }) {
+  const [adding, setAdding] = useState(false);
+  const [next] = openSets(lead);
+  if (!next) return null;
+  return (
+    <>
+      <button
+        type="button"
+        className="row-action"
+        aria-label={`Add ${next} for ${lead.customerName}`}
+        title={`Add ${next}`}
+        onClick={() => setAdding(true)}
+      >
+        <Icon name="removals" size={18} />
+      </button>
+      {adding && <AddSetDialog lead={lead} onClose={() => setAdding(false)} />}
+    </>
   );
 }

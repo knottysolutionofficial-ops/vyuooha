@@ -904,6 +904,9 @@ a.nav-item:not(.active):hover {
   gap: 2px;
 }
 .row-action {
+  padding: 0;
+  border: 0;
+  background: none;
   display: inline-grid;
   place-items: center;
   width: var(--control-small);
@@ -1284,6 +1287,11 @@ a.nav-item:not(.active):hover {
 }
 .booking.booking-missed {
   border-color: var(--color-bad);
+}
+
+/* Billing */
+.form-grid.billing-search {
+  margin-bottom: 0;
 }
 
 /* Backup */

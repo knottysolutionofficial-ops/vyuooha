@@ -1,6 +1,6 @@
-import { screen, within } from '@testing-library/react';
+import { cleanup, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { choose, fillNewLead, openDashboard, openLeads, save } from '../test/app';
+import { choose, fillNewLead, open, openDashboard, openLeads, save } from '../test/app';
 
 type User = Awaited<ReturnType<typeof openDashboard>>;
 // Some links also say how many are on the page
@@ -67,7 +67,8 @@ describe('view and edit icons', () => {
 describe('removals', () => {
   it('finds a customer by mobile and adds the next set to the same ID', async () => {
     const user = await openDashboard();
-    await go(user, 'Removals');
+    await go(user, 'Leads');
+    await user.selectOptions(screen.getByLabelText('Service'), 'Removal');
     await user.type(screen.getByLabelText('Search'), '90000 00005');
     await user.click(screen.getByRole('button', { name: 'Add Set 04 for Praveen Raj' }));
     await user.type(screen.getByLabelText('Price (₹)'), '2000');
@@ -86,11 +87,14 @@ describe('removals', () => {
     expect(screen.getByRole('link', { name: 'Add the next set there' })).toBeInTheDocument();
   });
 
-  it('filters by the last set done', async () => {
-    const user = await openDashboard();
-    await go(user, 'Removals');
-    await user.selectOptions(screen.getByLabelText('Last set done'), 'Set 03');
-    const rows = within(screen.getByRole('table', { name: 'Removal customers' })).getAllByRole('row');
+  it('opens the old page as a filter in Leads, finished customers included', async () => {
+    await openDashboard();
+    cleanup();
+    const user = open('/removals');
+    expect(screen.getByLabelText('Service')).toHaveValue('Removal');
+    expect(screen.getAllByText('Completed').length).toBeGreaterThan(1);
+    await user.selectOptions(screen.getByLabelText('Set'), 'Set 03');
+    const rows = within(screen.getByRole('table', { name: 'Leads' })).getAllByRole('row');
     expect(rows).toHaveLength(2);
     expect(rows[1]).toHaveTextContent('Praveen Raj');
   });

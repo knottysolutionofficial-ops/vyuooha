@@ -7,7 +7,7 @@ import { ViewTabs } from '../components/ViewTabs';
 import { useLayout } from '../layout/AppLayout';
 import { useLeads } from '../leads/LeadsContext';
 import { PeriodPicker } from '../reports/PeriodPicker';
-import { monthsIn, previousPeriod, thisMonth } from '../reports/report';
+import { monthsIn, periodFrom, previousPeriod } from '../reports/report';
 import { AmountReport, DeliveryReport, OverallReport, WorkReport } from '../reports/tabs';
 import { formatDate, toIsoDate } from '../utils/dates';
 import { filterByBranch } from '../utils/leads';
@@ -20,8 +20,6 @@ const TABS = [
 ] as const;
 
 const DEFAULT_TARGET = 7;
-const isDate = (value: string | null): value is string =>
-  value !== null && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value));
 
 export function ReportsPage() {
   const { branch, place } = useLayout();
@@ -31,9 +29,7 @@ export function ReportsPage() {
   const today = toIsoDate(new Date());
 
   const view = TABS.find((tab) => tab.view === params.get('view'))?.view ?? 'overall';
-  const from = params.get('from');
-  const to = params.get('to');
-  const period = isDate(from) && isDate(to) ? { from, to } : thisMonth(today);
+  const period = periodFrom(params, today);
   const previous = previousPeriod(period);
   const target = Number(params.get('target') ?? DEFAULT_TARGET);
 

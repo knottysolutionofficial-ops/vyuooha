@@ -1,7 +1,7 @@
 import type { Role } from '../types/user';
 
 /** The parts of the CRM a login can open.
-    - work: dashboard, leads, follow-ups, bookings, bills, clients and removals
+    - work: dashboard, leads, follow-ups, bookings, billing, removal sets and clients
     - posts: the Posts page
     - manage: reports, the backup, the sales target and the paper tattoo numbers
     - users: adding users and giving roles

@@ -43,6 +43,14 @@ const NAV_ITEMS: readonly NavItem[] = [
     missed: (stats) => stats.appointmentsMissed,
   },
   {
+    label: 'Billing',
+    icon: 'bill',
+    to: '/billing',
+    area: 'work',
+    waiting: (stats) => stats.balancesDue,
+    missed: (stats) => stats.balancesDue,
+  },
+  {
     label: 'Posts',
     icon: 'posts',
     to: '/posts',
@@ -57,7 +65,6 @@ const NAV_ITEMS: readonly NavItem[] = [
     area: 'work',
     total: (leads) => clientsIn(leads).length,
   },
-  { label: 'Removals', icon: 'removals', to: '/removals', area: 'work' },
   { label: 'Reports', icon: 'reports', to: '/reports', area: 'manage' },
   { label: 'Backup', icon: 'backup', to: '/backup', area: 'manage' },
   { label: 'Users', icon: 'users', to: '/users', area: 'users' },
