@@ -38,7 +38,7 @@ describe('saving leads', () => {
   });
 
   it('numbers a tattoo when it is completed and keeps the number on later edits', async () => {
-    sessionStorage.setItem(
+    localStorage.setItem(
       'vyuooha-crm-old-tattoo-numbers',
       JSON.stringify({ Coimbatore: 0, Ramanathapuram: 0 }),
     );

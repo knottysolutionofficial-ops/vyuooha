@@ -4,7 +4,7 @@
   --color-brand: #de7622;
   --color-ink: #101010;
   --color-surface: #ffffff;
-  --color-page: #f6f6f6;
+  --color-page: #f7f5f3;
   --color-line: #e8e4e0; /* website uses #f1eeeb, too faint for card edges */
   --font-heading: 'Inter Variable', Arial, sans-serif; /* neo-grotesque */
   --font-body: 'Source Sans 3 Variable', 'Segoe UI', sans-serif; /* humanist */
@@ -35,10 +35,11 @@
   --color-warm-soft: #fcefe4;
   --color-neutral-soft: #eeecea;
 
-  --radius: 6px;
-  --shadow-card: 0 1px 2px rgb(16 16 16 / 0.05);
+  --radius: 8px; /* buttons, fields and badges */
+  --radius-card: 14px;
+  --shadow-card: 0 1px 2px rgb(16 16 16 / 0.04), 0 6px 20px rgb(16 16 16 / 0.04);
   --ring: 0 0 0 3px rgb(222 118 34 / 0.28); /* around the field being typed in */
-  --shadow-raised: 0 8px 24px rgb(16 16 16 / 0.1);
+  --shadow-raised: 0 12px 32px rgb(16 16 16 / 0.12);
 
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --fast: 0.18s;

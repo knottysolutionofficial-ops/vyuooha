@@ -5,7 +5,7 @@ import { fillNewLead, openDashboard, openLeads, save } from '../test/app';
 import { addDays, toIsoDate } from '../utils/dates';
 
 const stored = (name: string) =>
-  (JSON.parse(sessionStorage.getItem('vyuooha-crm-leads-v11') ?? '[]') as Lead[]).find(
+  (JSON.parse(localStorage.getItem('vyuooha-crm-leads-v11') ?? '[]') as Lead[]).find(
     (lead) => lead.customerName === name,
   );
 const day = (offset: number) => toIsoDate(addDays(new Date(), offset));

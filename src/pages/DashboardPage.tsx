@@ -1,6 +1,6 @@
-import { useState } from 'react';
 import { can } from '../auth/access';
 import { useSignedInUser } from '../auth/AuthContext';
+import { BackupNotice } from '../backup/BackupNotice';
 import { Card } from '../components/Card';
 import { CategoryBarChart } from '../components/CategoryBarChart';
 import { DataTable, type Column } from '../components/DataTable';
@@ -8,10 +8,12 @@ import { StatCard } from '../components/StatCard';
 import { useLayout } from '../layout/AppLayout';
 import { ContactCell, CustomerCell, StatusCell } from '../leads/LeadCells';
 import { useLeads } from '../leads/LeadsContext';
+import { AttentionCard } from '../reminders/AttentionCard';
 import { TargetCard } from '../target/TargetCard';
 import { SERVICES, SOURCES, type Lead } from '../types/lead';
-import { formatDate, toIsoDate } from '../utils/dates';
+import { formatDate } from '../utils/dates';
 import { countBy, filterByBranch, followUpsDueOn, getDashboardStats } from '../utils/leads';
+import { useToday } from '../utils/useToday';
 
 const FOLLOW_UP_COLUMNS: readonly Column<Lead>[] = [
   { header: 'Customer', render: (lead) => <CustomerCell lead={lead} /> },
@@ -30,7 +32,7 @@ export function DashboardPage() {
   const me = useSignedInUser();
   const posts = can(me, 'posts');
   const { leads: allLeads } = useLeads();
-  const [today] = useState(() => toIsoDate(new Date()));
+  const today = useToday();
 
   const leads = filterByBranch(allLeads, branch);
   const stats = getDashboardStats(leads, today);
@@ -44,6 +46,9 @@ export function DashboardPage() {
           {place}, {formatDate(today)}
         </p>
       </div>
+
+      <BackupNotice />
+      <AttentionCard branch={branch} />
 
       {can(me, 'manage') && <TargetCard leads={allLeads} />}
 

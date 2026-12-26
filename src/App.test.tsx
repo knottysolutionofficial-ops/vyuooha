@@ -41,8 +41,8 @@ describe('dashboard', () => {
     await openDashboard();
     expect(screen.getByRole('heading', { name: 'Dashboard' })).toBeInTheDocument();
     const nav = within(screen.getByRole('navigation', { name: 'Main' }));
-    expect(nav.getAllByRole('link')).toHaveLength(9);
-    expect(nav.getByRole('link', { name: 'Follow-ups, 13 waiting' })).toBeInTheDocument();
+    expect(nav.getAllByRole('link')).toHaveLength(10);
+    expect(nav.getByRole('link', { name: 'Follow-ups, 13 waiting, 5 missed' })).toBeInTheDocument();
   });
 
   it('shows how many posts are due today', async () => {

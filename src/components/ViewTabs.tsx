@@ -5,6 +5,8 @@ export interface ViewTab<View extends string> {
   view: View;
   label: string;
   count?: number;
+  /** Marks the count when there is anything in a list that should be empty. */
+  alert?: boolean;
 }
 
 interface ViewTabsProps<View extends string> {
@@ -24,13 +26,13 @@ export function ViewTabs<View extends string>({ label, tabs, current }: ViewTabs
 
   return (
     <nav aria-label={label} className="tabs">
-      {tabs.map(({ view, label: text, count }) => (
+      {tabs.map(({ view, label: text, count, alert }) => (
         <Link key={view} to={search(view)} aria-current={view === current ? 'page' : undefined}>
           {text}
           {count !== undefined && (
             <>
               {' '}
-              <span className="count">{count}</span>
+              <span className={alert && count > 0 ? 'count count-alert' : 'count'}>{count}</span>
             </>
           )}
         </Link>

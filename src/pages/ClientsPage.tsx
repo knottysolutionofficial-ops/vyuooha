@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { groupPeople, matchesSearch, visitDates, type Person } from '../clients/people';
+import { clientsIn, matchesSearch, visitDates, type Person } from '../clients/people';
 import { can } from '../auth/access';
 import { useSignedInUser } from '../auth/AuthContext';
 import { Card } from '../components/Card';
@@ -52,8 +52,7 @@ export function ClientsPage() {
   const [search, setSearch] = useState('');
 
   const inBranch = filterByBranch(leads, branch);
-  const clients = groupPeople(inBranch)
-    .filter((person) => person.leads.some(isClient))
+  const clients = clientsIn(inBranch)
     .filter((person) => person.leads.some((lead) => matchesSearch(lead, search)))
     .sort((a, b) =>
       (visitDates(b.leads)[0] ?? '').localeCompare(visitDates(a.leads)[0] ?? ''),

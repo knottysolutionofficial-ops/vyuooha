@@ -1,12 +1,13 @@
 import { NavLink } from 'react-router-dom';
 import { can, type Area } from '../auth/access';
 import { useSignedInUser } from '../auth/AuthContext';
+import { clientsIn } from '../clients/people';
 import { Icon, type IconName } from '../components/Icon';
 import { Logo } from '../components/Logo';
 import { useLeads } from '../leads/LeadsContext';
-import type { BranchFilter } from '../types/lead';
-import { toIsoDate } from '../utils/dates';
+import type { BranchFilter, Lead } from '../types/lead';
 import { filterByBranch, getDashboardStats, type DashboardStats } from '../utils/leads';
+import { useToday } from '../utils/useToday';
 
 interface NavItem {
   label: string;
@@ -15,6 +16,10 @@ interface NavItem {
   area: Area;
   /** Work waiting on that page. */
   waiting?: (stats: DashboardStats) => number;
+  /** How much of that is late. */
+  missed?: (stats: DashboardStats) => number;
+  /** Everyone on that page, when nothing there is waiting. */
+  total?: (leads: readonly Lead[]) => number;
 }
 
 const NAV_ITEMS: readonly NavItem[] = [
@@ -27,6 +32,7 @@ const NAV_ITEMS: readonly NavItem[] = [
     to: '/follow-ups',
     area: 'work',
     waiting: (stats) => stats.overdue + stats.dueToday,
+    missed: (stats) => stats.overdue,
   },
   {
     label: 'Bookings',
@@ -34,6 +40,7 @@ const NAV_ITEMS: readonly NavItem[] = [
     to: '/bookings',
     area: 'work',
     waiting: (stats) => stats.appointmentsDue,
+    missed: (stats) => stats.appointmentsMissed,
   },
   {
     label: 'Posts',
@@ -41,10 +48,18 @@ const NAV_ITEMS: readonly NavItem[] = [
     to: '/posts',
     area: 'posts',
     waiting: (stats) => stats.postsToDo,
+    missed: (stats) => stats.postsLate,
   },
-  { label: 'Clients', icon: 'clients', to: '/clients', area: 'work' },
+  {
+    label: 'Clients',
+    icon: 'clients',
+    to: '/clients',
+    area: 'work',
+    total: (leads) => clientsIn(leads).length,
+  },
   { label: 'Removals', icon: 'removals', to: '/removals', area: 'work' },
   { label: 'Reports', icon: 'reports', to: '/reports', area: 'manage' },
+  { label: 'Backup', icon: 'backup', to: '/backup', area: 'manage' },
   { label: 'Users', icon: 'users', to: '/users', area: 'users' },
 ];
 
@@ -57,7 +72,8 @@ interface SidebarProps {
 export function Sidebar({ branch, open, onClose }: SidebarProps) {
   const { leads } = useLeads();
   const me = useSignedInUser();
-  const stats = getDashboardStats(filterByBranch(leads, branch), toIsoDate(new Date()));
+  const inBranch = filterByBranch(leads, branch);
+  const stats = getDashboardStats(inBranch, useToday());
 
   return (
     <aside
@@ -79,18 +95,25 @@ export function Sidebar({ branch, open, onClose }: SidebarProps) {
       <nav aria-label="Main">
         <ul>
           {NAV_ITEMS.filter((item) => can(me, item.area)).map((item) => {
-            const waiting = item.waiting?.(stats) ?? 0;
+            const count = item.waiting?.(stats) ?? item.total?.(inBranch) ?? 0;
+            const missed = item.missed?.(stats) ?? 0;
             return (
               <li key={item.label}>
                 <NavLink
                   to={item.to}
                   className="nav-item"
-                  aria-label={waiting > 0 ? `${item.label}, ${waiting} waiting` : undefined}
+                  aria-label={
+                    count > 0
+                      ? `${item.label}, ${count} ${item.waiting ? 'waiting' : 'in total'}${missed > 0 ? `, ${missed} missed` : ''}`
+                      : undefined
+                  }
                   onClick={onClose}
                 >
                   <Icon name={item.icon} size={18} />
                   {item.label}
-                  {waiting > 0 && <span className="nav-count">{waiting}</span>}
+                  {count > 0 && (
+                    <span className={missed > 0 ? 'nav-count nav-missed' : 'nav-count'}>{count}</span>
+                  )}
                 </NavLink>
               </li>
             );

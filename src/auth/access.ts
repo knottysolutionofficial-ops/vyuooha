@@ -3,7 +3,7 @@ import type { Role } from '../types/user';
 /** The parts of the CRM a login can open.
     - work: dashboard, leads, follow-ups, bookings, bills, clients and removals
     - posts: the Posts page
-    - manage: reports, the sales target and the paper tattoo numbers
+    - manage: reports, the backup, the sales target and the paper tattoo numbers
     - users: adding users and giving roles
     - artist: only the artist's own booked customers */
 export type Area = 'work' | 'posts' | 'manage' | 'users' | 'artist';

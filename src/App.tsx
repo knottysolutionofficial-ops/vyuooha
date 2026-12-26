@@ -2,10 +2,12 @@ import { Navigate, Route, Routes } from 'react-router-dom';
 import { Allowed } from './auth/Allowed';
 import { AuthProvider } from './auth/AuthContext';
 import { UsersProvider } from './auth/UsersContext';
+import { BackupProvider } from './backup/BackupContext';
 import { AppLayout } from './layout/AppLayout';
 import { NoticeProvider } from './layout/NoticeContext';
 import { LeadsProvider } from './leads/LeadsContext';
 import { useSmoothScroll } from './motion/useSmoothScroll';
+import { BackupPage } from './pages/BackupPage';
 import { BillPage } from './pages/BillPage';
 import { BookingsPage } from './pages/BookingsPage';
 import { ClientsPage } from './pages/ClientsPage';
@@ -33,7 +35,9 @@ export function App() {
             element={
               <LeadsProvider>
                 <NoticeProvider>
-                  <AppLayout />
+                  <BackupProvider>
+                    <AppLayout />
+                  </BackupProvider>
                 </NoticeProvider>
               </LeadsProvider>
             }
@@ -55,6 +59,7 @@ export function App() {
             </Route>
             <Route element={<Allowed to="manage" />}>
               <Route path="/reports" element={<ReportsPage />} />
+              <Route path="/backup" element={<BackupPage />} />
             </Route>
             <Route element={<Allowed to="users" />}>
               <Route path="/users" element={<UsersPage />} />

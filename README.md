@@ -1,8 +1,8 @@
 # Vyuooha Tattoo Studio CRM
 
 Login, Dashboard, Leads, Follow-ups, Bookings, Billing, Posts, Clients, Removals and Reports with fake data. There is no backend yet:
-saved leads stay in the browser tab and go back to the fake ones when it is closed. Users added on the
-Users page are kept in that browser only, so they cannot log in on another device.
+leads, bills and users are saved in that browser only, so other devices do not see them. Clearing the
+browser's data deletes them.
 
     npm install
     npm run dev        # then open the address it prints
@@ -43,6 +43,16 @@ Roles only change what the screens show: the backend must enforce them.
 - `src/auth/access.ts`: what each role can open
 - `src/data/mockLeads.ts`: fake leads, dated relative to today
 - `src/utils/leads.ts`: how each dashboard number is counted
+
+## Reminders and backup
+
+`src/reminders/reminders.ts` decides the one thing to do next for each lead. The bell, the dashboard and the
+highlighted rows all use it.
+
+The Backup page saves an Excel file every day, to a chosen folder (Chrome and Edge on a computer) or to
+Downloads. It runs in the browser, so only while the CRM is open. A folder inside Google Drive or OneDrive
+also keeps each file online. The file never has full Aadhaar numbers or passwords. `src/backup/xlsx.ts` writes
+the file and `src/backup/schedule.ts` decides when.
 
 ## Hosting
 

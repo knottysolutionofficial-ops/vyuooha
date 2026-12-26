@@ -426,6 +426,10 @@ a.nav-item:not(.active):hover {
 .active .nav-count {
   background: var(--color-ink);
 }
+.nav-item .nav-missed {
+  background: var(--color-bad);
+  color: var(--color-on-dark);
+}
 .topbar {
   position: sticky;
   top: 0;
@@ -579,7 +583,7 @@ a.nav-item:not(.active):hover {
   animation-delay: 0.28s;
 }
 .page-title h1 {
-  font-size: 22px;
+  font-size: 26px;
 }
 .page-title p {
   color: var(--color-muted);
@@ -594,7 +598,7 @@ a.nav-item:not(.active):hover {
   flex-direction: column;
   padding: 18px 16px 16px;
   border: 1px solid var(--color-line);
-  border-radius: var(--radius);
+  border-radius: var(--radius-card);
   background: var(--color-surface);
   box-shadow: var(--shadow-card);
 }
@@ -605,7 +609,8 @@ a.nav-item:not(.active):hover {
 }
 .stat-value {
   margin-top: 10px;
-  font: 600 24px/1.25 var(--font-heading);
+  font: 600 28px/1.2 var(--font-heading);
+  font-variant-numeric: tabular-nums;
 }
 .stat-hint {
   color: var(--color-muted);
@@ -633,7 +638,7 @@ a.nav-item:not(.active):hover {
 .stat-hint a::after {
   position: absolute;
   inset: 0;
-  border-radius: var(--radius);
+  border-radius: var(--radius-card);
   content: '';
 }
 .stat-hint a:focus-visible {
@@ -655,7 +660,7 @@ a.nav-item:not(.active):hover {
   position: relative;
   padding: 20px 24px 24px;
   border: 1px solid var(--color-line);
-  border-radius: var(--radius);
+  border-radius: var(--radius-card);
   background: var(--color-surface);
   box-shadow: var(--shadow-card);
   scroll-margin-top: 74px; /* clears the sticky top bar */
@@ -1116,6 +1121,197 @@ a.nav-item:not(.active):hover {
   text-align: center;
 }
 
+.count-alert {
+  background: var(--color-bad-soft);
+  color: var(--color-bad);
+}
+
+/* Reminders. Each level keeps its colour in the bell, the dashboard and the lists */
+.level-missed {
+  --level: var(--color-bad);
+  --level-soft: var(--color-bad-soft);
+  --level-text: var(--color-bad);
+}
+.level-today {
+  --level: var(--color-brand);
+  --level-soft: var(--color-warm-soft);
+  --level-text: var(--color-warm);
+}
+.level-open {
+  --level: var(--color-control-line);
+  --level-soft: var(--color-neutral-soft);
+  --level-text: var(--color-ink);
+}
+.bell {
+  position: relative;
+}
+.bell-button {
+  position: relative;
+  border-radius: var(--radius);
+  transition: background-color var(--fast);
+}
+.bell-button:hover {
+  background: var(--color-page);
+}
+.bell-count {
+  position: absolute;
+  top: 0;
+  right: -2px;
+  min-width: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: var(--color-brand);
+  color: var(--color-on-brand);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 18px;
+}
+.bell-missed {
+  background: var(--color-bad);
+  color: var(--color-on-dark);
+}
+.bell-panel {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  width: min(300px, calc(100vw - 16px));
+  padding: 16px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-raised);
+  transform-origin: top right;
+  animation: pop var(--fast) var(--ease-out);
+}
+.bell-panel h2 {
+  margin-bottom: 8px;
+  font-size: 15px;
+}
+.reminder-link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: var(--control);
+  margin: 0 -8px;
+  padding: 0 8px;
+  border-radius: var(--radius);
+  color: inherit;
+  text-decoration: none;
+}
+.reminder-link:hover {
+  background: var(--color-page);
+}
+.reminder-link strong,
+.attention-kinds strong {
+  min-width: 24px;
+  padding: 0 8px;
+  border-radius: 12px;
+  background: var(--level-soft);
+  color: var(--level-text);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 22px;
+  text-align: center;
+}
+.attention-kinds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+.attention-kinds button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--control);
+  padding: 0 12px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  font-weight: 500;
+  transition: border-color var(--fast);
+}
+.attention-kinds button:hover,
+.attention-kinds [aria-pressed='true'] {
+  border-color: var(--color-ink);
+}
+.attention-kinds [aria-pressed='true'] {
+  box-shadow: inset 0 0 0 1px var(--color-ink);
+}
+.attention-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.4fr) minmax(0, 1fr) 120px;
+  align-items: center;
+  gap: 8px 16px;
+  padding: 12px 0;
+  border-top: 1px solid var(--color-line);
+}
+.attention-item > .button {
+  justify-self: end;
+}
+.attention-reason strong {
+  color: var(--level-text);
+  font-weight: 600;
+}
+.attention-reason strong::before {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 8px;
+  border-radius: 50%;
+  background: var(--level);
+  content: '';
+}
+.attention-reason .cell-note {
+  padding-left: 16px;
+}
+.attention-item a:not(.button),
+.attention-more a {
+  color: inherit;
+  text-decoration-color: var(--color-control-line);
+  text-underline-offset: 3px;
+}
+.attention-more {
+  padding-top: 12px;
+  border-top: 1px solid var(--color-line);
+}
+.data-table .row-late td {
+  background: color-mix(in srgb, var(--color-bad-soft) 45%, var(--color-surface));
+}
+.data-table .row-late td:first-child {
+  padding-left: 12px;
+}
+.booking.booking-missed {
+  border-color: var(--color-bad);
+}
+
+/* Backup */
+.callout-action {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+.backup-facts {
+  margin-bottom: 16px;
+}
+.backup-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-top: 16px;
+}
+.notes {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 16px;
+  padding-left: 18px;
+  list-style: disc;
+}
+
 /* Bookings board */
 .board {
   display: grid;
@@ -1146,7 +1342,7 @@ a.nav-item:not(.active):hover {
 .booking {
   padding: 16px;
   border: 1px solid var(--color-line);
-  border-radius: var(--radius);
+  border-radius: var(--radius-card);
   background: var(--color-surface);
   box-shadow: var(--shadow-card);
   animation: rise var(--slow) var(--ease-out) backwards;
@@ -1313,7 +1509,7 @@ a.nav-item:not(.active):hover {
   width: min(520px, calc(100vw - 32px));
   padding: 24px;
   border: 0;
-  border-radius: var(--radius);
+  border-radius: var(--radius-card);
   color: inherit;
   box-shadow: var(--shadow-raised);
 }
@@ -1355,7 +1551,7 @@ a.nav-item:not(.active):hover {
   gap: 16px;
   padding: 20px;
   border: 1px solid var(--color-line);
-  border-radius: var(--radius);
+  border-radius: var(--radius-card);
   background: var(--color-surface);
   box-shadow: var(--shadow-card);
   animation: rise var(--slow) var(--ease-out) backwards;
@@ -1839,6 +2035,22 @@ a.nav-item:not(.active):hover {
   .notice-area {
     right: 16px;
     bottom: 16px;
+  }
+  /* The name and the button on one line, the reason and the phone number below */
+  .attention-item {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .attention-item > .button {
+    grid-row: 1;
+    grid-column: 2;
+  }
+  .attention-item > :nth-child(3) {
+    text-align: right;
+  }
+  .bell-panel {
+    position: fixed;
+    top: 60px;
+    right: 8px;
   }
   .user-name,
   .branch-label {

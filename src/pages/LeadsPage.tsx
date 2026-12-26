@@ -9,11 +9,13 @@ import { useLayout } from '../layout/AppLayout';
 import { LeadActions } from '../leads/LeadActions';
 import { ContactCell, CustomerCell, serviceText, StatusCell } from '../leads/LeadCells';
 import { useLeads } from '../leads/LeadsContext';
-import { INTEREST_LEVELS, LEAD_STATUSES, SERVICES, SETS, type Lead } from '../types/lead';
+import { followUpView } from '../leads/workflow';
+import { INTEREST_LEVELS, LEAD_STATUSES, SERVICES, SETS, type IsoDate, type Lead } from '../types/lead';
 import { formatDate } from '../utils/dates';
 import { filterByBranch } from '../utils/leads';
+import { useToday } from '../utils/useToday';
 
-const COLUMNS: readonly Column<Lead>[] = [
+const columnsFor = (today: IsoDate): readonly Column<Lead>[] => [
   { header: 'Customer', render: (lead) => <CustomerCell lead={lead} /> },
   { header: 'Contact', render: (lead) => <ContactCell lead={lead} /> },
   { header: 'Service', render: serviceText },
@@ -21,7 +23,12 @@ const COLUMNS: readonly Column<Lead>[] = [
   { header: 'Booking', render: (lead) => <StatusBadge status={lead.bookingStatus} /> },
   {
     header: 'Follow-up date',
-    render: (lead) => (lead.followUpDate ? formatDate(lead.followUpDate) : 'Not set'),
+    render: (lead) => (
+      <div>
+        {lead.followUpDate ? formatDate(lead.followUpDate) : 'Not set'}
+        {followUpView(lead, today) === 'overdue' && <span className="cell-note late">Overdue</span>}
+      </div>
+    ),
   },
   { header: 'Actions', render: (lead) => <LeadActions lead={lead} /> },
 ];
@@ -29,6 +36,7 @@ const COLUMNS: readonly Column<Lead>[] = [
 export function LeadsPage() {
   const { branch, place } = useLayout();
   const { leads } = useLeads();
+  const today = useToday();
   // Kept in the address, so other pages can link to a filtered list and Back restores it.
   const [params, setParams] = useSearchParams();
   const filter = (name: string) => ({
@@ -105,9 +113,10 @@ export function LeadsPage() {
         </div>
         <DataTable
           label="Leads"
-          columns={COLUMNS}
+          columns={columnsFor(today)}
           rows={shown}
           rowKey={(lead) => lead.leadId}
+          isLate={(lead) => followUpView(lead, today) === 'overdue'}
           emptyMessage="No leads match these filters."
         />
       </Card>

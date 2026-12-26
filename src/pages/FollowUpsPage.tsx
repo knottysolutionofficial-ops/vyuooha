@@ -15,8 +15,9 @@ import {
   type FollowUpView,
 } from '../leads/workflow';
 import type { Lead } from '../types/lead';
-import { daysBetween, formatDate, toIsoDate } from '../utils/dates';
+import { daysBetween, formatDate } from '../utils/dates';
 import { filterByBranch } from '../utils/leads';
+import { useToday } from '../utils/useToday';
 
 const VIEWS: readonly { view: FollowUpView; label: string; empty: string }[] = [
   { view: 'overdue', label: 'Overdue', empty: 'Nothing is overdue.' },
@@ -30,7 +31,7 @@ export function FollowUpsPage() {
   const { leads } = useLeads();
   const [params] = useSearchParams();
   const [calling, setCalling] = useState<Lead | null>(null);
-  const today = toIsoDate(new Date());
+  const today = useToday();
 
   const inBranch = filterByBranch(leads, branch);
   const inView = (view: FollowUpView) =>
@@ -85,7 +86,12 @@ export function FollowUpsPage() {
       </div>
       <ViewTabs
         label="Follow-up lists"
-        tabs={VIEWS.map(({ view, label }) => ({ view, label, count: inView(view).length }))}
+        tabs={VIEWS.map(({ view, label }) => ({
+          view,
+          label,
+          count: inView(view).length,
+          alert: view === 'overdue' || view === 'no-date',
+        }))}
         current={current.view}
       />
       <Card title={current.label} description={`${rows.length} to call`}>

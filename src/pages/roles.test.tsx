@@ -8,14 +8,14 @@ const menu = () =>
     .getAllByRole('link')
     .map((link) => link.getAttribute('href'));
 const stored = () =>
-  JSON.parse(sessionStorage.getItem('vyuooha-crm-leads-v11') ?? '[]') as Lead[];
+  JSON.parse(localStorage.getItem('vyuooha-crm-leads-v11') ?? '[]') as Lead[];
 
 const WORK = ['/dashboard', '/leads', '/follow-ups', '/bookings'];
 
 describe('what each role can open', () => {
   it.each([
-    ['md', [...WORK, '/posts', '/clients', '/removals', '/reports', '/users']],
-    ['manager', [...WORK, '/posts', '/clients', '/removals', '/reports']],
+    ['md', [...WORK, '/posts', '/clients', '/removals', '/reports', '/backup', '/users']],
+    ['manager', [...WORK, '/posts', '/clients', '/removals', '/reports', '/backup']],
     ['admin1', [...WORK, '/clients', '/removals']],
     ['admin2', [...WORK, '/posts', '/clients', '/removals']],
     ['vetri', ['/my-bookings']],

@@ -17,7 +17,7 @@ const MONTHS = [
 ] as const;
 
 function loadSettings(): TargetSettings {
-  const saved = sessionStorage.getItem(STORAGE_KEY);
+  const saved = localStorage.getItem(STORAGE_KEY) ?? sessionStorage.getItem(STORAGE_KEY);
   return saved ? (JSON.parse(saved) as TargetSettings) : DEFAULT_TARGET;
 }
 
@@ -36,7 +36,7 @@ export function TargetCard({ leads }: { leads: readonly Lead[] }) {
         settings={settings}
         onCancel={() => setEditing(false)}
         onSave={(next) => {
-          sessionStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
           setSettings(next);
           setEditing(false);
           notify('Sales target saved.');

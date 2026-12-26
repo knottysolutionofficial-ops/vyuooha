@@ -3,12 +3,26 @@ import { describe, expect, it } from 'vitest';
 import { choose, fillNewLead, openDashboard, openLeads, save } from '../test/app';
 
 type User = Awaited<ReturnType<typeof openDashboard>>;
-const go = (user: User, page: string) =>
-  user.click(
-    within(screen.getByRole('navigation', { name: 'Main' })).getByRole('link', { name: page }),
-  );
+// Some links also say how many are on the page
+const navLink = (page: string) =>
+  within(screen.getByRole('navigation', { name: 'Main' })).getByRole('link', {
+    name: new RegExp(`^${page}(,|$)`),
+  });
+const go = (user: User, page: string) => user.click(navLink(page));
 
 describe('clients', () => {
+  it('shows the same number of clients in the sidebar as on the page', async () => {
+    const user = await openDashboard();
+    await go(user, 'Clients');
+    const count = () => navLink('Clients').textContent?.replace('Clients', '') ?? '';
+    const all = Number(count());
+    expect(all).toBeGreaterThan(0);
+    expect(screen.getByText(`${all} shown`)).toBeInTheDocument();
+    await user.selectOptions(screen.getByLabelText('Branch'), 'Ramanathapuram');
+    expect(Number(count())).toBeLessThan(all);
+    expect(screen.getByText(`${count()} shown`)).toBeInTheDocument();
+  });
+
   it('moves a paid lead to Clients once the post is uploaded and shared', async () => {
     const user = await openLeads();
     await fillNewLead(user, 'Piercing');
@@ -32,7 +46,7 @@ describe('clients', () => {
     await user.type(search(), '9000012345');
     const row = screen.getByRole('link', { name: 'Test Customer' }).closest('tr') as HTMLElement;
     expect(within(row).getAllByRole('cell')[3]).toHaveTextContent('1');
-  });
+  }, 40_000); // the longest path through the CRM
 });
 
 describe('view and edit icons', () => {

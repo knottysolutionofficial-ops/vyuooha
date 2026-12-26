@@ -87,22 +87,25 @@ export const quotedAmount = (leads: readonly Lead[]) =>
 export interface Outcomes {
   total: number;
   completed: number;
-  /** Not finished yet: Pending or Advance Received */
+  /** Not finished yet: Pending or Advance Received, unless the lead is lost */
   pending: number;
+  /** Cancelled bookings, and leads lost before they booked */
   cancelled: number;
-  /** Counted from the lead status, so a lost lead is usually a cancelled booking too */
+  /** Counted from the lead status, so every lost lead is under cancelled too */
   lost: number;
 }
 
 export function outcomesOf(leads: readonly Lead[]): Outcomes {
+  const lost = leads.filter((lead) => lead.leadStatus === 'Lost');
   const having = (...statuses: BookingStatus[]) =>
-    leads.filter((lead) => statuses.includes(lead.bookingStatus)).length;
+    leads.filter((lead) => lead.leadStatus !== 'Lost' && statuses.includes(lead.bookingStatus))
+      .length;
   return {
     total: leads.length,
     completed: having('Completed'),
     pending: having('Pending', 'Advance Received'),
-    cancelled: having('Cancelled'),
-    lost: leads.filter((lead) => lead.leadStatus === 'Lost').length,
+    cancelled: having('Cancelled') + lost.length,
+    lost: lost.length,
   };
 }
 

@@ -1,4 +1,5 @@
 import { aadhaarDigits, mobileDigits } from '../leads/leadForm';
+import { isClient } from '../leads/workflow';
 import { isRemoval } from '../removals/sittings';
 import type { IsoDate, Lead } from '../types/lead';
 
@@ -31,6 +32,10 @@ export function groupPeople(leads: readonly Lead[]): Person[] {
     return { key: group[0].leadId, leads: group };
   });
 }
+
+/** Customers with at least one lead that is done, fully paid and finished on social media. */
+export const clientsIn = (leads: readonly Lead[]): Person[] =>
+  groupPeople(leads).filter((person) => person.leads.some(isClient));
 
 export function personOf(leads: readonly Lead[], lead: Lead): Person {
   const found = groupPeople(leads).find((person) =>

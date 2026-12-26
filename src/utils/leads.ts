@@ -1,4 +1,5 @@
 import { postView } from '../leads/workflow';
+import { reminderFor } from '../reminders/reminders';
 import {
   BRANCH_CODES,
   type Branch,
@@ -16,8 +17,12 @@ export interface DashboardStats {
   booked: number;
   /** Booked appointments whose day has come */
   appointmentsDue: number;
+  /** Of those, the ones whose day has passed */
+  appointmentsMissed: number;
   /** Posts that need work now, as in the To do list */
   postsToDo: number;
+  /** Of those, the ones whose post date has passed */
+  postsLate: number;
   /** Paid in full, but the post is not finished */
   postPending: number;
   completed: number;
@@ -124,6 +129,8 @@ export function getDashboardStats(leads: readonly Lead[], today: IsoDate): Dashb
         lead.appointmentDate !== null &&
         lead.appointmentDate <= today,
     ),
+    appointmentsMissed: count((lead) => reminderFor(lead, today) === 'appointment-missed'),
+    postsLate: count((lead) => reminderFor(lead, today) === 'post-late'),
     postsToDo: count((lead) => postView(lead, today) === 'todo'),
     postPending: count((lead) => lead.leadStatus === 'Post Pending'),
     completed: count((lead) => lead.bookingStatus === 'Completed'),

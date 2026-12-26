@@ -12,7 +12,8 @@ export const TEST_USERS = FIRST_USERS.map((user) => ({
 }));
 
 export function open(path = '/') {
-  if (!localStorage.length) localStorage.setItem('vyuooha-crm-users-v3', JSON.stringify(TEST_USERS));
+  const saved = ['v2', 'v3'].some((version) => localStorage.getItem(`vyuooha-crm-users-${version}`));
+  if (!saved) localStorage.setItem('vyuooha-crm-users-v3', JSON.stringify(TEST_USERS));
   render(
     <MemoryRouter initialEntries={[path]}>
       <App />

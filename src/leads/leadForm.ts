@@ -144,6 +144,10 @@ export function changeField<K extends keyof LeadFormValues>(
   today: IsoDate,
 ): LeadFormValues {
   const next = { ...values, [name]: value };
+  // The follow-up on a booking is the reminder call for the appointment, so the two move together
+  if (name === 'appointmentDate' && values.followUpDate === values.appointmentDate) {
+    next.followUpDate = next.appointmentDate;
+  }
   if (name === 'leadStatus') {
     if (value === 'Appointment Booked') next.bookingStatus = 'Advance Received';
     else if (value !== 'Lost') next.bookingStatus = 'Pending';

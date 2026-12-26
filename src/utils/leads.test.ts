@@ -22,6 +22,8 @@ describe('dashboard numbers', () => {
       postsDueToday: 2,
       booked: 6,
       appointmentsDue: 1,
+      appointmentsMissed: 0,
+      postsLate: 0,
       postsToDo: 7,
       postPending: 8,
       completed: 50,

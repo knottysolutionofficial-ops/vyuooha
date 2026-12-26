@@ -1,6 +1,7 @@
 import type { Ref } from 'react';
 import { Icon } from '../components/Icon';
 import { BRANCHES, type BranchFilter } from '../types/lead';
+import { ReminderBell } from '../reminders/ReminderBell';
 import { UserMenu } from './UserMenu';
 
 const BRANCH_OPTIONS: readonly BranchFilter[] = ['All', ...BRANCHES];
@@ -8,6 +9,8 @@ const BRANCH_OPTIONS: readonly BranchFilter[] = ['All', ...BRANCHES];
 interface TopBarProps {
   branch: BranchFilter;
   canChangeBranch: boolean;
+  /** Artists have no follow-ups or bookings to manage. */
+  showReminders: boolean;
   onBranchChange: (branch: BranchFilter) => void;
   menuOpen: boolean;
   onMenuOpen: () => void;
@@ -17,6 +20,7 @@ interface TopBarProps {
 export function TopBar({
   branch,
   canChangeBranch,
+  showReminders,
   onBranchChange,
   menuOpen,
   onMenuOpen,
@@ -58,6 +62,7 @@ export function TopBar({
           <span className="branch-label">Branch</span> <strong>{branch === 'All' ? 'Both' : branch}</strong>
         </p>
       )}
+      {showReminders && <ReminderBell branch={branch} />}
       <UserMenu />
     </header>
   );

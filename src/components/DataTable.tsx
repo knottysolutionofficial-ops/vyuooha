@@ -12,11 +12,20 @@ interface DataTableProps<Row> {
   rows: readonly Row[];
   rowKey: (row: Row) => string;
   emptyMessage: string;
+  /** Highlights rows whose day has passed. The row should also say so in words. */
+  isLate?: (row: Row) => boolean;
 }
 
 /** Shown a page at a time. A table on wide screens and a list of stacked rows on phones.
     The explicit roles keep it a table for screen readers when CSS restacks it. */
-export function DataTable<Row>({ label, columns, rows, rowKey, emptyMessage }: DataTableProps<Row>) {
+export function DataTable<Row>({
+  label,
+  columns,
+  rows,
+  rowKey,
+  emptyMessage,
+  isLate,
+}: DataTableProps<Row>) {
   if (rows.length === 0) return <p className="empty">{emptyMessage}</p>;
 
   return (
@@ -35,7 +44,7 @@ export function DataTable<Row>({ label, columns, rows, rowKey, emptyMessage }: D
             </thead>
             <tbody role="rowgroup">
               {visible.map((row) => (
-                <tr key={rowKey(row)} role="row">
+                <tr key={rowKey(row)} role="row" className={isLate?.(row) ? 'row-late' : undefined}>
                   {columns.map((column) => (
                     <td key={column.header} role="cell" data-label={column.header}>
                       {column.render(row)}

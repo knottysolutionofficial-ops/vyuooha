@@ -34,9 +34,17 @@ interface Store {
   oldNumbers: OldNumbers;
 }
 
+/** Earlier versions kept leads in the tab, so a tab that is still open brings its own along. */
+const readSaved = (key: string) => localStorage.getItem(key) ?? sessionStorage.getItem(key);
+
+function writeStore({ leads, oldNumbers }: Store) {
+  localStorage.setItem(OLD_NUMBERS_KEY, JSON.stringify(oldNumbers));
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(leads));
+}
+
 function loadStore(): Store {
-  const savedLeads = sessionStorage.getItem(STORAGE_KEY);
-  const savedNumbers = sessionStorage.getItem(OLD_NUMBERS_KEY);
+  const savedLeads = readSaved(STORAGE_KEY);
+  const savedNumbers = readSaved(OLD_NUMBERS_KEY);
   const leads = savedLeads ? (JSON.parse(savedLeads) as Lead[]) : createMockLeads(new Date());
   const oldNumbers: OldNumbers = savedNumbers
     ? (JSON.parse(savedNumbers) as OldNumbers)
@@ -47,21 +55,35 @@ function loadStore(): Store {
 const replace = (leads: readonly Lead[], lead: Lead) =>
   leads.map((item) => (item.leadId === lead.leadId ? lead : item));
 
-/** Stands in for the database: starts with the fake leads and keeps changes for this browser tab. */
+/** Stands in for the database: starts with the fake leads and keeps changes in this
+    browser. Every tab shares them. */
 export function LeadsProvider({ children }: { children: ReactNode }) {
   const [store, setStore] = useState(loadStore);
   const { leads, oldNumbers } = store;
 
   useEffect(() => {
-    sessionStorage.setItem(STORAGE_KEY, JSON.stringify(leads));
-    sessionStorage.setItem(OLD_NUMBERS_KEY, JSON.stringify(oldNumbers));
-  }, [leads, oldNumbers]);
+    if (localStorage.getItem(STORAGE_KEY) === null) writeStore(store);
+    // Fires only for changes made in other tabs. The key is null when all storage is cleared
+    const onStorage = ({ key }: StorageEvent) => {
+      if (key === STORAGE_KEY || key === OLD_NUMBERS_KEY || key === null) setStore(loadStore());
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+    // Only once: later changes are written as they are made
+  }, []);
 
   const value = useMemo<LeadsValue>(() => {
+    /** Starts from what is saved, so a change just made in another tab is not lost. */
+    const change = (update: (current: Store) => Store) => {
+      const next = update(loadStore());
+      writeStore(next);
+      setStore(next);
+      return next;
+    };
     const replaceLead = (lead: Lead) => {
       const before = leads.find((item) => item.leadId === lead.leadId) ?? lead;
       const put = (item: Lead) =>
-        setStore((current) => ({
+        change((current) => ({
           ...current,
           leads: assignActualIds(replace(current.leads, item), current.oldNumbers),
         }));
@@ -72,29 +94,33 @@ export function LeadsProvider({ children }: { children: ReactNode }) {
       leads,
       replaceLead,
       saveLead: (values, existing) => {
-        const leadId = existing?.leadId ?? nextLeadId(leads);
-        const lead = formToLead(values, leadId, existing, toIsoDate(new Date()));
-        const next = assignActualIds(
-          existing ? replace(leads, lead) : [...leads, lead],
-          oldNumbers,
-        );
-        setStore({ leads: next, oldNumbers });
-        return next.find((item) => item.leadId === leadId) ?? lead;
+        const today = toIsoDate(new Date());
+        const leadId = existing?.leadId ?? nextLeadId(loadStore().leads);
+        const lead = formToLead(values, leadId, existing, today);
+        const next = change((current) => ({
+          ...current,
+          leads: assignActualIds(
+            existing ? replace(current.leads, lead) : [...current.leads, lead],
+            current.oldNumbers,
+          ),
+        }));
+        return next.leads.find((item) => item.leadId === leadId) ?? lead;
       },
       updateLead: (lead, patch) => replaceLead({ ...lead, ...patch }),
       oldNumbers,
       setOldNumber: (branch, number) => {
-        const before = oldNumbers[branch];
-        const next = { ...oldNumbers, [branch]: number };
+        const saved = loadStore();
+        const before = saved.oldNumbers[branch];
+        const next = { ...saved.oldNumbers, [branch]: number };
         const moved =
           before === null
-            ? assignActualIds(leads, next)
-            : shiftActualIds(leads, branch, number - before);
-        setStore({ leads: moved, oldNumbers: next });
-        return () => setStore(store);
+            ? assignActualIds(saved.leads, next)
+            : shiftActualIds(saved.leads, branch, number - before);
+        change(() => ({ leads: moved, oldNumbers: next }));
+        return () => void change(() => saved);
       },
       renameStaff: (from, to) =>
-        setStore((current) => ({
+        void change((current) => ({
           ...current,
           leads: current.leads.map((lead) => {
             const name = (current: string) => (current === from ? to : current);
@@ -113,7 +139,7 @@ export function LeadsProvider({ children }: { children: ReactNode }) {
           }),
         })),
     };
-  }, [store, leads, oldNumbers]);
+  }, [leads, oldNumbers]);
 
   return <LeadsContext.Provider value={value}>{children}</LeadsContext.Provider>;
 }

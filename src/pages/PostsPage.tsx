@@ -11,8 +11,10 @@ import { ContactCell, CustomerCell, serviceText } from '../leads/LeadCells';
 import { useLeads } from '../leads/LeadsContext';
 import { postView, type PostView } from '../leads/workflow';
 import type { IsoDate, Lead, PostStatus } from '../types/lead';
-import { daysBetween, formatDate, toIsoDate } from '../utils/dates';
+import { daysBetween, formatDate } from '../utils/dates';
 import { filterByBranch } from '../utils/leads';
+import { useToday } from '../utils/useToday';
+import { reminderFor } from '../reminders/reminders';
 
 const VIEWS: readonly { view: PostView; label: string; empty: string }[] = [
   { view: 'todo', label: 'To do', empty: 'No posts to do now.' },
@@ -28,7 +30,7 @@ export function PostsPage() {
   const { leads } = useLeads();
   const [params] = useSearchParams();
   const [dating, setDating] = useState<{ lead: Lead; choice: PostStatus | null } | null>(null);
-  const today = toIsoDate(new Date());
+  const today = useToday();
 
   const inBranch = filterByBranch(leads, branch);
   const inView = (view: PostView) => inBranch.filter((lead) => postView(lead, today) === view);
@@ -126,6 +128,7 @@ export function PostsPage() {
           columns={columns}
           rows={rows}
           rowKey={(lead) => lead.leadId}
+          isLate={(lead) => reminderFor(lead, today) === 'post-late'}
           emptyMessage={current.empty}
         />
       </Card>

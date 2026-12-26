@@ -71,6 +71,7 @@ export function AppLayout() {
       <div className="app-body" inert={menuOpen}>
         <TopBar
           branch={branch}
+          showReminders={can(user, 'work')}
           canChangeBranch={user.branch === 'All' && can(user, 'work')}
           onBranchChange={(next) => {
             setBranch(next);

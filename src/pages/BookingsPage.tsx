@@ -12,10 +12,12 @@ import { useLeads } from '../leads/LeadsContext';
 import { TattooNumberCard } from '../leads/TattooNumberCard';
 import { BOOKING_STAGES, bookingStage } from '../leads/workflow';
 import { amountsOf } from '../billing/bill';
-import { BRANCHES, type BookingStatus, type Lead } from '../types/lead';
-import { formatDate, toIsoDate } from '../utils/dates';
+import { reminderFor } from '../reminders/reminders';
+import { BRANCHES, type BookingStatus, type IsoDate, type Lead } from '../types/lead';
+import { daysBetween, formatDate } from '../utils/dates';
 import { filterByBranch, formatTattooNumber } from '../utils/leads';
 import { formatRupees } from '../utils/money';
+import { useToday } from '../utils/useToday';
 
 function tattooNumberText(lead: Lead): string {
   if (lead.service !== 'Tattoo') return 'None';
@@ -51,6 +53,17 @@ const CANCELLED_COLUMNS: readonly Column<Lead>[] = [
   { header: 'Remarks', render: (lead) => lead.remarks || 'None' },
 ];
 
+/** Says how an appointment stands today, so a missed one cannot be overlooked. */
+function DayBadge({ lead, today }: { lead: Lead; today: IsoDate }) {
+  if (lead.bookingCompletedDate) return null;
+  if (!lead.appointmentDate) return <span className="badge badge-warm">Fix a day</span>;
+  const late = daysBetween(lead.appointmentDate, today);
+  if (late === 0) return <span className="badge badge-warm">Today</span>;
+  return late > 0 ? (
+    <span className="badge badge-bad">Missed, {late === 1 ? '1 day ago' : `${late} days ago`}</span>
+  ) : null;
+}
+
 /** Bookings are tall cards, so each column shows fewer than a table does. */
 const COLUMN_SIZE = 10;
 
@@ -59,7 +72,7 @@ export function BookingsPage() {
   const { leads, updateLead } = useLeads();
   const notify = useNotify();
   const [params] = useSearchParams();
-  const today = toIsoDate(new Date());
+  const today = useToday();
   const view = params.get('view');
   const current = view === 'completed' || view === 'cancelled' ? view : 'active';
 
@@ -122,7 +135,14 @@ export function BookingsPage() {
                   {(visible) => (
                     <ul>
                       {visible.map((lead) => (
-                        <li key={lead.leadId} className="booking">
+                        <li
+                          key={lead.leadId}
+                          className={
+                            reminderFor(lead, today) === 'appointment-missed'
+                              ? 'booking booking-missed'
+                              : 'booking'
+                          }
+                        >
                           <div className="booking-top">
                             <CustomerCell lead={lead} />
                             <strong>{formatRupees(amountsOf(lead).total)}</strong>
@@ -136,7 +156,8 @@ export function BookingsPage() {
                           <p>
                             {lead.appointmentDate
                               ? `Appointment ${formatDate(lead.appointmentDate)}`
-                              : 'No appointment date'}
+                              : 'No appointment date'}{' '}
+                            <DayBadge lead={lead} today={today} />
                           </p>
                           {lead.bookingConfirmedDate && (
                             <p className="muted">Booked on {formatDate(lead.bookingConfirmedDate)}</p>
