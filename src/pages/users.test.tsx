@@ -1,6 +1,6 @@
 import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { logIn, openDashboard } from '../test/app';
+import { logIn, openDashboard, TEST_USERS } from '../test/app';
 
 type User = Awaited<ReturnType<typeof openDashboard>>;
 
@@ -30,8 +30,8 @@ describe('users', () => {
     await user.click(dialog.getByRole('radio', { name: 'Ramanathapuram' }));
     await user.click(dialog.getByRole('button', { name: 'Add user' }));
     expect(await screen.findByText('Test Person added. Username: md2')).toBeInTheDocument();
-    expect(localStorage.getItem('vyuooha-crm-users-v2')).toContain('md2');
-    expect(localStorage.getItem('vyuooha-crm-users-v2')).not.toContain('blue-ink-7');
+    expect(localStorage.getItem('vyuooha-crm-users-v3')).toContain('md2');
+    expect(localStorage.getItem('vyuooha-crm-users-v3')).not.toContain('blue-ink-7');
 
     await switchTo(user, 'MD', 'MD2', 'wrong-one');
     expect(await screen.findByText('Wrong password')).toBeInTheDocument();
@@ -90,5 +90,19 @@ describe('users', () => {
     await user.click(screen.getByRole('button', { name: 'Switch off Admin 1' }));
     await switchTo(user, 'MD', 'admin1');
     expect(await screen.findByText('No active user has this username')).toBeInTheDocument();
+  });
+
+  it('gives the MD a new login in browsers with older saved users, and keeps the added ones', async () => {
+    const added = { ...TEST_USERS[2], userId: 'U-9', name: 'Added Admin', username: 'added' };
+    localStorage.setItem('vyuooha-crm-users-v2', JSON.stringify([...TEST_USERS, added]));
+    const user = await logIn('md');
+    expect(await screen.findByText('No active user has this username')).toBeInTheDocument();
+    await user.clear(screen.getByLabelText('Username'));
+    await user.type(screen.getByLabelText('Username'), 'vyuooha.ceo');
+    await user.click(screen.getByRole('button', { name: 'Log in' }));
+    expect(await screen.findByText('Wrong password')).toBeInTheDocument();
+    cleanup();
+    await logIn('added');
+    expect(await screen.findByRole('heading', { name: 'Dashboard' })).toBeInTheDocument();
   });
 });

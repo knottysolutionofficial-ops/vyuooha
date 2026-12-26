@@ -2,8 +2,17 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { App } from '../App';
+import { FIRST_USERS } from '../auth/UsersContext';
+
+/** The real MD and manager passwords are not in the code, so tests log in as md and manager without one. */
+export const TEST_USERS = FIRST_USERS.map((user) => ({
+  ...user,
+  username: { 'U-1': 'md', 'U-2': 'manager' }[user.userId] ?? user.username,
+  password: null,
+}));
 
 export function open(path = '/') {
+  if (!localStorage.length) localStorage.setItem('vyuooha-crm-users-v3', JSON.stringify(TEST_USERS));
   render(
     <MemoryRouter initialEntries={[path]}>
       <App />

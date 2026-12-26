@@ -4,7 +4,9 @@ import { BRANCHES, type Branch, type BranchFilter } from '../types/lead';
 import type { Role, User } from '../types/user';
 import { takesLeads } from './access';
 
-const STORAGE_KEY = 'vyuooha-crm-users-v2';
+const STORAGE_KEY = 'vyuooha-crm-users-v3';
+/** Saved before the MD and manager had their own passwords. */
+const OLD_STORAGE_KEY = 'vyuooha-crm-users-v2';
 
 const firstUser = (
   number: number,
@@ -12,11 +14,18 @@ const firstUser = (
   username: string,
   role: Role,
   branch: BranchFilter = 'All',
-): User => ({ userId: `U-${number}`, name, username, role, branch, active: true, password: null });
+  password: User['password'] = null,
+): User => ({ userId: `U-${number}`, name, username, role, branch, active: true, password });
 
-const FIRST_USERS: readonly User[] = [
-  firstUser(1, 'MD', 'md', 'MD'),
-  firstUser(2, 'Manager', 'manager', 'Manager'),
+export const FIRST_USERS: readonly User[] = [
+  firstUser(1, 'MD', 'vyuooha.ceo', 'MD', 'All', {
+    salt: 'c6fd2c518144761f1e9aad2b4c7dc343',
+    hash: '7539c8f3050bcde9e742905afff4e8d3170ef609026f6df4fde6b3e6182c4631',
+  }),
+  firstUser(2, 'Manager', 'vyuooha.manager', 'Manager', 'All', {
+    salt: '01d9efc966ca6dc3778c4b8a95e735de',
+    hash: 'ca2b5cfdea88b28985fc6fa8f6396e6291438ba74f7cf03ec236ec1fbfd5c9a4',
+  }),
   firstUser(3, ADMINS[0], 'admin1', 'Lead Admin'),
   firstUser(4, ADMINS[1], 'admin2', 'Lead & Post Admin'),
   ...BRANCHES.flatMap((branch) => ARTISTS_IN[branch].map((name) => ({ name, branch }))).map(
@@ -41,7 +50,16 @@ const UsersContext = createContext<UsersValue | null>(null);
 
 function readUsers(): readonly User[] {
   const saved = localStorage.getItem(STORAGE_KEY);
-  return saved ? (JSON.parse(saved) as User[]) : FIRST_USERS;
+  if (saved) return JSON.parse(saved) as User[];
+  const old = localStorage.getItem(OLD_STORAGE_KEY);
+  if (!old) return FIRST_USERS;
+  // Keeps the users added before, and gives the MD and manager their new logins
+  return (JSON.parse(old) as User[]).map((user) => {
+    const first = FIRST_USERS.find((item) => item.userId === user.userId);
+    return first?.password
+      ? { ...user, username: first.username, password: first.password, active: true }
+      : user;
+  });
 }
 
 /** Stands in for the user table. Passwords are kept only as hashes, and only in this browser.

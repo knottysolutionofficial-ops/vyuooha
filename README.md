@@ -16,12 +16,13 @@ Every lead goes through the same order, and `settle` in `src/leads/workflow.ts` 
 3. Post Pending: the work is done and the bill is fully paid, so the booking is Completed
 4. Completed: the post is finished on the Posts page, so it is uploaded and shared, or the client wants no post. The customer is now in Clients
 
-Until the MD sets their password on the Users page, these logins work with any password of 6 or more characters:
+The MD and manager have their own passwords, kept in the code only as hashes. Until the MD sets the others on the
+Users page, they work with any password of 6 or more characters:
 
 | Login | Role | Opens |
 |---|---|---|
-| `md` | MD | Everything |
-| `manager` | Manager | Everything except Users |
+| `vyuooha.ceo` | MD | Everything |
+| `vyuooha.manager` | Manager | Everything except Users |
 | `admin1` | Lead Admin | Calls, entries, bookings, bills, clients, removals |
 | `admin2` | Lead & Post Admin | The same, and Posts |
 | `vetri`, `pranav`, `dinesh`, `munish` | Artist | Only customers booked with them, to fill in the tattoo details |
