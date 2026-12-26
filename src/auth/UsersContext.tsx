@@ -39,26 +39,37 @@ interface UsersValue {
 
 const UsersContext = createContext<UsersValue | null>(null);
 
-/** Stands in for the user table. Passwords are kept only as hashes, and only in this browser tab. */
-export function UsersProvider({ children }: { children: ReactNode }) {
-  const [users, setUsers] = useState<readonly User[]>(() => {
-    const saved = sessionStorage.getItem(STORAGE_KEY);
-    if (!saved) return FIRST_USERS;
-    // Users saved before passwords existed have none
-    return (JSON.parse(saved) as User[]).map((user) => ({ ...user, password: user.password ?? null }));
-  });
+function readUsers(): readonly User[] {
+  const saved = localStorage.getItem(STORAGE_KEY);
+  return saved ? (JSON.parse(saved) as User[]) : FIRST_USERS;
+}
 
-  useEffect(() => sessionStorage.setItem(STORAGE_KEY, JSON.stringify(users)), [users]);
+/** Stands in for the user table. Passwords are kept only as hashes, and only in this browser.
+    Every tab shares the users, so someone added in one tab can log in from another. */
+export function UsersProvider({ children }: { children: ReactNode }) {
+  const [users, setUsers] = useState(readUsers);
+
+  // Fires only for changes made in other tabs. The key is null when all storage is cleared
+  useEffect(() => {
+    const onStorage = ({ key }: StorageEvent) => {
+      if (key === STORAGE_KEY || key === null) setUsers(readUsers());
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, []);
 
   const value = useMemo<UsersValue>(
     () => ({
       users,
-      saveUser: ({ userId, ...rest }) =>
-        setUsers((current) =>
-          userId
-            ? current.map((user) => (user.userId === userId ? { userId, ...rest } : user))
-            : [...current, { userId: `U-${current.length + 1}`, ...rest }],
-        ),
+      saveUser: ({ userId, ...rest }) => {
+        // Read again, so a change just made in another tab is not lost
+        const current = readUsers();
+        const next = userId
+          ? current.map((user) => (user.userId === userId ? { userId, ...rest } : user))
+          : [...current, { userId: `U-${current.length + 1}`, ...rest }];
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+        setUsers(next);
+      },
     }),
     [users],
   );

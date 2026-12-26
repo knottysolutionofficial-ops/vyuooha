@@ -1,6 +1,6 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { openDashboard } from '../test/app';
+import { logIn, openDashboard } from '../test/app';
 
 type User = Awaited<ReturnType<typeof openDashboard>>;
 
@@ -30,7 +30,8 @@ describe('users', () => {
     await user.click(dialog.getByRole('radio', { name: 'Ramanathapuram' }));
     await user.click(dialog.getByRole('button', { name: 'Add user' }));
     expect(await screen.findByText('Test Person added. Username: md2')).toBeInTheDocument();
-    expect(sessionStorage.getItem('vyuooha-crm-users-v2')).not.toContain('blue-ink-7');
+    expect(localStorage.getItem('vyuooha-crm-users-v2')).toContain('md2');
+    expect(localStorage.getItem('vyuooha-crm-users-v2')).not.toContain('blue-ink-7');
 
     await switchTo(user, 'MD', 'MD2', 'wrong-one');
     expect(await screen.findByText('Wrong password')).toBeInTheDocument();
@@ -45,6 +46,25 @@ describe('users', () => {
     expect(screen.getByText('18 shown')).toBeInTheDocument();
     await user.click(screen.getByRole('link', { name: 'Add lead' }));
     expect(screen.getByLabelText('Admin')).toHaveValue('Test Person');
+  });
+
+  it('lets an added user log in from a new tab', async () => {
+    const user = await openDashboard();
+    await user.click(screen.getByRole('link', { name: 'Users' }));
+    await user.click(screen.getByRole('button', { name: 'Add user' }));
+    const dialog = within(screen.getByRole('dialog'));
+    await user.type(dialog.getByLabelText('Name'), 'Test Manager');
+    await user.type(dialog.getByLabelText('Username'), 'manager2');
+    await user.type(dialog.getByLabelText('Password'), 'secret1');
+    await user.click(dialog.getByRole('radio', { name: 'Manager' }));
+    await user.click(dialog.getByRole('button', { name: 'Add user' }));
+    await screen.findByText('Test Manager added. Username: manager2');
+
+    // A new tab starts with its own empty sessionStorage
+    cleanup();
+    sessionStorage.clear();
+    await logIn('manager2');
+    expect(await screen.findByRole('heading', { name: 'Dashboard' })).toBeInTheDocument();
   });
 
   it('sets a password for a user who had none, and keeps it on later edits', async () => {

@@ -74,7 +74,7 @@ export function UsersPage() {
       <div className="page-title page-title-actions">
         <div>
           <h1>Users</h1>
-          <p>Until the backend is ready, users and passwords last only while this browser tab is open.</p>
+          <p>Until the backend is ready, users are saved only in this browser. They cannot log in on another phone or computer.</p>
         </div>
         <Button onClick={() => setDialog({})}>Add user</Button>
       </div>

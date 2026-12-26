@@ -1,7 +1,8 @@
 # Vyuooha Tattoo Studio CRM
 
 Login, Dashboard, Leads, Follow-ups, Bookings, Billing, Posts, Clients, Removals and Reports with fake data. There is no backend yet:
-saved leads stay in the browser tab and go back to the fake ones when it is closed.
+saved leads stay in the browser tab and go back to the fake ones when it is closed. Users added on the
+Users page are kept in that browser only, so they cannot log in on another device.
 
     npm install
     npm run dev        # then open the address it prints
