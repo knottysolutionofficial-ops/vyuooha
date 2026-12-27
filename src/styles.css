@@ -357,6 +357,66 @@ button {
   background: var(--color-brand-hover);
 }
 
+/* Choosing a branch, straight after login */
+.choose-branch {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 32px;
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding: 40px 16px;
+  background: var(--color-ink);
+  color: var(--color-on-dark);
+}
+.choose-branch > * {
+  animation: rise var(--slow) var(--ease-out) backwards;
+}
+.choose-branch h1 {
+  font-size: 22px;
+}
+.choose-branch ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
+  gap: 16px;
+  width: 100%;
+  max-width: 640px;
+}
+.choose-branch li button {
+  width: 100%;
+  min-height: 120px;
+  padding: 16px;
+  border: 1px solid var(--color-dark-control-line);
+  border-radius: var(--radius-card);
+  background: var(--color-dark-raised);
+  font: 600 20px/1.3 var(--font-heading);
+  transition:
+    background-color var(--fast),
+    border-color var(--fast),
+    color var(--fast);
+}
+.choose-branch li button:hover {
+  border-color: var(--color-brand);
+  background: var(--color-brand);
+  color: var(--color-on-brand);
+}
+.choose-branch p {
+  color: var(--color-on-dark-muted);
+}
+.choose-branch p button {
+  min-height: var(--control);
+  padding: 0 6px;
+  border: 0;
+  background: none;
+  color: var(--color-on-dark);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.choose-branch button:focus-visible {
+  outline-color: var(--color-on-dark);
+}
+
 /* Frame */
 .app-body {
   min-height: 100vh;
@@ -450,6 +510,11 @@ a.nav-item:not(.active):hover {
 }
 .branch-label {
   color: var(--color-muted);
+}
+.branch-filter a {
+  padding: 6px 0;
+  color: inherit;
+  text-underline-offset: 3px;
 }
 .branch-filter strong {
   font-weight: 600;
@@ -971,6 +1036,9 @@ a.nav-item:not(.active):hover {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 20px 40px;
+  margin-bottom: 16px;
+}
+.target-empty {
   margin-bottom: 16px;
 }
 .goal-top {

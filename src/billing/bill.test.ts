@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createMockLeads } from '../data/mockLeads';
 import type { Bill, Lead } from '../types/lead';
-import { DEFAULT_TARGET, targetProgress } from '../target/target';
+import { targetProgress } from '../target/target';
 import { billTotals, reviseBill } from './bill';
 
 const item = (price: number, discount = 0) => ({
@@ -45,18 +45,19 @@ describe('bills', () => {
 });
 
 describe('sales target', () => {
+  const TARGET = { annual: 46_00_000, startMonth: 12 };
   const [sample] = createMockLeads(new Date(2026, 11, 25));
   const paid = (...payments: Bill['payments']) => [{ ...sample, bill: bill({ payments }) } as Lead];
 
-  const fromApril = { ...DEFAULT_TARGET, startMonth: 4 };
+  const fromApril = { ...TARGET, startMonth: 4 };
 
   it('starts fresh in December, then carries what December missed', () => {
-    expect(targetProgress([], DEFAULT_TARGET, '2026-12-25')).toMatchObject({
+    expect(targetProgress([], TARGET, '2026-12-25')).toMatchObject({
       yearStart: '2026-12-01',
       carried: 0,
       monthTarget: 3_83_333,
     });
-    expect(targetProgress([], DEFAULT_TARGET, '2027-01-10')).toMatchObject({
+    expect(targetProgress([], TARGET, '2027-01-10')).toMatchObject({
       carried: 3_83_333,
       monthTarget: 7_66_667,
     });

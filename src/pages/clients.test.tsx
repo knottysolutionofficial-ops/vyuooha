@@ -18,7 +18,9 @@ describe('clients', () => {
     const all = Number(count());
     expect(all).toBeGreaterThan(0);
     expect(screen.getByText(`${all} shown`)).toBeInTheDocument();
-    await user.selectOptions(screen.getByLabelText('Branch'), 'Ramanathapuram');
+    await user.click(screen.getByRole('link', { name: 'Change branch' }));
+    await user.click(screen.getByRole('button', { name: 'Ramanathapuram' }));
+    await go(user, 'Clients');
     expect(Number(count())).toBeLessThan(all);
     expect(screen.getByText(`${count()} shown`)).toBeInTheDocument();
   });
@@ -66,7 +68,7 @@ describe('view and edit icons', () => {
 
 describe('removals', () => {
   it('finds a customer by mobile and adds the next set to the same ID', async () => {
-    const user = await openDashboard();
+    const user = await openDashboard('Ramanathapuram');
     await go(user, 'Leads');
     await user.selectOptions(screen.getByLabelText('Service'), 'Removal');
     await user.type(screen.getByLabelText('Search'), '90000 00005');
@@ -92,7 +94,7 @@ describe('removals', () => {
   });
 
   it('opens the old page as a filter in Leads, finished customers included', async () => {
-    await openDashboard();
+    await openDashboard('Ramanathapuram');
     cleanup();
     const user = open('/removals');
     expect(screen.getByLabelText('Service')).toHaveValue('Removal');
@@ -141,13 +143,34 @@ describe('billing', () => {
 });
 
 describe('sales target', () => {
-  it('shows the annual target to admins and lets them change it', async () => {
-    const user = await openDashboard();
-    expect(screen.getByText('₹46,00,000')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Change target' }));
-    await user.clear(screen.getByLabelText('Annual target (₹)'));
-    await user.type(screen.getByLabelText('Annual target (₹)'), '50,00,000');
-    await user.click(screen.getByRole('button', { name: 'Save target' }));
-    expect(screen.getByText('₹50,00,000')).toBeInTheDocument();
+  it('is set for each branch on its own, and changing one leaves the other alone', async () => {
+    const user = await openDashboard('Coimbatore');
+    const setTarget = async (button: string, amount: string) => {
+      await user.click(screen.getByRole('button', { name: button }));
+      await user.clear(screen.getByLabelText('Annual target (₹)'));
+      await user.type(screen.getByLabelText('Annual target (₹)'), amount);
+      await user.click(screen.getByRole('button', { name: 'Save target' }));
+    };
+    const switchTo = async (branch: string) => {
+      await user.click(screen.getByRole('link', { name: 'Change branch' }));
+      await user.click(screen.getByRole('button', { name: branch }));
+    };
+    const year = () => screen.getByRole('region', { name: /^This year/ });
+    const achieved = () => within(year()).getByText('Achieved').nextElementSibling?.textContent;
+
+    await setTarget('Set target', '30,00,000');
+    expect(year()).toHaveTextContent('₹30,00,000');
+    const inCoimbatore = achieved();
+
+    await switchTo('Ramanathapuram');
+    expect(screen.getByText('No sales target is set for Ramanathapuram yet.')).toBeInTheDocument();
+    await setTarget('Set target', '10,00,000');
+    expect(year()).toHaveTextContent('₹10,00,000');
+    expect(achieved()).not.toBe(inCoimbatore); // only this branch's payments count
+    await setTarget('Change target', '12,00,000');
+
+    await switchTo('Coimbatore');
+    expect(year()).toHaveTextContent('₹30,00,000');
+    expect(achieved()).toBe(inCoimbatore);
   });
 });

@@ -9,6 +9,9 @@ browser's data deletes them.
     npm test
     npm run build
 
+After login, staff of both branches choose Coimbatore or Ramanathapuram, and every page then shows only that
+branch. "Change" in the top bar goes back to the choice. Users kept to one branch, and artists, skip it.
+
 Every lead goes through the same order, and `settle` in `src/leads/workflow.ts` works out its status:
 
 1. Calls: New, Contacted, Follow-up 1 to 3

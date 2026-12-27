@@ -50,7 +50,9 @@ export function DashboardPage() {
       <BackupNotice />
       <AttentionCard branch={branch} />
 
-      {can(me, 'manage') && <TargetCard leads={allLeads} />}
+      {can(me, 'manage') && branch !== 'All' && (
+        <TargetCard key={branch} branch={branch} leads={leads} />
+      )}
 
       <dl className={posts ? 'stats' : 'stats stats-few'}>
         <StatCard

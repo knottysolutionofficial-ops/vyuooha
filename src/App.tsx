@@ -11,6 +11,7 @@ import { BackupPage } from './pages/BackupPage';
 import { BillingPage } from './pages/BillingPage';
 import { BillPage } from './pages/BillPage';
 import { BookingsPage } from './pages/BookingsPage';
+import { ChooseBranchPage } from './pages/ChooseBranchPage';
 import { ClientsPage } from './pages/ClientsPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { FollowUpsPage } from './pages/FollowUpsPage';
@@ -31,6 +32,7 @@ export function App() {
       <AuthProvider>
         <Routes>
           <Route path="/login" element={<LoginPage />} />
+          <Route path="/choose-branch" element={<ChooseBranchPage />} />
           <Route
             element={
               <LeadsProvider>

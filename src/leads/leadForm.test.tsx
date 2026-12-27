@@ -69,11 +69,11 @@ describe('lead form', () => {
     const user = await openLeads();
     const rows = () => within(screen.getByRole('table', { name: 'Leads' })).getAllByRole('row').slice(1);
     expect(rows()).toHaveLength(20);
-    expect(screen.getByText('1–20 of 46')).toBeInTheDocument(); // 88 without the 42 in Clients
-    await user.click(screen.getByRole('button', { name: 'Page 3' }));
-    expect(rows()).toHaveLength(6);
+    expect(screen.getByText('1–20 of 28')).toBeInTheDocument(); // without the 26 in Clients
+    await user.click(screen.getByRole('button', { name: 'Page 2' }));
+    expect(rows()).toHaveLength(8);
     await user.selectOptions(screen.getByLabelText('Lead status'), 'Completed');
-    expect(screen.getByText('1–20 of 42')).toBeInTheDocument();
+    expect(screen.getByText('1–20 of 26')).toBeInTheDocument();
     await user.selectOptions(screen.getByLabelText('Lead status'), '');
     // A filter starts again from the first page
     await user.selectOptions(screen.getByLabelText('Service'), 'Removal');

@@ -41,7 +41,7 @@ describe('users', () => {
     expect(await screen.findByRole('heading', { name: 'Dashboard' })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Users' })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /^Posts/ })).not.toBeInTheDocument();
-    expect(screen.queryByLabelText('Branch')).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Change branch' })).not.toBeInTheDocument();
     await user.click(screen.getByRole('link', { name: 'Leads' }));
     expect(screen.getByText('18 shown')).toBeInTheDocument();
     await user.click(screen.getByRole('link', { name: 'Add lead' }));

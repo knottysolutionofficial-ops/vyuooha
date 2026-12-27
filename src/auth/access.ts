@@ -1,3 +1,4 @@
+import type { BranchFilter } from '../types/lead';
 import type { Role } from '../types/user';
 
 /** The parts of the CRM a login can open.
@@ -28,6 +29,10 @@ export const can = (user: { role: Role }, area: Area) => AREAS[user.role].includ
 
 /** Admins take the calls, so leads are given to them. */
 export const takesLeads = (role: Role) => role === 'Lead Admin' || role === 'Lead & Post Admin';
+
+/** Staff of both branches pick one after login. Everyone else is already kept to theirs. */
+export const choosesBranch = (user: { role: Role; branch: BranchFilter }) =>
+  user.branch === 'All' && can(user, 'work');
 
 export const homeOf = (user: { role: Role }) =>
   can(user, 'work') ? '/dashboard' : '/my-bookings';

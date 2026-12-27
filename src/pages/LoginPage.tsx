@@ -1,5 +1,6 @@
 import { useRef, useState, type FormEvent } from 'react';
 import { Navigate } from 'react-router-dom';
+import { homeOf } from '../auth/access';
 import { useAuth, type LoginResult } from '../auth/AuthContext';
 import { MIN_PASSWORD_LENGTH } from '../auth/password';
 import { useUsers } from '../auth/UsersContext';
@@ -39,7 +40,7 @@ export function LoginPage() {
   const usernameInput = useRef<HTMLInputElement>(null);
   const passwordInput = useRef<HTMLInputElement>(null);
 
-  if (auth.user) return <Navigate to="/dashboard" replace />;
+  if (auth.user) return <Navigate to={homeOf(auth.user)} replace />;
 
   // Errors wait for the first submit, then update while typing.
   const errors = submitted ? validate(username, password) : {};

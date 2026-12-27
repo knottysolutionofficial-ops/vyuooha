@@ -31,6 +31,7 @@ describe('what each role can open', () => {
   ])('sends %s away from %s', (username, path, heading) => {
     const ids: Record<string, string> = { manager: 'U-2', admin1: 'U-3', vetri: 'U-5' };
     sessionStorage.setItem('vyuooha-crm-user-id', ids[username] ?? '');
+    sessionStorage.setItem('vyuooha-crm-branch', 'Coimbatore');
     open(path);
     expect(screen.getByRole('heading', { level: 1, name: heading })).toBeInTheDocument();
   });
@@ -65,7 +66,8 @@ describe('an artist', () => {
     await user.type(screen.getByLabelText('Username'), 'admin1');
     await user.type(screen.getByLabelText('Password'), 'secret1');
     await user.click(screen.getByRole('button', { name: 'Log in' }));
-    await user.click(await screen.findByRole('link', { name: 'Leads' }));
+    await user.click(await screen.findByRole('button', { name: tattoo.branch }));
+    await user.click(screen.getByRole('link', { name: 'Leads' }));
     await user.type(screen.getByLabelText('Search'), tattoo.leadId);
     await user.click(screen.getByRole('link', { name: tattoo.customerName }));
     expect(screen.getByLabelText('Tattoo type')).toHaveValue('Mandala');

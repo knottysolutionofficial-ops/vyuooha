@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { Navigate, Outlet, useLocation, useOutletContext, useSearchParams } from 'react-router-dom';
-import { can } from '../auth/access';
+import { Navigate, Outlet, useLocation, useOutletContext } from 'react-router-dom';
+import { can, choosesBranch } from '../auth/access';
 import { useAuth } from '../auth/AuthContext';
-import { withoutPages } from '../components/Paged';
 import type { BranchFilter } from '../types/lead';
 import { Sidebar } from './Sidebar';
 import { TopBar } from './TopBar';
@@ -19,12 +18,10 @@ export function useLayout(): LayoutContext {
 
 /** The signed-in frame. Anyone not signed in goes to the login page. */
 export function AppLayout() {
-  const { user } = useAuth();
-  const [chosenBranch, setBranch] = useState<BranchFilter>('All');
+  const { user, chosenBranch } = useAuth();
   const [menuOpen, setMenuOpen] = useState(false);
   const menuButton = useRef<HTMLButtonElement>(null);
   const { pathname, state }: { pathname: string; state: unknown } = useLocation();
-  const [, setParams] = useSearchParams();
   const arrivedAt = useRef('');
 
   useEffect(() => {
@@ -61,8 +58,9 @@ export function AppLayout() {
 
   if (!user) return <Navigate to="/login" replace />;
 
-  // Some staff are kept to one branch
-  const branch = user.branch === 'All' ? chosenBranch : user.branch;
+  const canChangeBranch = choosesBranch(user);
+  if (canChangeBranch && !chosenBranch) return <Navigate to="/choose-branch" replace />;
+  const branch = canChangeBranch && chosenBranch ? chosenBranch : user.branch;
 
   return (
     <div className="app">
@@ -72,11 +70,7 @@ export function AppLayout() {
         <TopBar
           branch={branch}
           showReminders={can(user, 'work')}
-          canChangeBranch={user.branch === 'All' && can(user, 'work')}
-          onBranchChange={(next) => {
-            setBranch(next);
-            setParams(withoutPages, { replace: true });
-          }}
+          canChangeBranch={canChangeBranch}
           menuOpen={menuOpen}
           onMenuOpen={() => setMenuOpen(true)}
           menuButtonRef={menuButton}

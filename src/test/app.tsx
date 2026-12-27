@@ -1,8 +1,10 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
+import { expect } from 'vitest';
 import { App } from '../App';
 import { FIRST_USERS } from '../auth/UsersContext';
+import type { Branch } from '../types/lead';
 
 /** The real MD and manager passwords are not in the code, so tests log in as md and manager without one. */
 export const TEST_USERS = FIRST_USERS.map((user) => ({
@@ -22,18 +24,25 @@ export function open(path = '/') {
   return userEvent.setup();
 }
 
-export async function logIn(username: string) {
+/** Logs in, and picks the branch when the CRM asks for one. */
+export async function logIn(username: string, branch: Branch = 'Coimbatore') {
   const user = open();
   await user.type(screen.getByLabelText('Username'), username);
   await user.type(screen.getByLabelText('Password'), 'secret1');
   await user.click(screen.getByRole('button', { name: 'Log in' }));
+  // Checking a password takes a moment
+  await waitFor(() =>
+    expect(document.querySelector('.choose-branch, .app, .field-error')).not.toBeNull(),
+  );
+  const option = screen.queryByRole('button', { name: branch });
+  if (option) await user.click(option);
   return user;
 }
 
-export const openDashboard = () => logIn('md');
+export const openDashboard = (branch?: Branch) => logIn('md', branch);
 
-export async function openLeads() {
-  const user = await openDashboard();
+export async function openLeads(branch?: Branch) {
+  const user = await openDashboard(branch);
   await user.click(screen.getByRole('link', { name: 'Leads' }));
   return user;
 }
