@@ -1,0 +1,149 @@
+import { cleanup, screen, within } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
+import { fillNewLead, open, openDashboard, openLeads, save } from '../test/app';
+import type { Lead } from '../types/lead';
+
+const stored = (name: string) =>
+  (JSON.parse(localStorage.getItem('vyuooha-crm-leads-v11') ?? '[]') as Lead[]).find(
+    (lead) => lead.customerName === name,
+  );
+
+describe('the price calculator', () => {
+  it('fills in the total and shares the style and size with the tattoo details', async () => {
+    const user = await openLeads();
+    await fillNewLead(user, 'Tattoo');
+    await user.selectOptions(screen.getByLabelText('Booking status'), 'Advance Received');
+    await user.selectOptions(screen.getByLabelText('Style'), 'Design Tattoo, colour');
+    await user.selectOptions(screen.getByLabelText('Size'), '5 inches');
+    expect(screen.getByText('₹3,000')).toBeInTheDocument();
+    expect(screen.getByLabelText('Total amount (₹)')).toHaveValue('3000');
+    await user.type(screen.getByLabelText('Advance received (₹)'), '1000');
+    await save(user);
+    expect(stored('Test Customer')).toMatchObject({
+      actualBudget: 3000,
+      tattooDetails: { tattooType: 'Design Tattoo, colour', size: '5 inches' },
+    });
+
+    // The bill holds the total from now on
+    await user.click(screen.getByRole('link', { name: 'Test Customer' }));
+    expect(screen.queryByText('Price calculator')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Tattoo style')).toHaveValue('Design Tattoo, colour');
+    await user.selectOptions(screen.getByLabelText('Tattoo size'), '6 inches');
+    expect(screen.getByLabelText('Total amount (₹)')).toHaveValue('3000');
+    await save(user);
+    expect(stored('Test Customer')).toMatchObject({ actualBudget: 3000, tattooDetails: { size: '6 inches' } });
+  });
+
+  it('comes only with the booking, and starts from the size of the enquiry', async () => {
+    const user = await openLeads();
+    await fillNewLead(user, 'Tattoo');
+    expect(screen.queryByText('Price calculator')).not.toBeInTheDocument();
+    await user.selectOptions(screen.getByLabelText('Tattoo size'), '6 inches');
+    await user.type(screen.getByLabelText('Budget (₹)'), '6000');
+
+    await user.selectOptions(screen.getByLabelText('Booking status'), 'Advance Received');
+    expect(screen.queryByLabelText('Tattoo size')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Budget (₹)')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Size')).toHaveValue('6 inches');
+    await user.selectOptions(screen.getByLabelText('Style'), 'Name Tattoo');
+    expect(screen.getByLabelText('Total amount (₹)')).toHaveValue('2100');
+    const order = ['Booking status', 'Size', 'Total amount (₹)', 'Advance received (₹)'].map((label) =>
+      screen.getByLabelText(label),
+    );
+    order.slice(1).forEach((field, index) => {
+      const before = order[index] as HTMLElement;
+      expect(before.compareDocumentPosition(field) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+    await user.type(screen.getByLabelText('Advance received (₹)'), '500');
+    await save(user);
+    // What they first hoped to pay is kept
+    expect(stored('Test Customer')).toMatchObject({ budget: 6000, actualBudget: 2100 });
+  });
+
+  it('does not keep a calculated total or size for another service', async () => {
+    const user = await openLeads();
+    await fillNewLead(user, 'Removal');
+    await user.selectOptions(screen.getByLabelText('Booking status'), 'Advance Received');
+    await user.selectOptions(screen.getByLabelText('Size'), '4 inches');
+    expect(screen.getByLabelText('Total amount (₹)')).toHaveValue('3200');
+    await user.click(screen.getByRole('radio', { name: 'Academy' }));
+    expect(screen.getByLabelText('Total amount (₹)')).toHaveValue('');
+    await user.click(screen.getByRole('radio', { name: 'Removal' }));
+    expect(screen.getByLabelText('Size')).toHaveValue('');
+  });
+
+  it('is in the booking popup too, with the size of the enquiry', async () => {
+    const user = await openLeads();
+    await fillNewLead(user, 'Tattoo');
+    await user.type(screen.getByLabelText('Budget (₹)'), '2000');
+    await user.selectOptions(screen.getByLabelText('Tattoo size'), '6 inches');
+    await save(user);
+    const lead = stored('Test Customer');
+    if (!lead) throw new Error('The lead was not saved');
+    cleanup();
+    open(`/leads/${lead.leadId}/view`);
+    await user.click(screen.getByRole('button', { name: 'Take advance' }));
+    expect(screen.getByLabelText('Size')).toHaveValue('6 inches');
+    await user.selectOptions(screen.getByLabelText('Style'), 'Name Tattoo');
+    expect(screen.getByLabelText('Total amount (₹)')).toHaveValue('2100');
+  });
+
+  it('asks only for what the service needs', async () => {
+    const user = await openLeads();
+    await fillNewLead(user, 'Removal');
+    await user.selectOptions(screen.getByLabelText('Booking status'), 'Advance Received');
+    expect(screen.queryByLabelText('Style')).not.toBeInTheDocument();
+    await user.selectOptions(screen.getByLabelText('Size'), '4 inches');
+    expect(screen.getByText('₹3,200')).toBeInTheDocument();
+    await user.click(screen.getByRole('radio', { name: 'Piercing' }));
+    expect(screen.queryByLabelText('Size')).not.toBeInTheDocument();
+    await user.selectOptions(screen.getByLabelText('Piercing', { selector: 'select' }), 'Belly piercing');
+    expect(screen.getByLabelText('Total amount (₹)')).toHaveValue('1000');
+    await user.click(screen.getByRole('radio', { name: 'Academy' }));
+    expect(screen.queryByText('Price calculator')).not.toBeInTheDocument();
+  });
+
+  it('sets the first price on a new bill, and closes with the saved row', async () => {
+    const user = await openLeads();
+    await fillNewLead(user, 'Tattoo');
+    await save(user);
+    await user.click(screen.getByRole('link', { name: 'Test Customer' }));
+    cleanup();
+    open(`/leads/${stored('Test Customer')?.leadId}/bill`);
+    await user.selectOptions(screen.getByLabelText('Style'), 'Name Tattoo');
+    await user.selectOptions(screen.getByLabelText('Size'), '6 inches');
+    expect(screen.getByLabelText('Price of service 1')).toHaveValue('2100');
+    await user.click(screen.getByRole('button', { name: 'Save bill' }));
+    expect(stored('Test Customer')).toMatchObject({
+      bill: { items: [{ price: 2100 }] },
+      tattooDetails: { tattooType: 'Name Tattoo', size: '6 inches' },
+    });
+    expect(screen.queryByText('Price calculator')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Edit service 1' }));
+    expect(screen.getByLabelText('Size')).toHaveValue('6 inches');
+  });
+
+  it('works while booking from a call, and keeps the tattoo style and size', async () => {
+    const user = await openDashboard();
+    await user.click(screen.getByRole('link', { name: /^Follow-ups,/ }));
+    const name = (JSON.parse(localStorage.getItem('vyuooha-crm-leads-v11') ?? '[]') as Lead[]).find(
+      (lead) =>
+        lead.service === 'Tattoo' &&
+        screen.queryByRole('button', { name: `Log call with ${lead.customerName}` }),
+    )?.customerName;
+    if (!name) throw new Error('No tattoo lead to call');
+    await user.click(screen.getByRole('button', { name: `Log call with ${name}` }));
+    await user.click(screen.getByRole('radio', { name: 'Booked' }));
+    await user.click(screen.getByRole('button', { name: 'Next: advance payment' }));
+    const dialog = within(screen.getByRole('dialog'));
+    await user.selectOptions(dialog.getByLabelText('Style'), 'Cover-up Tattoo');
+    await user.selectOptions(dialog.getByLabelText('Size'), '4 inches');
+    expect(dialog.getByLabelText('Total amount (₹)')).toHaveValue('2000');
+    await user.type(dialog.getByLabelText('Advance received (₹)'), '500');
+    await user.click(dialog.getByRole('button', { name: 'Book appointment' }));
+    expect(stored(name)).toMatchObject({
+      actualBudget: 2000,
+      tattooDetails: { tattooType: 'Cover-up Tattoo', size: '4 inches' },
+    });
+  });
+});

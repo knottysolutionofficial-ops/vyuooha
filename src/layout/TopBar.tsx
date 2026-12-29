@@ -4,14 +4,14 @@ import { BRANCHES, type BranchFilter } from '../types/lead';
 import { ReminderBell } from '../reminders/ReminderBell';
 import { UserMenu } from './UserMenu';
 
-const BRANCH_OPTIONS: readonly BranchFilter[] = ['All', ...BRANCHES];
+const CHOICES: readonly BranchFilter[] = ['All', ...BRANCHES];
 
 interface TopBarProps {
   branch: BranchFilter;
-  canChangeBranch: boolean;
+  /** Only for the MD and managers. Everyone else sees the name of their branch. */
+  onBranchChange?: ((branch: BranchFilter) => void) | undefined;
   /** Artists have no follow-ups or bookings to manage. */
   showReminders: boolean;
-  onBranchChange: (branch: BranchFilter) => void;
   menuOpen: boolean;
   onMenuOpen: () => void;
   menuButtonRef: Ref<HTMLButtonElement>;
@@ -19,9 +19,8 @@ interface TopBarProps {
 
 export function TopBar({
   branch,
-  canChangeBranch,
-  showReminders,
   onBranchChange,
+  showReminders,
   menuOpen,
   onMenuOpen,
   menuButtonRef,
@@ -39,27 +38,24 @@ export function TopBar({
       >
         <Icon name="menu" />
       </button>
-      {canChangeBranch ? (
-        <label className="branch-filter">
-          <span className="branch-label">Branch</span>
-          <span className="select">
-            <select
-              value={branch}
-              onChange={(event) => {
-                const next = BRANCH_OPTIONS.find((option) => option === event.target.value);
-                if (next) onBranchChange(next);
-              }}
+      <p className="topbar-message">Welcome to Vyuooha Tattoo Studio</p>
+      {onBranchChange ? (
+        <div className="segments branch-switch" role="group" aria-label="Show branch">
+          {CHOICES.map((item) => (
+            <button
+              key={item}
+              type="button"
+              aria-pressed={item === branch}
+              onClick={() => onBranchChange(item)}
             >
-              {BRANCH_OPTIONS.map((option) => (
-                <option key={option}>{option}</option>
-              ))}
-            </select>
-            <Icon name="chevron" size={16} />
-          </span>
-        </label>
+              {item === 'All' ? 'Both branches' : item}
+            </button>
+          ))}
+        </div>
       ) : (
-        <p className="branch-filter">
-          <span className="branch-label">Branch</span> <strong>{branch === 'All' ? 'Both' : branch}</strong>
+        <p className="topbar-branch">
+          <Icon name="place" size={16} />
+          {branch === 'All' ? 'All branches' : `${branch} branch`}
         </p>
       )}
       {showReminders && <ReminderBell branch={branch} />}

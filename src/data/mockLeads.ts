@@ -16,7 +16,8 @@ import {
 } from '../types/lead';
 import { isBooked, settle } from '../leads/workflow';
 import { addDays, toIsoDate } from '../utils/dates';
-import { ADMINS, ARTISTS_IN } from './staff';
+import { withBranchIds } from '../utils/leads';
+import { ARTISTS_IN, EXECUTIVE_IN } from './staff';
 
 /** Lead status, booking status, and follow-up day counted from today. Oldest lead first.
     `settle` turns Completed into Post Pending where the post is not finished. */
@@ -104,9 +105,9 @@ const REMARKS: Record<Service, string> = {
 };
 
 const TATTOO_DESIGNS: readonly Omit<TattooDetails, 'artist' | 'date'>[] = [
-  { tattooType: 'Lettering', designDescription: 'Name in script', bodyPlacement: 'Forearm', size: '4 x 2 in' },
-  { tattooType: 'Mandala', designDescription: 'Dotwork mandala', bodyPlacement: 'Upper arm', size: '6 x 6 in' },
-  { tattooType: 'Portrait', designDescription: 'Portrait from a photo', bodyPlacement: 'Chest', size: '7 x 5 in' },
+  { tattooType: 'Name Tattoo', designDescription: 'Name in script', bodyPlacement: 'Forearm', size: '4 inches' },
+  { tattooType: 'Design Tattoo', designDescription: 'Dotwork mandala', bodyPlacement: 'Upper arm', size: '6 inches' },
+  { tattooType: 'Design Tattoo, colour', designDescription: 'Portrait from a photo', bodyPlacement: 'Chest', size: '7 inches' },
 ];
 
 /** By position in STAGES: the sitting each removal lead has reached. */
@@ -241,7 +242,6 @@ function finishedSets({ set, completedDay, age }: Seed): { set: RemovalSet; day:
 }
 
 const branchFor = (index: number): Branch => (index % 5 < 3 ? 'Coimbatore' : 'Ramanathapuram');
-const executiveFor = (index: number) => cycle(ADMINS, index);
 
 /** Fake leads dated relative to `today`, so there are always follow-ups due and overdue. */
 export function createMockLeads(today: Date): Lead[] {
@@ -259,20 +259,23 @@ export function createMockLeads(today: Date): Lead[] {
 
     const base = {
       leadId: `LD-${String(position + 1).padStart(4, '0')}`,
-      executive: executiveFor(index),
+      executive: EXECUTIVE_IN[branch],
       date: day(-age),
       customerName: seed.customerName,
       mobile,
       whatsapp: mobile,
+      city: branch,
       aadhaarNumber: '',
       source: seed.source,
       budget,
+      preferredDate: null,
       followUpDate: seed.followUpDay === null ? null : day(seed.followUpDay),
       interest: cycle(INTEREST_LEVELS, index),
       leadStatus,
       bookingStatus,
       bookingConfirmedDate: seed.confirmedDay === null ? null : day(seed.confirmedDay),
       appointmentDate: seed.appointmentDay === null ? null : day(seed.appointmentDay),
+      appointmentTime: null,
       bookingCompletedDate: completedDate,
       remarks: REMARKS[service],
       artist,
@@ -308,6 +311,7 @@ export function createMockLeads(today: Date): Lead[] {
           }
         : null,
       branch,
+      actualId: null, // given by assignActualIds
       lastUpdated: day(-Math.min(age, index % 4)),
     };
 
@@ -317,7 +321,6 @@ export function createMockLeads(today: Date): Lead[] {
           ...base,
           service,
           set: null,
-          actualId: null, // given by assignActualIds
           tattooDetails: completedDate
             ? { ...cycle(TATTOO_DESIGNS, index), artist, date: completedDate }
             : null,
@@ -332,14 +335,13 @@ export function createMockLeads(today: Date): Lead[] {
             date: day(sitting.day),
             artist,
           })),
-          actualId: null,
           tattooDetails: null,
         };
       case 'Piercing':
       case 'Academy':
       case 'Birthday':
-        return { ...base, service, set: null, actualId: null, tattooDetails: null };
+        return { ...base, service, set: null, tattooDetails: null };
     }
   });
-  return leads.map(settle);
+  return withBranchIds(leads).map(settle);
 }

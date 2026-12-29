@@ -16,6 +16,9 @@
   --color-action: #2b2b2b; /* buttons: dark grey, so orange stays an accent */
   --color-action-hover: #474747;
   --color-chart: #6b6b6b;
+  /* One colour for each branch, the same in every chart */
+  --color-coimbatore: var(--color-brand);
+  --color-ramanathapuram: #1f5a99;
   --color-control-line: #8c8783;
   --color-on-dark: #ffffff;
   --color-on-dark-muted: #a8a8a8;
@@ -45,7 +48,7 @@
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --fast: 0.18s;
   --slow: 0.6s;
-  --sidebar-width: 208px;
+  --sidebar-width: 248px;
   --control: 36px;
   --control-small: 30px;
 }

@@ -1,15 +1,37 @@
-import { screen, within } from '@testing-library/react';
+import { cleanup, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { open, openDashboard } from './test/app';
-
-const followUpRows = () =>
-  within(screen.getByRole('table', { name: "Today's follow-ups" })).getAllByRole('row').slice(1);
+import { logIn, open, openDashboard, openDashboardIn } from './test/app';
 
 describe('login', () => {
   it('sends signed-out visitors to the login page', () => {
     open('/dashboard');
     expect(screen.getByRole('heading', { name: 'Log in to the CRM' })).toBeInTheDocument();
     expect(screen.getByAltText('Vyuooha Tattoo Studio')).toBeInTheDocument();
+  });
+
+  it.each([
+    ['admin2', 'Welcome, Executive Ramnad', 'Ramanathapuram branch'],
+    ['vetri', 'Welcome, Artist Vetri', 'Coimbatore branch'],
+  ])('welcomes %s with their branch and no way to switch', async (username, title, branch) => {
+    const user = open();
+    await user.type(screen.getByLabelText('Username'), username);
+    await user.type(screen.getByLabelText('Password'), 'secret1');
+    await user.click(screen.getByRole('button', { name: 'Log in' }));
+    expect(await screen.findByRole('heading', { name: title })).toBeInTheDocument();
+    expect(screen.getByAltText('Vyuooha Tattoo Studio')).toBeInTheDocument();
+    expect(screen.getByText(branch)).toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: 'Choose a branch' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Open dashboard' }));
+    expect(screen.getByText(branch)).toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: 'Show branch' })).not.toBeInTheDocument();
+  });
+
+  it('lets the MD choose a branch on the welcome screen and switch later', async () => {
+    const user = await logIn('md', 'Ramanathapuram');
+    const shown = within(screen.getByRole('group', { name: 'Show branch' }));
+    expect(shown.getByRole('button', { name: 'Ramanathapuram' })).toHaveAttribute('aria-pressed', 'true');
+    await user.click(shown.getByRole('button', { name: 'Coimbatore' }));
+    expect(shown.getByRole('button', { name: 'Coimbatore' })).toHaveAttribute('aria-pressed', 'true');
   });
 
   it('explains what is missing and focuses the first problem', async () => {
@@ -41,30 +63,36 @@ describe('dashboard', () => {
     await openDashboard();
     expect(screen.getByRole('heading', { name: 'Dashboard' })).toBeInTheDocument();
     const nav = within(screen.getByRole('navigation', { name: 'Main' }));
-    expect(nav.getAllByRole('link')).toHaveLength(10);
-    expect(nav.getByRole('link', { name: 'Follow-ups, 13 waiting, 5 missed' })).toBeInTheDocument();
+    expect(nav.getAllByRole('link')).toHaveLength(11);
+    expect(nav.getByRole('link', { name: 'Follow-ups, 12 waiting, 5 missed' })).toBeInTheDocument();
   });
 
-  it('shows how many posts are due today', async () => {
-    await openDashboard();
-    const card = screen.getByText('Posts due today').parentElement;
-    expect(card?.querySelector('dd')).toHaveTextContent('2');
-  });
-
-  it('filters the cards, charts and table by branch', async () => {
+  it('shows only the entries of the branch the login belongs to', async () => {
     const user = await openDashboard();
-    const cardValue = () =>
-      Number(screen.getByText('Follow-ups due today').parentElement?.querySelector('dd')?.textContent);
-    const chartText = () => screen.getByRole('table', { name: 'Leads by source' }).textContent;
+    await user.click(screen.getByRole('link', { name: 'Leads' }));
+    expect(screen.getByText('46 shown')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Branch')).not.toBeInTheDocument();
+    expect(screen.getByText('Welcome to Vyuooha Tattoo Studio')).toBeInTheDocument();
 
-    expect(followUpRows()).toHaveLength(8);
-    expect(cardValue()).toBe(8);
-    const before = chartText();
+    cleanup();
+    sessionStorage.clear();
+    const admin = await openDashboardIn('Ramanathapuram');
+    await admin.click(screen.getByRole('link', { name: 'Leads' }));
+    expect(screen.getByText('18 shown')).toBeInTheDocument();
+  });
 
-    await user.selectOptions(screen.getByLabelText('Branch'), 'Ramanathapuram');
-    expect(followUpRows().length).toBeLessThan(8);
-    expect(cardValue()).toBe(followUpRows().length);
-    expect(chartText()).not.toBe(before);
+  it('shows the business to the MD without the calls, and the work to an admin', async () => {
+    await openDashboard();
+    expect(screen.getByText('Money to collect')).toBeInTheDocument();
+    expect(screen.getByRole('table', { name: 'Money received by month' })).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Needs attention' })).not.toBeInTheDocument();
+    expect(screen.queryByText(/follow-ups due/i)).not.toBeInTheDocument();
+    cleanup();
+    sessionStorage.clear();
+    await openDashboardIn('Coimbatore');
+    expect(screen.getByRole('region', { name: "Needs attention" })).toBeInTheDocument();
+    expect(screen.queryByText('Leads by source')).not.toBeInTheDocument();
+    expect(screen.getByText('Coimbatore branch')).toBeInTheDocument();
   });
 
   it('opens the mobile menu and closes it with Escape', async () => {

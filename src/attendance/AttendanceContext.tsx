@@ -1,0 +1,92 @@
+import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import type { IsoDate } from '../types/lead';
+import {
+  FIRST_RULES,
+  type AttendanceDay,
+  type AttendanceRules,
+  type StaffTerms,
+} from './attendance';
+
+const STORAGE_KEY = 'vyuooha-crm-attendance-v1';
+
+interface Saved {
+  days: readonly AttendanceDay[];
+  terms: readonly StaffTerms[];
+  rules: AttendanceRules;
+}
+
+interface AttendanceValue extends Saved {
+  /** Each of these returns an undo function. */
+  saveDay: (day: AttendanceDay) => () => void;
+  clearDay: (userId: string, date: IsoDate) => () => void;
+  saveTerms: (terms: StaffTerms) => () => void;
+  saveRules: (rules: AttendanceRules) => () => void;
+}
+
+const AttendanceContext = createContext<AttendanceValue | null>(null);
+
+function readSaved(): Saved {
+  const saved = localStorage.getItem(STORAGE_KEY);
+  const data = saved ? (JSON.parse(saved) as Partial<Saved>) : {};
+  return { days: data.days ?? [], terms: data.terms ?? [], rules: { ...FIRST_RULES, ...data.rules } };
+}
+
+/** Stands in for the attendance tables. Kept in this browser and shared by its tabs. The backend must
+    check the place and the time itself, because a browser can be told anything. */
+export function AttendanceProvider({ children }: { children: ReactNode }) {
+  const [saved, setSaved] = useState(readSaved);
+
+  // Fires only for changes made in other tabs. The key is null when all storage is cleared
+  useEffect(() => {
+    const onStorage = ({ key }: StorageEvent) => {
+      if (key === STORAGE_KEY || key === null) setSaved(readSaved());
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, []);
+
+  const value = useMemo<AttendanceValue>(() => {
+    /** Starts from what is saved, so a change just made in another tab is not lost. */
+    const change = (patch: (now: Saved) => Partial<Saved>) => {
+      const now = readSaved();
+      const next = { ...now, ...patch(now) };
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+      setSaved(next);
+    };
+    const putDay = (userId: string, date: IsoDate, day: AttendanceDay | undefined) => {
+      const isIt = (item: AttendanceDay) => item.userId === userId && item.date === date;
+      const before = readSaved().days.find(isIt);
+      const put = (item: AttendanceDay | undefined) =>
+        change(({ days }) => ({ days: [...days.filter((other) => !isIt(other)), ...(item ? [item] : [])] }));
+      put(day);
+      return () => put(before);
+    };
+    return {
+      ...saved,
+      saveDay: (day) => putDay(day.userId, day.date, day),
+      clearDay: (userId, date) => putDay(userId, date, undefined),
+      saveTerms: (terms) => {
+        const before = readSaved().terms.find((item) => item.userId === terms.userId);
+        const put = (item: StaffTerms | undefined) =>
+          change((now) => ({
+            terms: [...now.terms.filter(({ userId }) => userId !== terms.userId), ...(item ? [item] : [])],
+          }));
+        put(terms);
+        return () => put(before);
+      },
+      saveRules: (rules) => {
+        const before = readSaved().rules;
+        change(() => ({ rules }));
+        return () => change(() => ({ rules: before }));
+      },
+    };
+  }, [saved]);
+
+  return <AttendanceContext.Provider value={value}>{children}</AttendanceContext.Provider>;
+}
+
+export function useAttendance(): AttendanceValue {
+  const value = useContext(AttendanceContext);
+  if (!value) throw new Error('useAttendance must be used inside AttendanceProvider');
+  return value;
+}

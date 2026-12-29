@@ -67,7 +67,16 @@ export const POST_STATUSES = ['With Face', 'Without Face', "Don't Post"] as cons
 export const PAYMENT_METHODS = ['Cash', 'UPI', 'Card', 'Bank transfer'] as const;
 export const BRANCHES = ['Coimbatore', 'Ramanathapuram'] as const;
 
-/** Put before a tattoo number, because each branch keeps its own count. */
+/** Put before a lead ID, after the branch code, because each service keeps its own count in each branch. */
+export const SERVICE_CODES = {
+  Tattoo: 'TAT',
+  Piercing: 'PIR',
+  Removal: 'REM',
+  Academy: 'ACA',
+  Birthday: 'BIR',
+} as const satisfies Record<(typeof SERVICES)[number], string>;
+
+/** Put before a service number, because each branch keeps its own counts. */
 export const BRANCH_CODES = { Coimbatore: 'CBE', Ramanathapuram: 'RMD' } as const;
 
 export type Source = (typeof SOURCES)[number];
@@ -85,12 +94,13 @@ export type BranchFilter = 'All' | Branch;
 /** Calendar date as YYYY-MM-DD. */
 export type IsoDate = string;
 
-/** Placeholder fields for the section that replaces the paper form. The studio will supply the real ones. */
+/** Size and placement can come with the enquiry. The rest follows once the tattoo is booked. */
 export interface TattooDetails {
   tattooType: string;
   designDescription: string;
   bodyPlacement: string;
   size: string;
+  /** Empty before the booking: then the lead's own artist counts. */
   artist: string;
   /** Null while the tattoo is only booked. */
   date: IsoDate | null;
@@ -110,6 +120,12 @@ export interface BillItem {
   date: IsoDate;
   price: number;
   discount: number;
+}
+
+/** The running number of a service that was added on the bill. */
+export interface AddedId {
+  service: Service;
+  actualId: number;
 }
 
 export interface Payment {
@@ -132,9 +148,6 @@ type ServiceFields =
   | {
       service: 'Tattoo';
       set: null;
-      /** The branch's running count of tattoos done, shown as CBE-1251. Null until the booking is completed,
-          and while the branch's last number on paper is unknown. Only assignActualIds in utils/leads.ts sets it, so no two leads in a branch share a number. */
-      actualId: number | null;
       /** Null until the artist or an admin fills them in. A booked lead can already have them. */
       tattooDetails: TattooDetails | null;
     }
@@ -144,18 +157,16 @@ type ServiceFields =
       set: RemovalSet | null;
       /** Every finished sitting, in order. The next one is added to the same lead. */
       sittings: Sitting[];
-      actualId: null;
       tattooDetails: null;
     }
   | {
       service: 'Piercing' | 'Academy' | 'Birthday';
       set: null;
-      actualId: null;
       tattooDetails: null;
     };
 
 interface LeadBase {
-  /** LD-0001 */
+  /** CBE-TAT-0001 for Coimbatore's first tattoo: BRANCH_CODES, then SERVICE_CODES */
   leadId: string;
   /** The admin who takes the calls */
   executive: string;
@@ -163,12 +174,17 @@ interface LeadBase {
   customerName: string;
   mobile: string;
   whatsapp: string;
+  /** Missing on leads saved before it was asked. */
+  city?: string;
   /** All 12 digits without spaces, or empty. Sensitive: the backend must encrypt it, and lists,
       reports and downloads must not show it. */
   aadhaarNumber: string;
   source: Source;
   /** Rupees */
   budget: number;
+  /** The day the customer asked for in the enquiry. appointmentDate is the booked one. Missing on older leads. */
+  preferredDate?: IsoDate | null;
+  /** The next call. Null once booked: from then on the appointment date counts. */
   followUpDate: IsoDate | null;
   interest: InterestLevel | null;
   leadStatus: LeadStatus;
@@ -177,6 +193,8 @@ interface LeadBase {
   bookingConfirmedDate: IsoDate | null;
   /** The day the customer is booked to come in. Null until it is fixed. */
   appointmentDate: IsoDate | null;
+  /** 16:30. Missing on leads saved before times were added, and null when no time is fixed. */
+  appointmentTime?: string | null;
   /** The day the work was done. When a later service leaves a balance, the booking goes back to
       Advance Received but keeps this date. */
   bookingCompletedDate: IsoDate | null;
@@ -204,6 +222,11 @@ interface LeadBase {
   /** Null until one is saved on the billing page. */
   bill: Bill | null;
   branch: Branch;
+  /** The branch's running count of this service, shown as CBE-1251. A removal is one, however many sets it
+      takes. Null until the booking is completed. Only assignActualIds in utils/leads.ts sets it, so no two leads of a service share one in a branch. */
+  actualId: number | null;
+  /** The same kind of number for each service added on the bill, in the order of its lines. */
+  addedIds?: AddedId[];
   lastUpdated: IsoDate;
 }
 

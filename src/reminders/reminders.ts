@@ -25,14 +25,14 @@ interface KindInfo {
 
 /** In the order they are shown, most urgent first. */
 export const REMINDER_KINDS: Record<ReminderKind, KindInfo> = {
-  'appointment-missed': { title: 'Missed appointments', level: 'missed', to: '/bookings' },
+  'appointment-missed': { title: 'Missed appointments', level: 'missed', to: '/appointments' },
   'call-missed': { title: 'Missed calls', level: 'missed', to: '/follow-ups?view=overdue' },
   'post-late': { title: 'Late posts', level: 'missed', to: '/posts', posts: true },
-  'appointment-today': { title: 'Appointments today', level: 'today', to: '/bookings' },
+  'appointment-today': { title: 'Appointments today', level: 'today', to: '/appointments' },
   'call-today': { title: 'Calls today', level: 'today', to: '/follow-ups?view=today' },
   balance: { title: 'Balance to collect', level: 'open', to: '/billing' },
   'post-waiting': { title: 'Posts to do', level: 'open', to: '/posts', posts: true },
-  'no-appointment-date': { title: 'Appointment day not fixed', level: 'open', to: '/bookings' },
+  'no-appointment-date': { title: 'Appointment day not fixed', level: 'open', to: '/appointments' },
   'no-follow-up-date': { title: 'No follow-up date', level: 'open', to: '/follow-ups?view=no-date' },
 };
 

@@ -7,19 +7,19 @@ import { ViewTabs } from '../components/ViewTabs';
 import { useLayout } from '../layout/AppLayout';
 import { useLeads } from '../leads/LeadsContext';
 import { PeriodPicker } from '../reports/PeriodPicker';
-import { monthsIn, periodFrom, previousPeriod } from '../reports/report';
-import { AmountReport, DeliveryReport, OverallReport, WorkReport } from '../reports/tabs';
+import { monthsIn, periodFrom, PLANNED_DAYS, previousPeriod } from '../reports/report';
+import { AmountReport, DeliveryReport, OverallReport, WorkDashboard, WorkReport } from '../reports/tabs';
 import { formatDate, toIsoDate } from '../utils/dates';
 import { filterByBranch } from '../utils/leads';
 
+/** The names and the order of the tabs in the studio's own sheet. */
 const TABS = [
-  { view: 'overall', label: 'Overall' },
-  { view: 'work', label: 'Work' },
-  { view: 'amount', label: 'Amount' },
+  { view: 'work', label: 'Daily work report' },
   { view: 'delivery', label: 'OTD delivery' },
+  { view: 'dashboard', label: 'Work dashboard' },
+  { view: 'amount', label: 'Branch report' },
+  { view: 'overall', label: 'Total report' },
 ] as const;
-
-const DEFAULT_TARGET = 7;
 
 export function ReportsPage() {
   const { branch, place } = useLayout();
@@ -28,10 +28,10 @@ export function ReportsPage() {
   const [params, setParams] = useSearchParams();
   const today = toIsoDate(new Date());
 
-  const view = TABS.find((tab) => tab.view === params.get('view'))?.view ?? 'overall';
+  const view = TABS.find((tab) => tab.view === params.get('view'))?.view ?? 'work';
   const period = periodFrom(params, today);
   const previous = previousPeriod(period);
-  const target = Number(params.get('target') ?? DEFAULT_TARGET);
+  const target = Number(params.get('target') ?? PLANNED_DAYS);
 
   const change = (values: Record<string, string>) => {
     const next = withoutPages(params);
@@ -45,7 +45,7 @@ export function ReportsPage() {
     ...new Set([
       ...users
         .filter((user) => takesLeads(user.role) && user.active)
-        .filter((user) => branch === 'All' || user.branch === 'All' || user.branch === branch)
+        .filter((user) => branch === 'All' || user.branch === branch)
         .map((user) => user.name),
       ...inBranch.map((lead) => lead.executive),
     ]),
@@ -55,7 +55,12 @@ export function ReportsPage() {
     executives,
     period,
     previous,
-    previousLabel: monthsIn(period) === 1 ? 'Last month' : 'Earlier',
+    previousLabel:
+      monthsIn(period) > 1
+        ? 'Earlier'
+        : period.from.slice(0, 7) === today.slice(0, 7)
+          ? 'Last month'
+          : 'Month before',
     today,
   };
 
@@ -76,12 +81,13 @@ export function ReportsPage() {
       <PeriodPicker period={period} today={today} onChange={(next) => change({ ...next })} />
       <ViewTabs label="Reports" tabs={TABS} current={view} />
       {view === 'overall' && <OverallReport {...props} />}
+      {view === 'dashboard' && <WorkDashboard {...props} />}
       {view === 'work' && <WorkReport {...props} />}
       {view === 'amount' && <AmountReport {...props} />}
       {view === 'delivery' && (
         <DeliveryReport
           {...props}
-          target={Number.isInteger(target) && target >= 0 ? target : DEFAULT_TARGET}
+          target={Number.isInteger(target) && target >= 0 ? target : PLANNED_DAYS}
           onTargetChange={(value) => change({ target: String(value) })}
         />
       )}

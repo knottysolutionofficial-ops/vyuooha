@@ -1,12 +1,16 @@
+import { addedNumbers } from '../billing/added';
 import { isDueNow } from '../billing/ledger';
 import { postView } from '../leads/workflow';
 import { reminderFor } from '../reminders/reminders';
 import {
   BRANCH_CODES,
+  SERVICE_CODES,
+  type AddedId,
   type Branch,
   type BranchFilter,
   type IsoDate,
   type Lead,
+  type Service,
 } from '../types/lead';
 
 export interface DashboardStats {
@@ -40,9 +44,13 @@ export function filterByBranch(leads: readonly Lead[], branch: BranchFilter): Le
   return leads.filter((lead) => branch === 'All' || lead.branch === branch);
 }
 
-/** Leads with finished work and lost leads no longer need a follow-up. */
+/** Only leads still being called. Once booked, the appointment date is the one that counts. */
 export function needsFollowUp(lead: Lead): boolean {
-  return !lead.bookingCompletedDate && lead.leadStatus !== 'Lost';
+  return (
+    lead.bookingStatus !== 'Advance Received' &&
+    !lead.bookingCompletedDate &&
+    lead.leadStatus !== 'Lost'
+  );
 }
 
 export function followUpsDueOn(leads: readonly Lead[], day: IsoDate): Lead[] {
@@ -55,64 +63,112 @@ export function overdueFollowUps(leads: readonly Lead[], today: IsoDate): Lead[]
   );
 }
 
-/** LD-0041 when the highest so far is LD-0040. */
-export function nextLeadId(leads: readonly Lead[]): string {
-  const last = Math.max(0, ...leads.map((lead) => Number(lead.leadId.replace('LD-', ''))));
-  return `LD-${String(last + 1).padStart(4, '0')}`;
-}
+type IdParts = Pick<Lead, 'branch' | 'service'>;
 
-/** Only completed tattoos count towards a branch's running total. */
-function isCompletedTattoo(lead: Lead): lead is Extract<Lead, { service: 'Tattoo' }> {
-  return lead.service === 'Tattoo' && lead.bookingStatus === 'Completed';
-}
-
-/** The last number each branch reached on paper, or null while nobody has entered it. */
-export type OldNumbers = Readonly<Record<Branch, number | null>>;
-
-/** CBE-1251 */
-export function formatTattooNumber(branch: Branch, number: number): string {
-  return `${BRANCH_CODES[branch]}-${number}`;
-}
-
-/** The highest tattoo number a branch has reached, in the CRM or on paper. */
-export function lastActualId(leads: readonly Lead[], branch: Branch, oldNumber: number): number {
-  return leads.reduce(
-    (last, lead) => (lead.branch === branch ? Math.max(last, lead.actualId ?? 0) : last),
-    oldNumber,
+/** CBE-TAT-0041 when Coimbatore's highest tattoo so far is CBE-TAT-0040. Each service has its own
+    count in each branch. */
+export function nextLeadId(
+  leads: readonly Pick<Lead, 'leadId'>[],
+  { branch, service }: IdParts,
+): string {
+  const start = `${BRANCH_CODES[branch]}-${SERVICE_CODES[service]}-`;
+  const last = leads.reduce(
+    (highest, { leadId }) =>
+      leadId.startsWith(start) ? Math.max(highest, Number(leadId.slice(start.length))) : highest,
+    0,
   );
+  return `${start}${String(last + 1).padStart(4, '0')}`;
 }
 
-/** Numbers completed tattoos that have no actualId yet, earliest completion first.
-    Each branch continues its own count, so always pass every lead. A branch whose paper count is
-    unknown gets no numbers, because a guess could repeat one that a customer already has. */
-export function assignActualIds(leads: readonly Lead[], oldNumbers: OldNumbers): Lead[] {
-  const completedOn = (lead: Lead) => lead.bookingCompletedDate ?? lead.lastUpdated;
-  const waiting = leads
-    .filter((lead) => isCompletedTattoo(lead) && lead.actualId === null)
-    .sort((a, b) => completedOn(a).localeCompare(completedOn(b)));
-
-  const last = new Map<Branch, number>();
-  const newIds = new Map<string, number>();
-  for (const { leadId, branch } of waiting) {
-    const oldNumber = oldNumbers[branch];
-    if (oldNumber === null) continue;
-    const next = (last.get(branch) ?? lastActualId(leads, branch, oldNumber)) + 1;
-    last.set(branch, next);
-    newIds.set(leadId, next);
-  }
+/** Leads saved with an earlier kind of ID (LD-0001 or TAT-0001) get one of their own branch and
+    service, in the same order. */
+export function withBranchIds(leads: readonly Lead[]): Lead[] {
+  const isNew = ({ leadId }: Lead) => /^[A-Z]+-[A-Z]+-\d+$/.test(leadId);
+  const done = leads.filter(isNew);
   return leads.map((lead) => {
-    const actualId = newIds.get(lead.leadId);
-    return actualId !== undefined && isCompletedTattoo(lead) ? { ...lead, actualId } : lead;
+    if (isNew(lead)) return lead;
+    const renamed = { ...lead, leadId: nextLeadId(done, lead) };
+    done.push(renamed);
+    return renamed;
   });
 }
 
-/** Moves every number the CRM gave in a branch, after its paper count was corrected. */
+/** The last tattoo number each branch reached on paper. 0 until someone enters it. */
+export type OldNumbers = Readonly<Record<Branch, number>>;
+
+/** CBE-1251. The same number exists once in each service, so show the service next to it. */
+export function formatServiceNumber(branch: Branch, number: number): string {
+  return `${BRANCH_CODES[branch]}-${number}`;
+}
+
+/** The highest number a service has reached in a branch, in the CRM or on paper. */
+export function lastActualId(
+  leads: readonly Lead[],
+  { branch, service }: IdParts,
+  oldNumber: number,
+): number {
+  return leads
+    .filter((lead) => lead.branch === branch)
+    .flatMap((lead) => [
+      ...(lead.service === service ? [lead.actualId ?? 0] : []),
+      ...addedNumbers(lead).flatMap((item) => (item.service === service ? [item.actualId ?? 0] : [])),
+    ])
+    .reduce((last, number) => Math.max(last, number), oldNumber);
+}
+
+/** Numbers completed work that has no actualId yet, earliest completion first. Each service has its
+    own count in each branch, so always pass every lead. A removal is one lead, so it keeps one number
+    through all its sets. A service added on the bill gets its own number.
+    Tattoos continue from the paper count. The other services start at 1. */
+export function assignActualIds(leads: readonly Lead[], oldNumbers: OldNumbers): Lead[] {
+  const waiting = leads
+    .filter((lead) => lead.bookingStatus === 'Completed')
+    .flatMap((lead) => {
+      const { leadId, branch, bookingCompletedDate, lastUpdated } = lead;
+      const date = bookingCompletedDate ?? lastUpdated;
+      const work = (service: Service, added: boolean) => ({ leadId, branch, service, date, added });
+      return [
+        ...(lead.actualId === null ? [work(lead.service, false)] : []),
+        ...addedNumbers(lead).flatMap(({ service, actualId }) =>
+          actualId === null ? [work(service, true)] : [],
+        ),
+      ];
+    })
+    .sort((a, b) => a.date.localeCompare(b.date));
+
+  const last = new Map<string, number>();
+  const newIds = new Map<string, number>();
+  const newAdded = new Map<string, AddedId[]>();
+  for (const { leadId, branch, service, added } of waiting) {
+    const oldNumber = service === 'Tattoo' ? oldNumbers[branch] : 0;
+    const count = `${branch} ${service}`;
+    const actualId = (last.get(count) ?? lastActualId(leads, { branch, service }, oldNumber)) + 1;
+    last.set(count, actualId);
+    if (added) newAdded.set(leadId, [...(newAdded.get(leadId) ?? []), { service, actualId }]);
+    else newIds.set(leadId, actualId);
+  }
+  return leads.map((lead) => {
+    // A line taken off the bill gives its number back
+    const kept = addedNumbers(lead).flatMap(({ service, actualId }) =>
+      actualId === null ? [] : [{ service, actualId }],
+    );
+    const addedIds = [...kept, ...(newAdded.get(lead.leadId) ?? [])];
+    const actualId = newIds.get(lead.leadId) ?? lead.actualId;
+    const same = actualId === lead.actualId && addedIds.length === (lead.addedIds?.length ?? 0) && !newAdded.has(lead.leadId);
+    return same ? lead : { ...lead, actualId, ...(addedIds.length || lead.addedIds ? { addedIds } : {}) };
+  });
+}
+
+/** Moves every tattoo number the CRM gave in a branch, after its paper count was corrected. */
 export function shiftActualIds(leads: readonly Lead[], branch: Branch, by: number): Lead[] {
-  return leads.map((lead) =>
-    lead.branch === branch && lead.service === 'Tattoo' && lead.actualId !== null
-      ? { ...lead, actualId: lead.actualId + by }
-      : lead,
-  );
+  return leads.map((lead) => {
+    if (lead.branch !== branch) return lead;
+    const own = lead.service === 'Tattoo' && lead.actualId !== null ? lead.actualId + by : lead.actualId;
+    const addedIds = lead.addedIds?.map((item) =>
+      item.service === 'Tattoo' ? { ...item, actualId: item.actualId + by } : item,
+    );
+    return { ...lead, actualId: own, ...(addedIds ? { addedIds } : {}) };
+  });
 }
 
 export function getDashboardStats(leads: readonly Lead[], today: IsoDate): DashboardStats {

@@ -12,7 +12,7 @@ export interface User {
   /** Lower case, used to log in */
   username: string;
   role: Role;
-  /** 'All' for the MD and managers. Admins and artists can also be kept to one branch. */
+  /** 'All' for the MD and managers. Admins and artists have one branch. */
   branch: BranchFilter;
   /** Users are switched off rather than deleted, because old leads still name them. */
   active: boolean;

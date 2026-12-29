@@ -1,0 +1,157 @@
+import { worksOf } from '../billing/added';
+import { receivedBetween } from '../billing/bill';
+import { balanceOf, isDueNow, toCollect } from '../billing/ledger';
+import { Card } from '../components/Card';
+import { CategoryBarChart } from '../components/CategoryBarChart';
+import { MonthChart } from '../components/MonthChart';
+import { StatCard } from '../components/StatCard';
+import { useLayout } from '../layout/AppLayout';
+import { useLeads } from '../leads/LeadsContext';
+import { customerRating, recentMonths } from '../performance/performance';
+import { StaffPerformance } from '../performance/StaffPerformance';
+import { conversionsIn, enquiriesIn, previousPeriod, thisMonth } from '../reports/report';
+import { TargetCard } from '../target/TargetCard';
+import { BRANCHES, SERVICES, SOURCES } from '../types/lead';
+import { BRANCH_COLORS } from '../components/branchColors';
+import { countBy, filterByBranch } from '../utils/leads';
+import { formatRupees, shortRupees } from '../utils/money';
+import { useToday } from '../utils/useToday';
+
+/** For the MD and manager: money, both branches side by side and how the staff are doing.
+    The calls to make are left to the admins. */
+export function OwnerDashboard() {
+  const { branch } = useLayout();
+  const { leads: allLeads } = useLeads();
+  const today = useToday();
+  const leads = filterByBranch(allLeads, branch);
+
+  const month = thisMonth(today);
+  const before = previousPeriod(month);
+  const months = recentMonths(today);
+  const unpaid = toCollect(leads);
+  const appointments = leads.filter(
+    (lead) => lead.bookingStatus === 'Advance Received' && lead.appointmentDate === today,
+  );
+  const finished = leads.filter(
+    ({ bookingCompletedDate: day }) => day !== null && day >= month.from && day <= month.to,
+  );
+  const rating = customerRating(finished);
+  const branches = BRANCHES.filter((item) => branch === 'All' || item === branch);
+
+  return (
+    <>
+      <dl className="stats quad">
+        <StatCard
+          label="Money received today"
+          value={receivedBetween(leads, today, today)}
+          format={formatRupees}
+          hint="See payments"
+          to="/billing?view=payments"
+        />
+        <StatCard
+          label="Money received this month"
+          value={receivedBetween(leads, month.from, month.to)}
+          format={formatRupees}
+          hint={`${formatRupees(receivedBetween(leads, before.from, before.to))} by this day last month`}
+          to="/reports?view=amount"
+        />
+        <StatCard
+          label="Money to collect"
+          value={balanceOf(unpaid)}
+          format={formatRupees}
+          hint={`${formatRupees(balanceOf(unpaid.filter(isDueNow)))} is for finished work`}
+          to="/billing"
+        />
+        <StatCard
+          label="Appointments today"
+          value={appointments.length}
+          hint="See calendar"
+          to="/appointments"
+        />
+        <StatCard
+          label="Leads this month"
+          value={enquiriesIn(leads, month).length}
+          hint={`${enquiriesIn(leads, before).length} by this day last month`}
+          to="/reports?view=overall"
+        />
+        <StatCard
+          label="Booked this month"
+          value={conversionsIn(leads, month).length}
+          hint={`${conversionsIn(leads, before).length} by this day last month`}
+          to="/reports?view=delivery"
+        />
+        <StatCard
+          label="Work finished this month"
+          value={finished.length}
+          hint="See work report"
+          to="/reports?view=work"
+        />
+        <StatCard
+          label="Customer rating this month"
+          // Counted in tenths, because the number counts up in whole steps
+          value={(rating ?? 0) * 10}
+          format={(tenths) => (rating === null ? 'None' : `${(tenths / 10).toFixed(1)} of 5`)}
+          hint={rating === null ? 'No customer has rated yet' : 'Average for finished work'}
+          to="/appointments?view=completed"
+        />
+      </dl>
+
+      <TargetCard leads={allLeads} />
+
+      <div className="charts">
+        <Card
+          title="Money received by month"
+          description={branch === 'All' ? 'Both branches compared' : branch}
+        >
+          <MonthChart
+            label="Money received by month"
+            months={months}
+            format={formatRupees}
+            shortFormat={shortRupees}
+            series={branches.map((name) => ({
+              name,
+              color: BRANCH_COLORS[name],
+              values: months.map(({ period }) =>
+                receivedBetween(filterByBranch(allLeads, name), period.from, period.to),
+              ),
+            }))}
+          />
+        </Card>
+        <Card title="Money received by service" description="This month">
+          <CategoryBarChart
+            label="Money received by service"
+            name="Received"
+            format={formatRupees}
+            data={SERVICES.map((service) => ({
+              label: service,
+              count: receivedBetween(
+                worksOf(leads).filter((lead) => lead.service === service),
+                month.from,
+                month.to,
+              ),
+            }))}
+          />
+        </Card>
+      </div>
+
+      {branches.map((name) => (
+        <StaffPerformance key={name} branch={name} today={today} />
+      ))}
+
+      <div className="charts">
+        <Card title="Leads by source" description={`${leads.length} leads`}>
+          <CategoryBarChart
+            label="Leads by source"
+            data={countBy(leads, SOURCES, (lead) => lead.source)}
+          />
+        </Card>
+        <Card title="Leads by service" description={`${leads.length} leads`}>
+          <CategoryBarChart
+            label="Leads by service"
+            data={countBy(leads, SERVICES, (lead) => lead.service)}
+          />
+        </Card>
+      </div>
+    </>
+  );
+}

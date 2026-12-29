@@ -2,13 +2,12 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Button } from '../components/Button';
 import { CheckboxField } from '../components/CheckboxField';
 import { ChoiceField } from '../components/ChoiceField';
+import { MoreFields } from '../components/MoreFields';
 import { QuickDates } from '../components/QuickDates';
 import { TextField } from '../components/TextField';
-import type { Lead, PostStatus } from '../types/lead';
+import { POST_STATUSES, type Lead, type PostStatus } from '../types/lead';
 import { formatDate, toIsoDate } from '../utils/dates';
 import { useMarkDone } from './useMarkDone';
-
-const WANTED = ['With Face', 'Without Face'] as const satisfies readonly PostStatus[];
 
 interface PostDatesDialogProps {
   lead: Lead;
@@ -32,12 +31,29 @@ export function PostDatesDialog({ lead, choice, onClose }: PostDatesDialogProps)
 
   useEffect(() => dialog.current?.showModal(), []);
 
-  const postStatus = WANTED.find((item) => item === face);
+  const postStatus = POST_STATUSES.find((item) => item === face);
+
+  const wanted = postStatus !== "Don't Post";
 
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault();
     setSubmitted(true);
-    if (!postStatus || !igFb) return;
+    if (!postStatus || (wanted && !igFb)) return;
+    if (!wanted) {
+      mark(
+        {
+          postStatus,
+          igFbPostDate: null,
+          ytPostDate: null,
+          mainPageDate: null,
+          postUploaded: false,
+          clientPostShared: false,
+        },
+        `${lead.customerName}: ${postStatus}.`,
+      );
+      onClose();
+      return;
+    }
     mark(
       {
         postStatus,
@@ -59,12 +75,14 @@ export function PostDatesDialog({ lead, choice, onClose }: PostDatesDialogProps)
         <ChoiceField
           label="Post"
           name="face"
-          options={WANTED}
+          options={POST_STATUSES}
           required
           value={face}
           onChange={(event) => setFace(event.target.value)}
-          error={submitted && !postStatus ? 'Choose with or without face' : undefined}
+          error={submitted && !postStatus ? 'Ask the customer, then choose one' : undefined}
         />
+        {wanted && (
+          <>
         <div>
           <TextField
             label="Instagram/Facebook post date"
@@ -76,6 +94,17 @@ export function PostDatesDialog({ lead, choice, onClose }: PostDatesDialogProps)
           />
           <QuickDates today onPick={setIgFb} />
         </div>
+        <CheckboxField
+          label="Uploaded to social media"
+          checked={uploaded}
+          onChange={(event) => setUploaded(event.target.checked)}
+        />
+        <CheckboxField
+          label="Shared with client"
+          checked={shared}
+          onChange={(event) => setShared(event.target.checked)}
+        />
+        <MoreFields label="More: YouTube and main page">
         <TextField
           label="YouTube post date"
           hint="Leave empty if not needed"
@@ -90,16 +119,9 @@ export function PostDatesDialog({ lead, choice, onClose }: PostDatesDialogProps)
           value={mainPage}
           onChange={(event) => setMainPage(event.target.value)}
         />
-        <CheckboxField
-          label="Uploaded to social media"
-          checked={uploaded}
-          onChange={(event) => setUploaded(event.target.checked)}
-        />
-        <CheckboxField
-          label="Shared with client"
-          checked={shared}
-          onChange={(event) => setShared(event.target.checked)}
-        />
+        </MoreFields>
+          </>
+        )}
         <div className="dialog-actions">
           <Button className="button-secondary" onClick={onClose}>
             Cancel

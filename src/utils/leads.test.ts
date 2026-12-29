@@ -1,13 +1,33 @@
 import { describe, expect, it } from 'vitest';
 import { createMockLeads } from '../data/mockLeads';
 import { formToLead, leadToForm, validateLeadForm } from '../leads/leadForm';
-import { SERVICES, SOURCES, type Lead } from '../types/lead';
+import { addSitting, isRemoval } from '../removals/sittings';
+import { BRANCHES, SERVICES, SOURCES, type Lead } from '../types/lead';
 import { toIsoDate } from './dates';
-import { assignActualIds, countBy, formatTattooNumber, filterByBranch, getDashboardStats } from './leads';
+import { assignActualIds, countBy, formatServiceNumber, filterByBranch, getDashboardStats, withBranchIds } from './leads';
 
 const now = new Date(2026, 11, 25, 0, 30);
 const today = toIsoDate(now);
 const leads = assignActualIds(createMockLeads(now), { Coimbatore: 0, Ramanathapuram: 0 });
+
+describe('lead IDs', () => {
+  it('counts each service on its own in each branch, and changes older IDs once', () => {
+    const old = (leadId: string, service: string, branch = 'Coimbatore') =>
+      ({ ...leads[0], leadId, service, branch }) as Lead;
+    const once = withBranchIds([
+      old('LD-0001', 'Tattoo'),
+      old('LD-0002', 'Removal'),
+      old('TAT-0003', 'Tattoo', 'Ramanathapuram'),
+      old('TAT-0004', 'Tattoo'),
+      old('CBE-TAT-0007', 'Tattoo'),
+    ]);
+    expect(once.map(({ leadId }) => leadId)).toEqual([
+      'CBE-TAT-0008', 'CBE-REM-0001', 'RMD-TAT-0001', 'CBE-TAT-0009', 'CBE-TAT-0007',
+    ]);
+    expect(withBranchIds(once)).toEqual(once);
+    expect(new Set(leads.map(({ leadId }) => leadId)).size).toBe(leads.length);
+  });
+});
 
 describe('dashboard numbers', () => {
   it('uses the local date just after midnight', () => {
@@ -17,7 +37,7 @@ describe('dashboard numbers', () => {
   it('matches a hand count of the fake leads', () => {
     expect(getDashboardStats(leads, today)).toEqual({
       newLeads: 5,
-      dueToday: 8,
+      dueToday: 7,
       overdue: 5,
       postsDueToday: 2,
       booked: 6,
@@ -63,7 +83,7 @@ describe('business rules', () => {
   const idsOf = (items: readonly Lead[]) =>
     items
       .flatMap((lead) =>
-        lead.actualId === null ? [] : [formatTattooNumber(lead.branch, lead.actualId)],
+        lead.service !== 'Tattoo' || lead.actualId === null ? [] : [formatServiceNumber(lead.branch, lead.actualId)],
       )
       .sort();
 
@@ -76,9 +96,9 @@ describe('business rules', () => {
     expect(withSet.every((lead) => lead.service === 'Removal')).toBe(true);
   });
 
-  it('gives an actualId and tattoo details to completed tattoos and nothing else', () => {
+  it('gives an actualId to all completed work, and tattoo details only to tattoos', () => {
     for (const lead of leads) {
-      expect(lead.actualId !== null).toBe(isDoneTattoo(lead));
+      expect(lead.actualId !== null).toBe(lead.bookingStatus === 'Completed');
       expect(lead.tattooDetails !== null).toBe(isDoneTattoo(lead));
     }
     expect(idsOf(leads)).toEqual([...numbered('CBE', 1, 19), ...numbered('RMD', 1, 11)].sort());
@@ -109,10 +129,42 @@ describe('business rules', () => {
     expect(assignActualIds(after, oldNumbers)).toEqual(after);
   });
 
-  it('continues from paper, and numbers nothing in a branch whose paper count is unknown', () => {
+  it('counts each service from 1 in each branch', () => {
+    const numbered = assignActualIds(createMockLeads(now), { Coimbatore: 0, Ramanathapuram: 0 });
+    for (const service of SERVICES) {
+      for (const branch of BRANCHES) {
+        const done = numbered.filter(
+          (lead) =>
+            lead.service === service && lead.branch === branch && lead.bookingStatus === 'Completed',
+        );
+        expect(done.map((lead) => lead.actualId).sort((a, b) => Number(a) - Number(b))).toEqual(
+          done.map((_, index) => index + 1),
+        );
+      }
+    }
+  });
+
+  it('counts a removal once, however many sets are added', () => {
+    const oldNumbers = { Coimbatore: 0, Ramanathapuram: 0 };
+    const removal = leads.filter(isRemoval).find((lead) => lead.bookingStatus === 'Completed');
+    if (!removal) throw new Error('No completed removal in the fake leads');
+    const added = ['Set 08', 'Set 09'] as const;
+    const more = added.reduce(
+      (lead, set) => addSitting(lead, { set, date: today, artist: lead.artist }, 0),
+      removal,
+    );
+    const after = assignActualIds(
+      leads.map((lead) => (lead.leadId === removal.leadId ? more : lead)),
+      oldNumbers,
+    );
+    expect(more.sittings.length).toBe(removal.sittings.length + 2);
+    expect(after.map((lead) => lead.actualId)).toEqual(leads.map((lead) => lead.actualId));
+  });
+
+  it('continues tattoos from paper, and from 1 in a branch without a paper count', () => {
     const fresh = createMockLeads(now);
-    const ids = idsOf(assignActualIds(fresh, { Coimbatore: 1250, Ramanathapuram: null }));
-    expect(ids).toEqual(numbered('CBE', 1251, 1269));
+    const ids = idsOf(assignActualIds(fresh, { Coimbatore: 1250, Ramanathapuram: 0 }));
+    expect(ids).toEqual([...numbered('CBE', 1251, 1269), ...numbered('RMD', 1, 11)].sort());
   });
 
   it('plans posts only for completed work, on or after the completion date', () => {

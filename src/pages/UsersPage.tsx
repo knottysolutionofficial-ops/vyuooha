@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { canChange, hasBranch } from '../auth/access';
 import { useSignedInUser } from '../auth/AuthContext';
 import { UserDialog } from '../auth/UserDialog';
 import { useUsers } from '../auth/UsersContext';
@@ -34,7 +35,11 @@ export function UsersPage() {
       ),
     },
     { header: 'Role', render: (user) => user.role },
-    { header: 'Branch', render: (user) => (user.branch === 'All' ? 'Both' : user.branch) },
+    {
+      header: 'Branch',
+      render: (user) =>
+        hasBranch(user) ? (user.branch === 'All' ? 'Both' : user.branch) : <span className="late">Choose a branch</span>,
+    },
     {
       header: 'Status',
       render: (user) => (
@@ -45,7 +50,7 @@ export function UsersPage() {
     },
     {
       header: 'Action',
-      render: (user) => (
+      render: (user) => canChange(me, user) && (
         <div className="badges">
           <Button
             className="button-secondary button-small"

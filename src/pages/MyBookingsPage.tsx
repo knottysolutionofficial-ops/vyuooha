@@ -1,8 +1,7 @@
-import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { TattooDetailsDialog, type TattooLead } from '../artist/TattooDetailsDialog';
 import { useSignedInUser } from '../auth/AuthContext';
-import { Button } from '../components/Button';
+import { appointmentText } from '../calendar/appointments';
+import { AppointmentCalendar } from '../calendar/AppointmentCalendar';
 import { Card } from '../components/Card';
 import { DataTable, type Column } from '../components/DataTable';
 import { ViewTabs } from '../components/ViewTabs';
@@ -10,17 +9,19 @@ import { serviceText } from '../leads/serviceText';
 import { useLeads } from '../leads/LeadsContext';
 import { artistOf, isBooked } from '../leads/workflow';
 import type { Lead } from '../types/lead';
-import { formatDate, toIsoDate } from '../utils/dates';
+import { formatDate, formatTime, toIsoDate } from '../utils/dates';
+import { filterByBranch } from '../utils/leads';
 
 /** An artist's own customers, once the advance is paid. Phone numbers, Aadhaar and money are left
-    out on purpose: the admins handle those. */
+    out on purpose: the admins handle those. The tattoo details come from the lead form, so they are
+    only shown here. */
 export function MyBookingsPage() {
   const me = useSignedInUser();
-  const { leads } = useLeads();
+  const leads = filterByBranch(useLeads().leads, me.branch);
   const [params] = useSearchParams();
-  const [editing, setEditing] = useState<TattooLead | null>(null);
   const today = toIsoDate(new Date());
-  const current = params.get('view') === 'finished' ? 'finished' : 'booked';
+  const view = params.get('view');
+  const current = view === 'finished' || view === 'booked' ? view : 'calendar';
 
   const mine = leads.filter((lead) => artistOf(lead) === me.name && isBooked(lead.bookingStatus));
   const booked = mine
@@ -45,13 +46,13 @@ export function MyBookingsPage() {
     current === 'booked'
       ? {
           header: 'Appointment',
-          render: ({ appointmentDate }) =>
-            appointmentDate === today ? (
-              <strong>Today</strong>
-            ) : appointmentDate ? (
-              formatDate(appointmentDate)
+          render: (lead) =>
+            lead.appointmentDate === today ? (
+              <strong>
+                Today{lead.appointmentTime && `, ${formatTime(lead.appointmentTime)}`}
+              </strong>
             ) : (
-              'Not fixed'
+              (appointmentText(lead) ?? 'Not fixed')
             ),
         }
       : {
@@ -63,32 +64,18 @@ export function MyBookingsPage() {
       header: 'Tattoo details',
       render: ({ service, tattooDetails }) => {
         if (service !== 'Tattoo') return <span className="muted">Not a tattoo</span>;
-        if (!tattooDetails?.tattooType) return <span className="late">Not filled in</span>;
-        const { tattooType, designDescription, bodyPlacement, size } = tattooDetails;
+        const { tattooType, designDescription, bodyPlacement, size } = tattooDetails ?? {};
+        const others = [bodyPlacement, size, designDescription].filter(Boolean).join(', ');
+        if (!tattooType && !others) return <span className="muted">Not in the lead yet</span>;
         return (
           <div>
             {tattooType}
             <span className="cell-note">
-              {[bodyPlacement, size, designDescription].filter(Boolean).join(', ')}
+              {others}
             </span>
           </div>
         );
       },
-    },
-    {
-      header: 'Action',
-      render: (lead) =>
-        lead.service === 'Tattoo' ? (
-          <Button
-            className="button-secondary button-small"
-            aria-label={`Tattoo details for ${lead.customerName}`}
-            onClick={() => setEditing(lead)}
-          >
-            {lead.tattooDetails?.tattooType ? 'Edit details' : 'Add details'}
-          </Button>
-        ) : (
-          <span className="muted">None</span>
-        ),
     },
   ];
 
@@ -101,11 +88,18 @@ export function MyBookingsPage() {
       <ViewTabs
         label="My booking lists"
         tabs={[
+          { view: 'calendar', label: 'Calendar' },
           { view: 'booked', label: 'Booked', count: booked.length },
           { view: 'finished', label: 'Finished', count: finished.length },
         ]}
         current={current}
       />
+      {current === 'calendar' ? (
+        <AppointmentCalendar
+          leads={mine}
+          renderName={(lead) => <strong>{lead.customerName}</strong>}
+        />
+      ) : (
       <Card title={current === 'booked' ? 'Booked' : 'Finished'}>
         <DataTable
           label="My bookings"
@@ -117,7 +111,7 @@ export function MyBookingsPage() {
           }
         />
       </Card>
-      {editing && <TattooDetailsDialog lead={editing} onClose={() => setEditing(null)} />}
+      )}
     </>
   );
 }

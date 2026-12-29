@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { amountsOf } from '../billing/bill';
-import { balanceOf, byMethod, isDueNow, paymentsIn, toCollect } from '../billing/ledger';
+import { balanceOf, byMethod, isDueNow, isPaid, paymentsIn, toCollect } from '../billing/ledger';
 import { matchesSearch } from '../clients/people';
 import { Card } from '../components/Card';
 import { DataTable, type Column } from '../components/DataTable';
@@ -65,10 +65,17 @@ const COLUMNS: readonly Column<Lead>[] = [
   },
 ];
 
+type Show = 'due' | 'paid' | 'all';
+const FILTERS: readonly { show: Show; label: string; empty: string }[] = [
+  { show: 'due', label: 'Balance due', empty: 'Everything is paid.' },
+  { show: 'paid', label: 'Paid', empty: 'No paid bills yet.' },
+  { show: 'all', label: 'All', empty: 'No bills yet. A bill starts when an advance is taken.' },
+];
+
 const lastPaid = (lead: Lead) =>
   lead.bill?.payments.reduce((last, { date }) => (date > last ? date : last), '') ?? '';
 
-/** All the money in one place: what is still to come, every bill and every payment. */
+/** All the money in one place: every bill, opening on those with a balance, and every payment. */
 export function BillingPage() {
   const { branch, place } = useLayout();
   const { leads } = useLeads();
@@ -77,8 +84,9 @@ export function BillingPage() {
   const [search, setSearch] = useState('');
   const today = useToday();
 
-  const view = params.get('view');
-  const current = view === 'bills' || view === 'payments' ? view : 'collect';
+  const current = params.get('view') === 'payments' ? 'payments' : 'bills';
+  const asked = params.get('show');
+  const show = asked === 'paid' || asked === 'all' ? asked : 'due';
   const inBranch = filterByBranch(leads, branch);
   const unpaid = toCollect(inBranch);
   const bills = inBranch
@@ -86,7 +94,17 @@ export function BillingPage() {
     .sort((a, b) => lastPaid(b).localeCompare(lastPaid(a)) || b.leadId.localeCompare(a.leadId));
 
   const found = (lead: Lead) => matchesSearch(lead, search);
-  const rows = (current === 'collect' ? unpaid : bills).filter(found);
+  const lists = { due: unpaid, paid: bills.filter(isPaid), all: bills };
+  const rows = lists[show].filter(found);
+  const filter = (value: Show) =>
+    setParams(
+      (now) => {
+        const next = withoutPages(now);
+        next.set('show', value);
+        return next;
+      },
+      { replace: true },
+    );
   const dueNow = balanceOf(unpaid.filter(isDueNow));
   const later = balanceOf(unpaid) - dueNow;
 
@@ -106,9 +124,8 @@ export function BillingPage() {
       <ViewTabs
         label="Billing lists"
         tabs={[
-          { view: 'collect', label: 'To collect', count: unpaid.length },
-          { view: 'bills', label: 'All bills', count: bills.length },
-          { view: 'payments', label: 'Payments' },
+          { view: 'bills', label: 'Bills' },
+          { view: 'payments', label: 'Payments received' },
         ]}
         current={current}
       />
@@ -132,10 +149,28 @@ export function BillingPage() {
           autoComplete="off"
           value={search}
           onChange={(event) => {
-            setSearch(event.target.value);
-            setParams(withoutPages, { replace: true });
+            const text = event.target.value;
+            setSearch(text);
+            // A search looks through every bill, and clearing it goes back to the balances
+            if (current === 'payments' || Boolean(text) === Boolean(search)) {
+              setParams(withoutPages, { replace: true });
+            } else filter(text ? 'all' : 'due');
           }}
         />
+        {current === 'bills' && (
+          <div className="segments billing-filter" role="group" aria-label="Show bills">
+            {FILTERS.map((item) => (
+              <button
+                key={item.show}
+                type="button"
+                aria-pressed={item.show === show}
+                onClick={() => filter(item.show)}
+              >
+                {item.label} <span className="count">{lists[item.show].filter(found).length}</span>
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
       {current === 'payments' ? (
@@ -155,7 +190,7 @@ export function BillingPage() {
             ))}
           </dl>
           <ReportTable
-            title="Payments"
+            title="Payments received"
             description={`${lines.length} payments`}
             paged
             rows={lines}
@@ -191,21 +226,17 @@ export function BillingPage() {
         </>
       ) : (
         <Card
-          title={current === 'collect' ? 'To collect' : 'All bills'}
+          title={show === 'all' ? 'All bills' : (FILTERS.find((item) => item.show === show)?.label ?? 'Bills')}
           description={`${rows.length} shown`}
         >
           <DataTable
-            label={current === 'collect' ? 'Bills to collect' : 'All bills'}
+            label="Bills"
             columns={COLUMNS}
             rows={rows}
             rowKey={(lead) => lead.leadId}
             isLate={isDueNow}
             emptyMessage={
-              search
-                ? 'No bill matches.'
-                : current === 'collect'
-                  ? 'Everything is paid.'
-                  : 'No bills yet. A bill starts when an advance is taken.'
+              search ? 'No bill matches.' : FILTERS.find((item) => item.show === show)?.empty ?? ''
             }
           />
         </Card>

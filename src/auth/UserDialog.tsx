@@ -7,12 +7,10 @@ import { useNotify } from '../layout/NoticeContext';
 import { useLeads } from '../leads/LeadsContext';
 import { BRANCHES } from '../types/lead';
 import { ROLES, type User } from '../types/user';
-import { ROLE_HINTS } from './access';
+import { ROLE_HINTS, seesBothBranches } from './access';
 import { useSignedInUser } from './AuthContext';
 import { hashPassword, MIN_PASSWORD_LENGTH } from './password';
 import { useUsers } from './UsersContext';
-
-const BOTH = 'Both branches';
 
 interface UserDialogProps {
   /** Leave out to add a new user. */
@@ -29,8 +27,7 @@ export function UserDialog({ editing, onClose }: UserDialogProps) {
   const [name, setName] = useState(editing?.name ?? '');
   const [username, setUsername] = useState(editing?.username ?? '');
   const [roleText, setRole] = useState<string>(editing?.role ?? 'Artist');
-  const [branchText, setBranch] = useState<string>(editing?.branch === 'All' ? BOTH : (editing?.branch ?? '')
-  );
+  const [branchText, setBranch] = useState<string>(editing?.branch ?? '');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [submitted, setSubmitted] = useState(false);
@@ -38,8 +35,10 @@ export function UserDialog({ editing, onClose }: UserDialogProps) {
 
   const isMe = editing?.userId === me.userId;
   const role = ROLES.find((item) => item === roleText) ?? 'Artist';
-  const everywhere = role === 'MD' || role === 'Manager';
-  const branch = everywhere || branchText === BOTH ? 'All' : BRANCHES.find((item) => item === branchText);
+  const everywhere = seesBothBranches(role);
+  // Only the MD makes someone an MD or manager
+  const roles = ROLES.filter((item) => me.role === 'MD' || !seesBothBranches(item));
+  const branch = everywhere ? 'All' : BRANCHES.find((item) => item === branchText);
   const cleanName = name.trim().replace(/\s+/g, ' ');
   const login = username.trim().toLowerCase();
   const others = users.filter((user) => user.userId !== editing?.userId);
@@ -94,6 +93,31 @@ export function UserDialog({ editing, onClose }: UserDialogProps) {
           onChange={(event) => setName(event.target.value)}
           error={submitted ? nameError : undefined}
         />
+        {isMe ? (
+          <p className="muted">You cannot change your own role.</p>
+        ) : (
+          <ChoiceField
+            label="Role"
+            name="role"
+            options={roles}
+            required
+            value={role}
+            onChange={(event) => setRole(event.target.value)}
+            hint={ROLE_HINTS[role]}
+          />
+        )}
+        {!everywhere && (
+          <ChoiceField
+            label="Branch"
+            name="branch"
+            options={BRANCHES}
+            hint="They see only the entries of this branch"
+            required
+            value={branchText}
+            onChange={(event) => setBranch(event.target.value)}
+            error={submitted && !branch ? 'Choose a branch' : undefined}
+          />
+        )}
         <TextField
           label="Username"
           required
@@ -126,30 +150,6 @@ export function UserDialog({ editing, onClose }: UserDialogProps) {
             />
           }
         />
-        {isMe ? (
-          <p className="muted">You cannot change your own role, so an MD always remains.</p>
-        ) : (
-          <ChoiceField
-            label="Role"
-            name="role"
-            options={ROLES}
-            required
-            value={role}
-            onChange={(event) => setRole(event.target.value)}
-            hint={ROLE_HINTS[role]}
-          />
-        )}
-        {!everywhere && (
-          <ChoiceField
-            label="Works in"
-            name="branch"
-            options={[BOTH, ...BRANCHES]}
-            required
-            value={branchText}
-            onChange={(event) => setBranch(event.target.value)}
-            error={submitted && !branch ? 'Choose a branch' : undefined}
-          />
-        )}
         <div className="dialog-actions">
           <Button className="button-secondary" onClick={onClose}>
             Cancel

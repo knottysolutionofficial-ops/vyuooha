@@ -23,10 +23,15 @@ describe('the daily backup', () => {
   it('has every lead and payment, but never a whole Aadhaar number', () => {
     const [first, ...rest] = leads;
     if (!first) throw new Error('No fake leads');
-    const sheets = backupSheets([{ ...first, aadhaarNumber: '234567890123' }, ...rest], TODAY);
+    const sheets = backupSheets([{ ...first, aadhaarNumber: '234567890123' }, ...rest], TODAY, [
+      { userId: 'U-3', name: 'Executive Coimbatore', month: '2026-12', stars: 4, note: '', ratedBy: 'Manager', ratedOn: TODAY },
+    ], [
+      { userId: 'U-5', name: 'Artist Vetri', date: TODAY, login: '10:00', logout: '19:30', branch: 'Coimbatore', mark: null, changedBy: null },
+    ]);
     const rows = (name: string) => sheets.find((sheet) => sheet.name === name)?.rows ?? [];
     expect(rows('All leads')).toHaveLength(leads.length);
     expect(rows('Payments')).toHaveLength(leads.flatMap((lead) => lead.bill?.payments ?? []).length);
+    expect(rows('Staff ratings')).toHaveLength(1);
     expect(JSON.stringify(sheets)).toContain('"0123"');
     expect(JSON.stringify(sheets)).not.toContain('234567890123');
     for (const { headers, rows } of sheets) {

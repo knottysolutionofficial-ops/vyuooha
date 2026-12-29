@@ -13,7 +13,8 @@ interface NavItem {
   label: string;
   icon: IconName;
   to: string;
-  area: Area;
+  /** Left out for a page that everyone has. */
+  area?: Area;
   /** Work waiting on that page. */
   waiting?: (stats: DashboardStats) => number;
   /** How much of that is late. */
@@ -23,8 +24,8 @@ interface NavItem {
 }
 
 const NAV_ITEMS: readonly NavItem[] = [
+  { label: 'Dashboard', icon: 'dashboard', to: '/dashboard' },
   { label: 'My bookings', icon: 'bookings', to: '/my-bookings', area: 'artist' },
-  { label: 'Dashboard', icon: 'dashboard', to: '/dashboard', area: 'work' },
   { label: 'Leads', icon: 'leads', to: '/leads', area: 'work' },
   {
     label: 'Follow-ups',
@@ -35,15 +36,15 @@ const NAV_ITEMS: readonly NavItem[] = [
     missed: (stats) => stats.overdue,
   },
   {
-    label: 'Bookings',
+    label: 'Appointments',
     icon: 'bookings',
-    to: '/bookings',
+    to: '/appointments',
     area: 'work',
     waiting: (stats) => stats.appointmentsDue,
     missed: (stats) => stats.appointmentsMissed,
   },
   {
-    label: 'Billing',
+    label: 'Billing and payments',
     icon: 'bill',
     to: '/billing',
     area: 'work',
@@ -65,6 +66,9 @@ const NAV_ITEMS: readonly NavItem[] = [
     area: 'work',
     total: (leads) => clientsIn(leads).length,
   },
+  { label: 'My performance', icon: 'star', to: '/my-performance', area: 'own' },
+  { label: 'My attendance', icon: 'attendance', to: '/my-attendance', area: 'attend' },
+  { label: 'Staff attendance', icon: 'attendance', to: '/attendance', area: 'manage' },
   { label: 'Reports', icon: 'reports', to: '/reports', area: 'manage' },
   { label: 'Backup', icon: 'backup', to: '/backup', area: 'manage' },
   { label: 'Users', icon: 'users', to: '/users', area: 'users' },
@@ -101,7 +105,7 @@ export function Sidebar({ branch, open, onClose }: SidebarProps) {
       </div>
       <nav aria-label="Main">
         <ul>
-          {NAV_ITEMS.filter((item) => can(me, item.area)).map((item) => {
+          {NAV_ITEMS.filter(({ area }) => !area || can(me, area)).map((item) => {
             const count = item.waiting?.(stats) ?? item.total?.(inBranch) ?? 0;
             const missed = item.missed?.(stats) ?? 0;
             return (

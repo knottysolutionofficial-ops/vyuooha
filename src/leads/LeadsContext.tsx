@@ -1,8 +1,9 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { createMockLeads } from '../data/mockLeads';
-import type { Branch, Lead } from '../types/lead';
+import { EXECUTIVE_IN, OLD_EXECUTIVES } from '../data/staff';
+import { BRANCHES, SERVICES, type Branch, type Lead } from '../types/lead';
 import { toIsoDate } from '../utils/dates';
-import { assignActualIds, nextLeadId, shiftActualIds, type OldNumbers } from '../utils/leads';
+import { assignActualIds, nextLeadId, shiftActualIds, withBranchIds, type OldNumbers } from '../utils/leads';
 import { isRemoval } from '../removals/sittings';
 import { formToLead, type LeadFormValues } from './leadForm';
 import { settle, type LeadPatch } from './workflow';
@@ -13,7 +14,8 @@ const OLD_NUMBERS_KEY = 'vyuooha-crm-old-tattoo-numbers';
 
 interface LeadsValue {
   leads: readonly Lead[];
-  /** Adds a lead, or replaces `existing`. Returns it as saved, with its IDs. */
+  /** Adds a lead, or replaces `existing`. Returns it as saved, with its IDs. A changed service or
+      branch gives a new lead ID, unless there is a bill, because the customer may hold it already. */
   saveLead: (values: LeadFormValues, existing?: Lead) => Lead;
   /** Changes a few fields. Returns a function that puts the lead back as it was. */
   updateLead: (lead: Lead, patch: LeadPatch) => () => void;
@@ -42,14 +44,21 @@ function writeStore({ leads, oldNumbers }: Store) {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(leads));
 }
 
+/** Leads of the old "Admin 1" and "Admin 2" go to the executive of their branch, as in the studio's sheet. */
+const withSheetExecutive = (lead: Lead): Lead =>
+  OLD_EXECUTIVES.includes(lead.executive) ? { ...lead, executive: EXECUTIVE_IN[lead.branch] } : lead;
+
 function loadStore(): Store {
   const savedLeads = readSaved(STORAGE_KEY);
   const savedNumbers = readSaved(OLD_NUMBERS_KEY);
-  const leads = savedLeads ? (JSON.parse(savedLeads) as Lead[]) : createMockLeads(new Date());
-  const oldNumbers: OldNumbers = savedNumbers
-    ? (JSON.parse(savedNumbers) as OldNumbers)
-    : { Coimbatore: null, Ramanathapuram: null };
-  return { leads: assignActualIds(leads, oldNumbers), oldNumbers };
+  const leads = savedLeads ? (JSON.parse(savedLeads) as Lead[]).map(withSheetExecutive) : createMockLeads(new Date());
+  // Earlier versions saved null for a branch without a paper count
+  const saved = savedNumbers ? (JSON.parse(savedNumbers) as Partial<Record<Branch, number | null>>) : {};
+  const oldNumbers: OldNumbers = {
+    Coimbatore: saved.Coimbatore ?? 0,
+    Ramanathapuram: saved.Ramanathapuram ?? 0,
+  };
+  return { leads: assignActualIds(withBranchIds(leads), oldNumbers), oldNumbers };
 }
 
 const replace = (leads: readonly Lead[], lead: Lead) =>
@@ -95,12 +104,21 @@ export function LeadsProvider({ children }: { children: ReactNode }) {
       replaceLead,
       saveLead: (values, existing) => {
         const today = toIsoDate(new Date());
-        const leadId = existing?.leadId ?? nextLeadId(loadStore().leads);
+        const service = SERVICES.find((item) => item === values.service) ?? 'Tattoo';
+        const branch = BRANCHES.find((item) => item === values.branch) ?? 'Coimbatore';
+        const keepsId =
+          existing &&
+          (existing.bill !== null || (existing.service === service && existing.branch === branch));
+        const leadId = keepsId
+          ? existing.leadId
+          : nextLeadId(loadStore().leads, { branch, service });
         const lead = formToLead(values, leadId, existing, today);
         const next = change((current) => ({
           ...current,
           leads: assignActualIds(
-            existing ? replace(current.leads, lead) : [...current.leads, lead],
+            existing
+              ? current.leads.map((item) => (item.leadId === existing.leadId ? lead : item))
+              : [...current.leads, lead],
             current.oldNumbers,
           ),
         }));
@@ -112,10 +130,7 @@ export function LeadsProvider({ children }: { children: ReactNode }) {
         const saved = loadStore();
         const before = saved.oldNumbers[branch];
         const next = { ...saved.oldNumbers, [branch]: number };
-        const moved =
-          before === null
-            ? assignActualIds(saved.leads, next)
-            : shiftActualIds(saved.leads, branch, number - before);
+        const moved = shiftActualIds(saved.leads, branch, number - before);
         change(() => ({ leads: moved, oldNumbers: next }));
         return () => void change(() => saved);
       },

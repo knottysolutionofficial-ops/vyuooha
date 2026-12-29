@@ -2,18 +2,25 @@ import { useState, type FormEvent, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { BillSheet } from '../billing/BillSheet';
 import { billTotals, reviseBill } from '../billing/bill';
+import { billPdf } from '../billing/billPdf';
+import { billMessage } from '../billing/billText';
 import {
   billToDraft,
   draftToBill,
   draftErrors,
   newItem,
   newPayment,
+  NO_CHOICE,
+  OTHER_SERVICE,
+  serviceOf,
+  withService,
   type BillDraft,
   type ItemDraft,
   type PaymentDraft,
 } from '../billing/billDraft';
 import { Button } from '../components/Button';
 import { Card } from '../components/Card';
+import { Icon } from '../components/Icon';
 import { SelectField } from '../components/SelectField';
 import { TextField } from '../components/TextField';
 import { useNotify } from '../layout/NoticeContext';
@@ -21,9 +28,13 @@ import { LeadLink } from '../leads/LeadCells';
 import { LeadRoute, useBackPath } from '../leads/LeadRoute';
 import { useLeads } from '../leads/LeadsContext';
 import { settle } from '../leads/workflow';
-import { PAYMENT_METHODS, type Lead } from '../types/lead';
+import { PriceCalculator } from '../pricing/PriceCalculator';
+import { withSaved } from '../pricing/prices';
+import { choiceOf, withTattooChoice } from '../pricing/tattooChoice';
+import { PAYMENT_METHODS, SERVICES, type Lead } from '../types/lead';
 import { formatDate, toIsoDate } from '../utils/dates';
 import { formatRupees } from '../utils/money';
+import { canShareFiles, sendFile } from '../utils/whatsapp';
 
 export function BillPage() {
   return <LeadRoute>{(lead) => <BillEditor key={lead.leadId} lead={lead} />}</LeadRoute>;
@@ -77,6 +88,8 @@ function BillEditor({ lead }: { lead: Lead }) {
   const [draft, setDraft] = useState(() => billToDraft(lead, today));
   const [rows, setRows] = useState(() => rowsOf(lead));
   const [submitted, setSubmitted] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [priceChoice, setPriceChoice] = useState(() => choiceOf(lead));
 
   const allErrors = draftErrors(draft, today);
   const errors = submitted ? allErrors : {};
@@ -88,7 +101,11 @@ function BillEditor({ lead }: { lead: Lead }) {
 
   const change = (patch: Partial<BillDraft>) => setDraft((current) => ({ ...current, ...patch }));
   const changeItem = (index: number, patch: Partial<ItemDraft>) =>
-    change({ items: draft.items.map((item, at) => (at === index ? { ...item, ...patch } : item)) });
+    // Two changes can come at once: the calculator's choice and its price
+    setDraft((current) => ({
+      ...current,
+      items: current.items.map((item, at) => (at === index ? { ...item, ...patch } : item)),
+    }));
   const changePayment = (index: number, patch: Partial<PaymentDraft>) =>
     change({
       payments: draft.payments.map((item, at) => (at === index ? { ...item, ...patch } : item)),
@@ -101,12 +118,29 @@ function BillEditor({ lead }: { lead: Lead }) {
   const removeRow = (kind: 'items' | 'payments', index: number) =>
     setRows({ ...rows, [kind]: rows[kind].filter((_, at) => at !== index) });
 
+  const send = async () => {
+    if (!lead.bill) return;
+    setSending(true);
+    try {
+      const file = await billPdf(lead, lead.bill);
+      const result = await sendFile(file, lead.whatsapp, billMessage(lead, lead.bill));
+      if (result === 'chat opened') notify(`${file.name} is downloaded. Attach it in the WhatsApp chat. The message is already typed.`);
+      if (result === 'chat blocked') {
+        notify(`${file.name} is downloaded, but the browser blocked WhatsApp. Allow pop-ups for the CRM.`);
+      }
+    } catch {
+      notify('The PDF could not be made. Try again, or use Print bill.');
+    } finally {
+      setSending(false);
+    }
+  };
+
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault();
     setSubmitted(true);
     if (Object.keys(allErrors).length > 0) return;
     const bill = reviseBill(lead.bill, next);
-    updateLead(lead, { bill });
+    updateLead(withTattooChoice(lead, priceChoice), { bill });
     setDraft(billToDraft({ ...lead, bill }, today));
     setRows(rowsOf({ ...lead, bill }));
     setSubmitted(false);
@@ -145,6 +179,10 @@ function BillEditor({ lead }: { lead: Lead }) {
             {draft.items.map((item, index) => {
               const label = `service ${index + 1}`;
               const state = rows.items[index];
+              // The first line is the one the lead came for, so its style and size are kept on the lead
+              const service = serviceOf(item) ?? (index === 0 && !item.other ? lead.service : undefined);
+              const isLeads = index === 0 && service === lead.service;
+              const choice = isLeads ? priceChoice : (item.choice ?? NO_CHOICE);
               const line = (
                 <BillLine
                   title={item.description}
@@ -168,13 +206,18 @@ function BillEditor({ lead }: { lead: Lead }) {
                     line
                   ) : (
                     <>
-                  <TextField
+                  <SelectField
                     label="Service"
                     aria-label={`Name of ${label}`}
                     required
-                    value={item.description}
-                    onChange={(event) => changeItem(index, { description: event.target.value })}
-                    error={errors[`items.${index}.description`]}
+                    options={[
+                      ...withSaved(SERVICES, item.other ? '' : item.description),
+                      OTHER_SERVICE,
+                    ]}
+                    placeholder="Choose"
+                    value={item.other ? OTHER_SERVICE : item.description}
+                    onChange={(event) => changeItem(index, withService(item, event.target.value, choice))}
+                    error={item.other ? undefined : errors[`items.${index}.description`]}
                   />
                   <TextField
                     label="Work date"
@@ -185,6 +228,18 @@ function BillEditor({ lead }: { lead: Lead }) {
                     onChange={(event) => changeItem(index, { date: event.target.value })}
                     error={errors[`items.${index}.date`]}
                   />
+                  {item.other && (
+                    <div className="span-all">
+                      <TextField
+                        label="What is it?"
+                        aria-label={`Other name of ${label}`}
+                        required
+                        value={item.description}
+                        onChange={(event) => changeItem(index, { description: event.target.value })}
+                        error={errors[`items.${index}.description`]}
+                      />
+                    </div>
+                  )}
                     </>
                   )}
                   <TextField
@@ -204,6 +259,16 @@ function BillEditor({ lead }: { lead: Lead }) {
                     onChange={(event) => changeItem(index, { discount: event.target.value })}
                     error={errors[`items.${index}.discount`]}
                   />
+                  {service && (
+                    <PriceCalculator
+                      service={service}
+                      choice={choice}
+                      onChange={(next) =>
+                        isLeads ? setPriceChoice(next) : changeItem(index, { choice: next })
+                      }
+                      onPrice={(amount) => changeItem(index, { price: String(amount) })}
+                    />
+                  )}
                   {draft.items.length > 1 && (
                     <button
                       type="button"
@@ -322,10 +387,21 @@ function BillEditor({ lead }: { lead: Lead }) {
         <div className="bill-side">
           <BillSheet lead={lead} bill={saved && lead.bill ? lead.bill : reviseBill(lead.bill, next)} />
           <div className="no-print">
-            <Button disabled={!saved} onClick={() => window.print()}>
-              Print bill
-            </Button>
-            {!saved && <p className="field-hint">Save the bill before printing it.</p>}
+            <div className="bill-actions">
+              <Button disabled={!saved} onClick={() => window.print()}>
+                Print bill
+              </Button>
+              <Button className="button-secondary" disabled={!saved || sending} onClick={send}>
+                <Icon name="whatsapp" size={18} /> Send on WhatsApp
+              </Button>
+            </div>
+            <p className="field-hint">
+              {saved
+                ? canShareFiles()
+                  ? `Send makes the bill PDF. Choose WhatsApp, then ${lead.customerName} (${lead.whatsapp}).`
+                  : `Send makes the bill PDF, downloads it and opens the chat with ${lead.whatsapp}, with a short message typed. Attach the PDF there.`
+                : 'Save the bill before printing or sending it.'}
+            </p>
           </div>
         </div>
       </div>

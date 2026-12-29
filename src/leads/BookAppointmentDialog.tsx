@@ -1,11 +1,15 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { artistChoices, useUsers } from '../auth/UsersContext';
 import { amountsOf, withPayment } from '../billing/bill';
+import { AppointmentField } from '../calendar/AppointmentField';
 import { Button } from '../components/Button';
 import { SelectField } from '../components/SelectField';
 import { TextField } from '../components/TextField';
 import { useNotify } from '../layout/NoticeContext';
-import { PAYMENT_METHODS, type Lead } from '../types/lead';
+import { PriceCalculator } from '../pricing/PriceCalculator';
+import { priceOf } from '../pricing/prices';
+import { choiceOf, withTattooChoice } from '../pricing/tattooChoice';
+import { PAYMENT_METHODS, type IsoDate, type Lead } from '../types/lead';
 import { formatDate, toIsoDate } from '../utils/dates';
 import { formatRupees } from '../utils/money';
 import { parseAmount } from './leadForm';
@@ -16,21 +20,33 @@ interface BookAppointmentDialogProps {
   lead: Lead;
   /** Given when the booking comes from a call, so the call goes into the remarks. */
   callNote?: string;
+  /** Given when the day was already chosen on the calendar. */
+  day?: IsoDate;
+  time?: string | null;
   onClose: () => void;
 }
 
 /** Books an appointment by taking the advance. There is no other way to book one. */
-export function BookAppointmentDialog({ lead, callNote, onClose }: BookAppointmentDialogProps) {
+export function BookAppointmentDialog({ lead, callNote, day = '', time: firstTime = null, onClose }: BookAppointmentDialogProps) {
   const { updateLead } = useLeads();
   const { users } = useUsers();
   const notify = useNotify();
   const dialog = useRef<HTMLDialogElement>(null);
   const today = toIsoDate(new Date());
-  const [total, setTotal] = useState(String(amountsOf(lead).total || ''));
+  // The list price comes before the budget, which is only what the customer hoped to pay
+  const [total, setTotal] = useState(() => {
+    const listed = priceOf(lead.service, choiceOf(lead))?.amount;
+    const agreed = lead.bill || lead.actualBudget ? amountsOf(lead).total : 0;
+    return String(agreed || listed || amountsOf(lead).total || '');
+  });
+  const [choice, setChoice] = useState(() => choiceOf(lead));
   const [advance, setAdvance] = useState('');
   const [method, setMethod] = useState<string>('Cash');
   const [paidOn, setPaidOn] = useState(today);
-  const [appointment, setAppointment] = useState('');
+  const [appointment, setAppointment] = useState(
+    day || (lead.preferredDate && lead.preferredDate >= today ? lead.preferredDate : ''),
+  );
+  const [time, setTime] = useState(firstTime ?? '');
   const [artist, setArtist] = useState(lead.artist);
   const [submitted, setSubmitted] = useState(false);
 
@@ -62,10 +78,11 @@ export function BookAppointmentDialog({ lead, callNote, onClose }: BookAppointme
     setSubmitted(true);
     if (Object.values(errors).some(Boolean) || !totalAmount || !advanceAmount) return;
     const booked = {
-      ...lead,
+      ...withTattooChoice(lead, choice, artist),
       artist,
       actualBudget: totalAmount,
       appointmentDate: appointment || null,
+      appointmentTime: (appointment && time) || null,
       bookingConfirmedDate: paidOn,
     };
     const undo = updateLead(booked, {
@@ -74,12 +91,10 @@ export function BookAppointmentDialog({ lead, callNote, onClose }: BookAppointme
         amount: advanceAmount,
         method: PAYMENT_METHODS.find((item) => item === method) ?? 'Cash',
       }),
-      // A reminder call on the day. Without a day it stays under "No date" until one is fixed
-      followUpDate: appointment || null,
       ...(callNote === undefined ? {} : { remarks: addRemark(lead, 'Booked', callNote, today) }),
     });
     const when = appointment ? ` Appointment ${formatDate(appointment)}.` : '';
-    notify(`${lead.customerName} is booked. Advance ${formatRupees(advanceAmount)}.${when}`, undo);
+    notify(`${lead.customerName} is booked. Advance ${formatRupees(advanceAmount)} added to the bill.${when}`, undo);
     onClose();
   };
 
@@ -90,9 +105,17 @@ export function BookAppointmentDialog({ lead, callNote, onClose }: BookAppointme
           <h2 id="book-title">Book an appointment for {lead.customerName}</h2>
           <p className="muted">It is booked once the advance is paid.</p>
         </div>
+        {!lead.bill && (
+          <PriceCalculator
+            service={lead.service}
+            choice={choice}
+            onChange={setChoice}
+            onPrice={(amount) => setTotal(String(amount))}
+          />
+        )}
         <TextField
           label="Total amount (₹)"
-          hint={lead.bill ? 'Comes from the bill' : 'Final amount told to the customer'}
+          hint={lead.bill ? 'Change it on the bill' : 'Final amount told to the customer'}
           readOnly={lead.bill !== null}
           inputMode="decimal"
           required
@@ -102,6 +125,7 @@ export function BookAppointmentDialog({ lead, callNote, onClose }: BookAppointme
         />
         <TextField
           label="Advance received (₹)"
+          hint="Added to the bill"
           inputMode="decimal"
           required
           value={advance}
@@ -124,10 +148,13 @@ export function BookAppointmentDialog({ lead, callNote, onClose }: BookAppointme
           onChange={(event) => setPaidOn(event.target.value)}
           error={shown.paidOn}
         />
-        <TextField
-          label="Appointment date"
-          hint="Also becomes the follow-up date. Leave empty if not fixed yet."
-          type="date"
+        <AppointmentField
+          hint="Leave empty if not fixed yet."
+          branch={lead.branch}
+          leadId={lead.leadId}
+          onPick={setAppointment}
+          time={time}
+          onTime={setTime}
           min={paidOn}
           value={appointment}
           onChange={(event) => setAppointment(event.target.value)}
@@ -136,7 +163,7 @@ export function BookAppointmentDialog({ lead, callNote, onClose }: BookAppointme
         <SelectField
           label="Artist"
           hint="They see this customer in their login"
-          options={artistChoices(users, artist)}
+          options={artistChoices(users, lead.branch, artist)}
           placeholder="Not chosen yet"
           value={artist}
           onChange={(event) => setArtist(event.target.value)}

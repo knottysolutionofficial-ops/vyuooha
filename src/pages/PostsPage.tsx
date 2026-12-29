@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { PostChoice, SharedCheckbox, UploadedCheckbox } from '../clients/DoneCheckboxes';
 import { PostDatesDialog } from '../clients/PostDatesDialog';
 import { Button } from '../components/Button';
 import { Card } from '../components/Card';
@@ -9,8 +8,8 @@ import { ViewTabs } from '../components/ViewTabs';
 import { useLayout } from '../layout/AppLayout';
 import { ContactCell, CustomerCell, serviceText } from '../leads/LeadCells';
 import { useLeads } from '../leads/LeadsContext';
-import { postView, type PostView } from '../leads/workflow';
-import type { IsoDate, Lead, PostStatus } from '../types/lead';
+import { missingForPost, postView, type PostView } from '../leads/workflow';
+import type { Lead } from '../types/lead';
 import { daysBetween, formatDate } from '../utils/dates';
 import { filterByBranch } from '../utils/leads';
 import { useToday } from '../utils/useToday';
@@ -22,14 +21,12 @@ const VIEWS: readonly { view: PostView; label: string; empty: string }[] = [
   { view: 'done', label: 'Done', empty: 'No finished posts yet.' },
 ];
 
-const dateText = (date: IsoDate | null) => (date ? formatDate(date) : 'Not set');
-
 /** Every post is done here. The lead form has no post fields. */
 export function PostsPage() {
   const { branch, place } = useLayout();
   const { leads } = useLeads();
   const [params] = useSearchParams();
-  const [dating, setDating] = useState<{ lead: Lead; choice: PostStatus | null } | null>(null);
+  const [dating, setDating] = useState<Lead | null>(null);
   const today = useToday();
 
   const inBranch = filterByBranch(leads, branch);
@@ -69,15 +66,23 @@ export function PostsPage() {
     { header: 'Contact', render: (lead) => <ContactCell lead={lead} /> },
     {
       header: 'Post?',
-      render: (lead) => (
-        <PostChoice lead={lead} onWanted={(choice) => setDating({ lead, choice })} />
-      ),
+      render: (lead) => {
+        const missing = missingForPost(lead);
+        if (missing.length === 0) return lead.postStatus === "Don't Post" ? "Don't post" : 'Posted';
+        return (
+          <ul className="to-do">
+            {missing.map((item) => (
+              <li key={item}>{item}</li>
+            ))}
+          </ul>
+        );
+      },
     },
     {
       header: 'IG/FB',
       render: (lead) => {
         const date = lead.igFbPostDate;
-        if (!date || lead.leadStatus !== 'Post Pending') return dateText(date);
+        if (!date || lead.leadStatus !== 'Post Pending') return date ? formatDate(date) : 'Not set';
         if (date === today) return <strong>Today</strong>;
         return (
           <div>
@@ -87,24 +92,20 @@ export function PostsPage() {
         );
       },
     },
-    { header: 'YouTube', render: (lead) => dateText(lead.ytPostDate) },
-    { header: 'Main page', render: (lead) => dateText(lead.mainPageDate) },
-    { header: 'Social media', render: (lead) => <UploadedCheckbox lead={lead} /> },
-    { header: 'Client', render: (lead) => <SharedCheckbox lead={lead} /> },
     {
       header: 'Action',
-      render: (lead) =>
-        lead.postStatus === null || lead.postStatus === "Don't Post" ? (
-          <span className="muted">None</span>
-        ) : (
+      render: (lead) => {
+        const done = missingForPost(lead).length === 0;
+        return (
           <Button
-            className="button-secondary button-small"
-            onClick={() => setDating({ lead, choice: lead.postStatus })}
+            className={done ? 'button-secondary button-small' : 'button-small'}
+            onClick={() => setDating(lead)}
             aria-label={`Edit post for ${lead.customerName}`}
           >
             Edit post
           </Button>
-        ),
+        );
+      },
     },
   ];
 
@@ -132,7 +133,7 @@ export function PostsPage() {
           emptyMessage={current.empty}
         />
       </Card>
-      {dating && <PostDatesDialog {...dating} onClose={() => setDating(null)} />}
+      {dating && <PostDatesDialog lead={dating} choice={dating.postStatus} onClose={() => setDating(null)} />}
     </>
   );
 }

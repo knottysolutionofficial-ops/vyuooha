@@ -1,16 +1,18 @@
-import { Navigate, Route, Routes } from 'react-router-dom';
+import { Navigate, Route, Routes, useSearchParams } from 'react-router-dom';
 import { Allowed } from './auth/Allowed';
 import { AuthProvider } from './auth/AuthContext';
 import { UsersProvider } from './auth/UsersContext';
+import { AttendanceProvider } from './attendance/AttendanceContext';
 import { BackupProvider } from './backup/BackupContext';
 import { AppLayout } from './layout/AppLayout';
 import { NoticeProvider } from './layout/NoticeContext';
 import { LeadsProvider } from './leads/LeadsContext';
 import { useSmoothScroll } from './motion/useSmoothScroll';
+import { AppointmentsPage } from './pages/AppointmentsPage';
+import { AttendancePage } from './pages/AttendancePage';
 import { BackupPage } from './pages/BackupPage';
 import { BillingPage } from './pages/BillingPage';
 import { BillPage } from './pages/BillPage';
-import { BookingsPage } from './pages/BookingsPage';
 import { ClientsPage } from './pages/ClientsPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { FollowUpsPage } from './pages/FollowUpsPage';
@@ -18,10 +20,21 @@ import { LeadFormPage } from './pages/LeadFormPage';
 import { LeadsPage } from './pages/LeadsPage';
 import { LeadViewPage } from './pages/LeadViewPage';
 import { LoginPage } from './pages/LoginPage';
+import { MyAttendancePage } from './pages/MyAttendancePage';
 import { MyBookingsPage } from './pages/MyBookingsPage';
+import { MyPerformancePage } from './pages/MyPerformancePage';
 import { PostsPage } from './pages/PostsPage';
 import { ReportsPage } from './pages/ReportsPage';
 import { UsersPage } from './pages/UsersPage';
+import { WelcomePage } from './pages/WelcomePage';
+import { RatingsProvider } from './performance/RatingsContext';
+
+/** Bookings had their own page before. They are the lists on Appointments now. */
+function OldBookings() {
+  const view = useSearchParams()[0].get('view');
+  const list = view === 'completed' || view === 'cancelled' ? view : 'booked';
+  return <Navigate to={`/appointments?view=${list}`} replace />;
+}
 
 export function App() {
   useSmoothScroll();
@@ -31,19 +44,24 @@ export function App() {
       <AuthProvider>
         <Routes>
           <Route path="/login" element={<LoginPage />} />
+          <Route path="/welcome" element={<WelcomePage />} />
           <Route
             element={
               <LeadsProvider>
                 <NoticeProvider>
-                  <BackupProvider>
-                    <AppLayout />
-                  </BackupProvider>
+                  <RatingsProvider>
+                    <AttendanceProvider>
+                      <BackupProvider>
+                        <AppLayout />
+                      </BackupProvider>
+                    </AttendanceProvider>
+                  </RatingsProvider>
                 </NoticeProvider>
               </LeadsProvider>
             }
           >
+            <Route path="/dashboard" element={<DashboardPage />} />
             <Route element={<Allowed to="work" />}>
-              <Route path="/dashboard" element={<DashboardPage />} />
               <Route path="/leads" element={<LeadsPage />} />
               <Route path="/leads/new" element={<LeadFormPage />} />
               <Route path="/leads/:leadId" element={<LeadFormPage />} />
@@ -54,12 +72,14 @@ export function App() {
               {/* Removals had their own page before */}
               <Route path="/removals" element={<Navigate to="/leads?service=Removal" replace />} />
               <Route path="/follow-ups" element={<FollowUpsPage />} />
-              <Route path="/bookings" element={<BookingsPage />} />
+              <Route path="/appointments" element={<AppointmentsPage />} />
+              <Route path="/bookings" element={<OldBookings />} />
             </Route>
             <Route element={<Allowed to="posts" />}>
               <Route path="/posts" element={<PostsPage />} />
             </Route>
             <Route element={<Allowed to="manage" />}>
+              <Route path="/attendance" element={<AttendancePage />} />
               <Route path="/reports" element={<ReportsPage />} />
               <Route path="/backup" element={<BackupPage />} />
             </Route>
@@ -68,6 +88,12 @@ export function App() {
             </Route>
             <Route element={<Allowed to="artist" />}>
               <Route path="/my-bookings" element={<MyBookingsPage />} />
+            </Route>
+            <Route element={<Allowed to="attend" />}>
+              <Route path="/my-attendance" element={<MyAttendancePage />} />
+            </Route>
+            <Route element={<Allowed to="own" />}>
+              <Route path="/my-performance" element={<MyPerformancePage />} />
             </Route>
           </Route>
           <Route path="*" element={<Navigate to="/dashboard" replace />} />

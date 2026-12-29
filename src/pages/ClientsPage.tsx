@@ -1,10 +1,12 @@
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { clientsIn, matchesSearch, visitDates, type Person } from '../clients/people';
+import { NewVisitLink } from '../clients/NewVisitLink';
 import { can } from '../auth/access';
 import { useSignedInUser } from '../auth/AuthContext';
 import { Card } from '../components/Card';
 import { DataTable, type Column } from '../components/DataTable';
+import { Icon } from '../components/Icon';
 import { withoutPages } from '../components/Paged';
 import { TextField } from '../components/TextField';
 import { receivedFrom } from '../billing/bill';
@@ -39,7 +41,17 @@ const CLIENT_COLUMNS: readonly Column<Person>[] = [
     },
   },
   { header: 'Paid', render: ({ leads }) => formatRupees(receivedFrom(leads)) },
-  { header: 'Actions', render: (person) => <LeadActions lead={clientLead(person)} /> },
+  {
+    header: 'Actions',
+    render: (person) => (
+      <div className="row-actions">
+        <NewVisitLink lead={clientLead(person)} className="row-action">
+          <Icon name="bookings" size={18} /> New visit
+        </NewVisitLink>
+        <LeadActions lead={clientLead(person)} />
+      </div>
+    ),
+  },
 ];
 
 /** Customers whose work is done, fully paid and finished on social media. */

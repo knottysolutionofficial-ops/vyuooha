@@ -1,53 +1,61 @@
+import { minutesAt, type AttendanceDay } from '../attendance/attendance';
+import { addedNumbers, addedServices } from '../billing/added';
 import { amountsOf, receivedBetween } from '../billing/bill';
 import { serviceText } from '../leads/serviceText';
+import type { StaffRating } from '../performance/RatingsContext';
 import { reminderDate, remindersFor } from '../reminders/reminders';
 import { isRemoval } from '../removals/sittings';
 import type { IsoDate, Lead } from '../types/lead';
-import { formatTattooNumber } from '../utils/leads';
+import { formatTime } from '../utils/dates';
+import { formatServiceNumber } from '../utils/leads';
 import type { Cell, Sheet } from './xlsx';
 
 const day = (date: IsoDate | null): Cell => (date ? { date } : null);
 const yesNo = (value: boolean) => (value ? 'Yes' : 'No');
 
+/** In the order of the studio's own sheet. */
 const LEAD_COLUMNS: readonly [string, (lead: Lead) => Cell][] = [
   ['Lead ID', (lead) => lead.leadId],
+  ['Executive', (lead) => lead.executive],
   ['Enquiry date', (lead) => day(lead.date)],
   ['Customer', (lead) => lead.customerName],
   ['Mobile', (lead) => lead.mobile],
   ['WhatsApp', (lead) => lead.whatsapp],
-  // The whole number must never leave the CRM in a file: see the Lead type
-  ['Aadhaar (last 4)', (lead) => lead.aadhaarNumber.slice(-4)],
-  ['Branch', (lead) => lead.branch],
-  ['Admin', (lead) => lead.executive],
+  ['City', (lead) => lead.city ?? null],
   ['Source', (lead) => lead.source],
   ['Service', serviceText],
+  ['Size', (lead) => lead.tattooDetails?.size ?? null],
+  ['Placement', (lead) => lead.tattooDetails?.bodyPlacement ?? null],
+  ['Budget (₹)', (lead) => lead.budget],
+  ['Preferred date', (lead) => day(lead.preferredDate ?? null)],
   ['Interest', (lead) => lead.interest],
-  ['Occupation', (lead) => lead.occupation],
-  ['Lead status', (lead) => lead.leadStatus],
   ['Follow-up date', (lead) => day(lead.followUpDate)],
+  ['Lead status', (lead) => lead.leadStatus],
   ['Booking status', (lead) => lead.bookingStatus],
   ['Booked on', (lead) => day(lead.bookingConfirmedDate)],
   ['Appointment', (lead) => day(lead.appointmentDate)],
+  ['Appointment time', (lead) => (lead.appointmentTime ? formatTime(lead.appointmentTime) : null)],
   ['Work done', (lead) => day(lead.bookingCompletedDate)],
+  ['Remarks', (lead) => lead.remarks],
   ['Artist', (lead) => lead.tattooDetails?.artist || lead.artist],
-  ['Budget (₹)', (lead) => lead.budget],
+  ['Rating', (lead) => lead.starRating],
+  ['Occupation', (lead) => lead.occupation],
+  // The whole number must never leave the CRM in a file: see the Lead type
+  ['Aadhaar (last 4)', (lead) => lead.aadhaarNumber.slice(-4)],
   ['Total (₹)', (lead) => lead.actualBudget],
   ['Paid (₹)', (lead) => amountsOf(lead).paid],
   ['Balance (₹)', (lead) => (lead.bill ? amountsOf(lead).balance : null)],
-  ['Tattoo number', (lead) => (lead.actualId === null ? null : formatTattooNumber(lead.branch, lead.actualId))],
+  ['Service number', (lead) => (lead.actualId === null ? null : formatServiceNumber(lead.branch, lead.actualId))],
   ['Tattoo type', (lead) => lead.tattooDetails?.tattooType ?? null],
   ['Design', (lead) => lead.tattooDetails?.designDescription ?? null],
-  ['Placement', (lead) => lead.tattooDetails?.bodyPlacement ?? null],
-  ['Size', (lead) => lead.tattooDetails?.size ?? null],
-  ['Rating', (lead) => lead.starRating],
   ['Post', (lead) => lead.postStatus],
   ['IG/FB date', (lead) => day(lead.igFbPostDate)],
+  ['Shared with client', (lead) => yesNo(lead.clientPostShared)],
   ['YouTube date', (lead) => day(lead.ytPostDate)],
   ['Main page date', (lead) => day(lead.mainPageDate)],
   ['Uploaded', (lead) => yesNo(lead.postUploaded)],
-  ['Shared with client', (lead) => yesNo(lead.clientPostShared)],
-  ['Remarks', (lead) => lead.remarks],
   ['Last changed', (lead) => day(lead.lastUpdated)],
+  ['Branch', (lead) => lead.branch],
 ];
 
 function leadSheet(name: string, leads: readonly Lead[]): Sheet {
@@ -62,7 +70,12 @@ const who = (lead: Lead): Cell[] => [lead.leadId, lead.customerName, lead.mobile
 const WHO = ['Lead ID', 'Customer', 'Mobile', 'Branch'];
 
 /** Everything in the CRM on one day, for both branches. */
-export function backupSheets(leads: readonly Lead[], today: IsoDate): Sheet[] {
+export function backupSheets(
+  leads: readonly Lead[],
+  today: IsoDate,
+  ratings: readonly (StaffRating & { name: string })[],
+  attendance: readonly (AttendanceDay & { name: string })[],
+): Sheet[] {
   const changed = leads.filter((lead) => lead.lastUpdated === today);
   const waiting = remindersFor(leads, today, true);
   return [
@@ -82,7 +95,7 @@ export function backupSheets(leads: readonly Lead[], today: IsoDate): Sheet[] {
     leadSheet('Changed today', changed),
     {
       name: 'Pending work',
-      headers: ['What', ...WHO, 'Service', 'Admin', 'Date'],
+      headers: ['What', ...WHO, 'Service', 'Executive', 'Date'],
       rows: waiting.flatMap(({ kind, title, leads: items }) =>
         items.map((lead) => [title, ...who(lead), serviceText(lead), lead.executive, day(reminderDate(kind, lead))]),
       ),
@@ -90,12 +103,19 @@ export function backupSheets(leads: readonly Lead[], today: IsoDate): Sheet[] {
     leadSheet('All leads', leads),
     {
       name: 'Bill items',
-      headers: [...WHO, 'Service', 'Work date', 'Price (₹)', 'Discount (₹)', 'Offer on the bill (%)'],
-      rows: leads.flatMap((lead) =>
-        (lead.bill?.items ?? []).map((item) => [
-          ...who(lead), item.description, day(item.date), item.price, item.discount, lead.bill?.offerPercent ?? 0,
-        ]),
-      ),
+      headers: [...WHO, 'Service', 'Work date', 'Price (₹)', 'Discount (₹)', 'Offer on the bill (%)', 'Service number'],
+      rows: leads.flatMap((lead) => {
+        const added = addedServices(lead);
+        const numbers = addedNumbers(lead);
+        return (lead.bill?.items ?? []).map((item, index) => {
+          const number =
+            index === 0 ? lead.actualId : numbers[added.findIndex((other) => other.item === item)]?.actualId;
+          return [
+            ...who(lead), item.description, day(item.date), item.price, item.discount, lead.bill?.offerPercent ?? 0,
+            number ? formatServiceNumber(lead.branch, number) : null,
+          ];
+        });
+      }),
     },
     {
       name: 'Payments',
@@ -110,6 +130,29 @@ export function backupSheets(leads: readonly Lead[], today: IsoDate): Sheet[] {
       rows: leads
         .filter(isRemoval)
         .flatMap((lead) => lead.sittings.map((item) => [...who(lead), item.set, day(item.date), item.artist])),
+    },
+    {
+      name: 'Staff ratings',
+      headers: ['Name', 'Branch', 'Month', 'Stars', 'Note', 'Rated by', 'Rated on'],
+      rows: ratings.map((item) => [
+        item.name, item.branch ?? 'Both', item.month, item.stars, item.note, item.ratedBy, day(item.ratedOn),
+      ]),
+    },
+    {
+      // No salaries: the backup is also saved on the executives' computers
+      name: 'Attendance',
+      headers: ['Date', 'Name', 'Office', 'Login', 'Logout', 'Hours', 'Marked as', 'Corrected by'],
+      rows: [...attendance]
+        .sort((a, b) => a.date.localeCompare(b.date))
+        .map((item) => {
+          const minutes = minutesAt(item);
+          return [
+            day(item.date), item.name, item.branch,
+            item.login ? formatTime(item.login) : null, item.logout ? formatTime(item.logout) : null,
+            minutes === null ? null : Math.round((minutes / 60) * 100) / 100,
+            item.mark === 'off' ? 'Week off' : item.mark === 'leave' ? 'Leave' : null, item.changedBy,
+          ];
+        }),
     },
   ];
 }

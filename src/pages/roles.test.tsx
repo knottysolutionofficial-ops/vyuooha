@@ -1,7 +1,7 @@
-import { screen, within } from '@testing-library/react';
+import { cleanup, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import type { Lead } from '../types/lead';
-import { logIn, open } from '../test/app';
+import { enter, logIn, open } from '../test/app';
 
 const menu = () =>
   within(screen.getByRole('navigation', { name: 'Main' }))
@@ -10,15 +10,15 @@ const menu = () =>
 const stored = () =>
   JSON.parse(localStorage.getItem('vyuooha-crm-leads-v11') ?? '[]') as Lead[];
 
-const WORK = ['/dashboard', '/leads', '/follow-ups', '/bookings', '/billing'];
+const WORK = ['/dashboard', '/leads', '/follow-ups', '/appointments', '/billing'];
 
 describe('what each role can open', () => {
   it.each([
-    ['md', [...WORK, '/posts', '/clients', '/reports', '/backup', '/users']],
-    ['manager', [...WORK, '/posts', '/clients', '/reports', '/backup']],
-    ['admin1', [...WORK, '/clients']],
-    ['admin2', [...WORK, '/posts', '/clients']],
-    ['vetri', ['/my-bookings']],
+    ['md', [...WORK, '/posts', '/clients', '/attendance', '/reports', '/backup', '/users']],
+    ['manager', [...WORK, '/posts', '/clients', '/my-attendance', '/attendance', '/reports', '/backup', '/users']],
+    ['admin1', [...WORK, '/clients', '/my-performance', '/my-attendance']],
+    ['admin2', [...WORK, '/posts', '/clients', '/my-performance', '/my-attendance']],
+    ['vetri', ['/dashboard', '/my-bookings', '/my-performance', '/my-attendance']],
   ])('%s', async (username, pages) => {
     await logIn(username);
     expect(menu()).toEqual(pages);
@@ -26,10 +26,14 @@ describe('what each role can open', () => {
 
   it.each([
     ['admin1', '/posts', 'Dashboard'],
-    ['manager', '/users', 'Dashboard'],
-    ['vetri', '/leads/LD-0001/view', 'My bookings'],
+    ['admin2', '/users', 'Dashboard'],
+    ['admin1', '/reports', 'Dashboard'],
+    ['admin1', '/attendance', 'Dashboard'],
+    ['vetri', '/attendance', 'Dashboard'],
+    ['vetri', '/reports', 'Dashboard'],
+    ['vetri', '/leads/CBE-TAT-0001/view', 'Dashboard'],
   ])('sends %s away from %s', (username, path, heading) => {
-    const ids: Record<string, string> = { manager: 'U-2', admin1: 'U-3', vetri: 'U-5' };
+    const ids: Record<string, string> = { admin2: 'U-4', admin1: 'U-3', vetri: 'U-5' };
     sessionStorage.setItem('vyuooha-crm-user-id', ids[username] ?? '');
     open(path);
     expect(screen.getByRole('heading', { level: 1, name: heading })).toBeInTheDocument();
@@ -37,8 +41,10 @@ describe('what each role can open', () => {
 });
 
 describe('an artist', () => {
-  it('sees only their own booked customers, without phone numbers, and fills in the tattoo', async () => {
+  it('sees only their own booked customers, without phone numbers, and only reads the tattoo details', async () => {
     const user = await logIn('munish');
+    await user.click(screen.getByRole('link', { name: 'My bookings' }));
+    await user.click(screen.getByRole('link', { name: /^Booked/ }));
     const mine = stored().filter(
       (lead) => lead.artist === 'Artist Munish' && lead.bookingStatus === 'Advance Received',
     );
@@ -48,30 +54,28 @@ describe('an artist', () => {
     expect(rows).toHaveLength(mine.length + 1);
     expect(document.body).not.toHaveTextContent(tattoo.mobile);
 
-    await user.click(
-      screen.getByRole('button', { name: `Tattoo details for ${tattoo.customerName}` }),
-    );
-    await user.type(screen.getByLabelText('Tattoo type'), 'Mandala');
-    await user.type(screen.getByLabelText('Size'), '4 x 4 in');
-    await user.click(screen.getByRole('button', { name: 'Save details' }));
-    expect(stored().find((lead) => lead.leadId === tattoo.leadId)).toMatchObject({
-      bookingStatus: 'Advance Received',
-      tattooDetails: { tattooType: 'Mandala', size: '4 x 4 in', artist: 'Artist Munish' },
-    });
+    expect(screen.queryByRole('button', { name: /details/i })).not.toBeInTheDocument();
 
-    // An admin's later edit of the lead keeps what the artist wrote
+    // The executive fills them in on the lead, and the artist sees them
     await user.click(screen.getByRole('button', { name: 'Account menu for Artist Munish' }));
     await user.click(screen.getByRole('button', { name: 'Log out' }));
-    await user.type(screen.getByLabelText('Username'), 'admin1');
+    await user.type(screen.getByLabelText('Username'), 'admin2');
     await user.type(screen.getByLabelText('Password'), 'secret1');
     await user.click(screen.getByRole('button', { name: 'Log in' }));
+    await enter(user);
     await user.click(await screen.findByRole('link', { name: 'Leads' }));
     await user.type(screen.getByLabelText('Search'), tattoo.leadId);
     await user.click(screen.getByRole('link', { name: tattoo.customerName }));
-    expect(screen.getByLabelText('Tattoo type')).toHaveValue('Mandala');
+    await user.selectOptions(screen.getByLabelText('Tattoo style'), 'Design Tattoo');
+    await user.selectOptions(screen.getByLabelText('Tattoo size'), '4 inches');
     await user.click(screen.getByRole('button', { name: 'Save lead' }));
-    expect(stored().find((lead) => lead.leadId === tattoo.leadId)?.tattooDetails).toMatchObject({
-      tattooType: 'Mandala',
-    });
+    cleanup();
+    sessionStorage.clear();
+    const artist = await logIn('munish');
+    await artist.click(screen.getByRole('link', { name: 'My bookings' }));
+    await artist.click(screen.getByRole('link', { name: /^Booked/ }));
+    const row = screen.getByText(tattoo.customerName).closest('tr');
+    expect(row).toHaveTextContent('Design Tattoo');
+    expect(row).toHaveTextContent('4 inches');
   });
 });

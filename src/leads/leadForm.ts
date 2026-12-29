@@ -16,6 +16,7 @@ import {
 } from '../types/lead';
 import { formatRupees } from '../utils/money';
 import { billTotals, withPayment } from '../billing/bill';
+import { priceOf } from '../pricing/prices';
 import { withSitting } from '../removals/sittings';
 import { serviceText } from './serviceText';
 import { isBooked, isCallStatus, settle } from './workflow';
@@ -26,6 +27,7 @@ export interface LeadFormValues {
   mobile: string;
   whatsappSame: boolean;
   whatsapp: string;
+  city: string;
   occupation: string;
   aadhaarNumber: string;
   date: string;
@@ -33,6 +35,8 @@ export interface LeadFormValues {
   service: string;
   set: string;
   budget: string;
+  /** The day the customer asked for, before anything is booked. */
+  preferredDate: string;
   branch: string;
   executive: string;
   interest: string;
@@ -43,6 +47,7 @@ export interface LeadFormValues {
   artist: string;
   bookingConfirmedDate: string;
   appointmentDate: string;
+  appointmentTime: string;
   bookingCompletedDate: string;
   actualBudget: string;
   /** Money taken while filling in the form. Saving adds it to the bill. */
@@ -67,6 +72,7 @@ export function emptyLeadForm(today: IsoDate, branch: Branch, executive: string)
     mobile: '',
     whatsappSame: true,
     whatsapp: '',
+    city: '',
     occupation: '',
     aadhaarNumber: '',
     date: today,
@@ -74,6 +80,7 @@ export function emptyLeadForm(today: IsoDate, branch: Branch, executive: string)
     service: '',
     set: '',
     budget: '',
+    preferredDate: '',
     branch,
     executive,
     interest: '',
@@ -84,6 +91,7 @@ export function emptyLeadForm(today: IsoDate, branch: Branch, executive: string)
     artist: '',
     bookingConfirmedDate: '',
     appointmentDate: '',
+    appointmentTime: '',
     bookingCompletedDate: '',
     actualBudget: '',
     paymentAmount: '',
@@ -98,6 +106,25 @@ export function emptyLeadForm(today: IsoDate, branch: Branch, executive: string)
   };
 }
 
+/** Who the customer is, taken from their earlier leads, latest first. What they want this time is
+    asked again, and so is the source, because reports count where each enquiry came from. */
+export function returningCustomer(leads: readonly [Lead, ...Lead[]]): Partial<LeadFormValues> {
+  const [latest] = leads.map(leadToForm);
+  if (!latest) return {};
+  const known = (name: 'city' | 'occupation' | 'aadhaarNumber') =>
+    leads.map((lead) => leadToForm(lead)[name]).find(Boolean) ?? '';
+  const { customerName, mobile, whatsappSame, whatsapp } = latest;
+  return {
+    customerName,
+    mobile,
+    whatsappSame,
+    whatsapp,
+    city: known('city'),
+    occupation: known('occupation'),
+    aadhaarNumber: known('aadhaarNumber'),
+  };
+}
+
 export function leadToForm(lead: Lead): LeadFormValues {
   const details = lead.tattooDetails;
   return {
@@ -105,6 +132,7 @@ export function leadToForm(lead: Lead): LeadFormValues {
     mobile: lead.mobile,
     whatsappSame: lead.whatsapp === lead.mobile,
     whatsapp: lead.whatsapp === lead.mobile ? '' : lead.whatsapp,
+    city: lead.city ?? '',
     occupation: lead.occupation ?? '',
     aadhaarNumber: lead.aadhaarNumber.replace(/(\d{4})(?=\d)/g, '$1 '),
     date: lead.date,
@@ -112,6 +140,7 @@ export function leadToForm(lead: Lead): LeadFormValues {
     service: lead.service,
     set: lead.set ?? '',
     budget: String(lead.budget),
+    preferredDate: lead.preferredDate ?? '',
     branch: lead.branch,
     executive: lead.executive,
     interest: lead.interest ?? '',
@@ -122,6 +151,7 @@ export function leadToForm(lead: Lead): LeadFormValues {
     artist: lead.artist,
     bookingConfirmedDate: lead.bookingConfirmedDate ?? '',
     appointmentDate: lead.appointmentDate ?? '',
+    appointmentTime: lead.appointmentTime ?? '',
     bookingCompletedDate: lead.bookingCompletedDate ?? '',
     actualBudget: lead.actualBudget === null ? '' : String(lead.actualBudget),
     paymentAmount: '',
@@ -136,6 +166,12 @@ export function leadToForm(lead: Lead): LeadFormValues {
   };
 }
 
+/** The price list's amount for the chosen style and size, or empty when it is not known. */
+function priceOfTattoo({ service, tattooType, size }: LeadFormValues): string {
+  if (service !== 'Tattoo') return '';
+  return String(priceOf(service, { kind: tattooType, size })?.amount ?? '');
+}
+
 /** Applies one edit, plus the other fields that follow from it. */
 export function changeField<K extends keyof LeadFormValues>(
   values: LeadFormValues,
@@ -144,10 +180,8 @@ export function changeField<K extends keyof LeadFormValues>(
   today: IsoDate,
 ): LeadFormValues {
   const next = { ...values, [name]: value };
-  // The follow-up on a booking is the reminder call for the appointment, so the two move together
-  if (name === 'appointmentDate' && values.followUpDate === values.appointmentDate) {
-    next.followUpDate = next.appointmentDate;
-  }
+  // A price worked out for another service does not count
+  if (name === 'service' && !isBooked(values.bookingStatus)) next.actualBudget = '';
   if (name === 'leadStatus') {
     if (value === 'Appointment Booked') next.bookingStatus = 'Advance Received';
     else if (value !== 'Lost') next.bookingStatus = 'Pending';
@@ -164,7 +198,10 @@ export function changeField<K extends keyof LeadFormValues>(
       next.bookingStatus === 'Completed' ? values.bookingCompletedDate || today : '';
     if (isBooked(next.bookingStatus)) {
       next.bookingConfirmedDate ||= today;
-      next.actualBudget ||= values.budget;
+      next.actualBudget ||= priceOfTattoo(values) || values.budget;
+    }
+    if (next.bookingStatus === 'Advance Received' && values.preferredDate >= today) {
+      next.appointmentDate ||= values.preferredDate;
     }
   }
   return next;
@@ -178,6 +215,7 @@ export function visibleSections(values: LeadFormValues) {
     values.bookingStatus === 'Completed' || (booked && values.bookingCompletedDate !== '');
   return {
     set: values.service === 'Removal',
+    tattoo: values.service === 'Tattoo',
     booked,
     finished,
     tattooDetails: booked && values.service === 'Tattoo',
@@ -243,24 +281,36 @@ export function validateLeadForm(
   const badMobile = 'Enter a 10-digit mobile number';
   const badAmount = 'Enter an amount in rupees, such as 2500';
 
+  if (!values.date) errors.date = 'Choose the enquiry date';
+  else if (values.date > today) errors.date = 'The enquiry date cannot be in the future';
+  if (!values.executive) errors.executive = 'This branch has no executive. Add one on the Users page';
   if (!values.customerName.trim()) errors.customerName = "Enter the customer's name";
   if (!mobileDigits(values.mobile)) errors.mobile = badMobile;
   if (!values.whatsappSame && !mobileDigits(values.whatsapp)) errors.whatsapp = badMobile;
-  if (values.aadhaarNumber.trim() && !/^[2-9]\d{11}$/.test(aadhaarDigits(values.aadhaarNumber))) {
-    errors.aadhaarNumber = 'Enter all 12 digits. An Aadhaar number never starts with 0 or 1';
-  }
-  if (!values.service) errors.service = 'Choose a service';
   if (!values.source) errors.source = 'Choose a source';
-  if (!values.date) errors.date = 'Choose the enquiry date';
-  else if (values.date > today) errors.date = 'The enquiry date cannot be in the future';
+  if (!values.service) errors.service = 'Choose a service';
   if (set && finished && !values.set) errors.set = 'Choose the set that was done';
-  if (values.budget && parseAmount(values.budget) === null) errors.budget = badAmount;
-  if (!values.executive) errors.executive = 'Choose an admin';
-  if (values.followUpDate && values.followUpDate < values.date) {
+  // The total takes the place of the budget once booked
+  if (!booked && values.budget && parseAmount(values.budget) === null) errors.budget = badAmount;
+  if (values.preferredDate && values.preferredDate < values.date) {
+    errors.preferredDate = 'The appointment cannot be before the enquiry date';
+  }
+  if (!booked && values.followUpDate && values.followUpDate < values.date) {
     errors.followUpDate = 'The follow-up cannot be before the enquiry date';
   }
   if (values.bookingStatus === 'Pending' && bill && billTotals(bill).paid > 0) {
     errors.bookingStatus = 'Money is already paid, so choose Advance Received or Cancelled';
+  }
+  if (booked && parseAmount(values.actualBudget) === null) errors.actualBudget = badAmount;
+  const due = paymentNeeded(values, bill);
+  if (due && !errors.actualBudget) {
+    const amount = parseAmount(values.paymentAmount);
+    if (due.kind === 'advance') {
+      if (!amount) errors.paymentAmount = 'An appointment is booked only after an advance. Enter what they paid';
+      else if (amount > due.balance) errors.paymentAmount = 'This is more than the total amount';
+    } else if (amount !== due.balance) {
+      errors.paymentAmount = `The balance is ${formatRupees(due.balance)}. Work is completed only after full payment`;
+    }
   }
   if (booked) {
     if (!values.bookingConfirmedDate) errors.bookingConfirmedDate = 'Choose the day they booked';
@@ -279,17 +329,6 @@ export function validateLeadForm(
   if (booked && values.appointmentDate && values.appointmentDate < values.date) {
     errors.appointmentDate = 'The appointment cannot be before the enquiry date';
   }
-  if (booked && parseAmount(values.actualBudget) === null) errors.actualBudget = badAmount;
-  const due = paymentNeeded(values, bill);
-  if (due && !errors.actualBudget) {
-    const amount = parseAmount(values.paymentAmount);
-    if (due.kind === 'advance') {
-      if (!amount) errors.paymentAmount = 'An appointment is booked only after an advance. Enter what they paid';
-      else if (amount > due.balance) errors.paymentAmount = 'This is more than the total amount';
-    } else if (amount !== due.balance) {
-      errors.paymentAmount = `The balance is ${formatRupees(due.balance)}. Work is completed only after full payment`;
-    }
-  }
   if (finished) {
     if (!values.bookingCompletedDate) errors.bookingCompletedDate = 'Choose the completion date';
     else if (values.bookingCompletedDate > today) {
@@ -297,6 +336,9 @@ export function validateLeadForm(
     } else if (values.bookingCompletedDate < values.date) {
       errors.bookingCompletedDate = 'The work cannot be completed before the enquiry date';
     }
+  }
+  if (values.aadhaarNumber.trim() && !/^[2-9]\d{11}$/.test(aadhaarDigits(values.aadhaarNumber))) {
+    errors.aadhaarNumber = 'Enter all 12 digits. An Aadhaar number never starts with 0 or 1';
   }
   return errors;
 }
@@ -316,7 +358,7 @@ function formatMobile(value: string): string {
 }
 
 /** Builds the lead from a form that has passed validateLeadForm, with any new payment on its bill.
-    A new completed tattoo gets its actualId afterwards, from assignActualIds. */
+    Newly completed work gets its actualId afterwards, from assignActualIds. */
 export function formToLead(
   values: LeadFormValues,
   leadId: string,
@@ -364,6 +406,7 @@ function leadFrom(
   ].some((text) => text.trim());
   const posted = show.finished ? existing : undefined;
 
+  const branch = must(oneOf(BRANCHES, values.branch), 'branch');
   const base = {
     leadId,
     executive: values.executive,
@@ -371,15 +414,19 @@ function leadFrom(
     customerName: values.customerName.trim(),
     mobile,
     whatsapp: values.whatsappSame ? mobile : formatMobile(values.whatsapp),
+    city: values.city.trim(),
     aadhaarNumber: aadhaarDigits(values.aadhaarNumber),
     source: must(oneOf(SOURCES, values.source), 'source'),
     budget: parseAmount(values.budget) ?? 0,
-    followUpDate: values.followUpDate || null,
+    preferredDate: values.preferredDate || null,
+    followUpDate: show.booked ? null : values.followUpDate || null,
     interest: oneOf(INTEREST_LEVELS, values.interest),
     leadStatus: must(oneOf(LEAD_STATUSES, values.leadStatus), 'leadStatus'),
     bookingStatus: must(oneOf(BOOKING_STATUSES, values.bookingStatus), 'bookingStatus'),
     bookingConfirmedDate: show.booked ? values.bookingConfirmedDate : null,
     appointmentDate: show.booked ? values.appointmentDate || null : null,
+    appointmentTime:
+      show.booked && values.appointmentDate ? values.appointmentTime || null : null,
     bookingCompletedDate: completedDate,
     remarks: values.remarks.trim(),
     artist: values.artist,
@@ -398,7 +445,15 @@ function leadFrom(
     clientPostShared: posted?.clientPostShared ?? false,
     postUploaded: posted?.postUploaded ?? false,
     bill: existing?.bill ?? null,
-    branch: must(oneOf(BRANCHES, values.branch), 'branch'),
+    branch,
+    // Each service has its own count in each branch, so changing either gives a new number
+    actualId:
+      show.finished && existing?.branch === branch && existing.service === service
+        ? existing.actualId
+        : null,
+    ...(show.finished && existing?.branch === branch && existing.addedIds
+      ? { addedIds: existing.addedIds }
+      : {}),
     lastUpdated: today,
   };
 
@@ -408,17 +463,15 @@ function leadFrom(
         ...base,
         service,
         set: null,
-        // Each branch has its own count, so a lead that changes branch gets a new number
-        actualId:
-          show.finished && existing?.branch === base.branch ? existing.actualId : null,
-        tattooDetails: completedDate || (show.tattooDetails && describesTattoo)
+        tattooDetails: completedDate || describesTattoo
           ? {
               tattooType: values.tattooType.trim(),
               designDescription: values.designDescription.trim(),
               bodyPlacement: values.bodyPlacement.trim(),
               size: values.size.trim(),
-              artist: values.tattooArtist || values.artist,
-              date: values.tattooDate || completedDate || null,
+              // Until the booking the artist is only a wish, and another may take it
+              artist: show.booked ? values.tattooArtist || values.artist : '',
+              date: (show.booked && values.tattooDate) || completedDate || null,
             }
           : null,
       };
@@ -438,13 +491,12 @@ function leadFrom(
         sittings: finishedNow
           ? withSitting(before, { set, date: completedDate, artist: values.artist })
           : before,
-        actualId: null,
         tattooDetails: null,
       };
     }
     case 'Piercing':
     case 'Academy':
     case 'Birthday':
-      return { ...base, service, set: null, actualId: null, tattooDetails: null };
+      return { ...base, service, set: null, tattooDetails: null };
   }
 }

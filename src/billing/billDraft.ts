@@ -1,6 +1,13 @@
 import { parseAmount } from '../leads/leadForm';
-import { serviceText } from '../leads/serviceText';
-import { PAYMENT_METHODS, type Bill, type IsoDate, type Lead } from '../types/lead';
+import { serviceNamed, serviceText } from '../leads/serviceText';
+import { priceOf, type PriceChoice } from '../pricing/prices';
+import {
+  PAYMENT_METHODS,
+  type Bill,
+  type IsoDate,
+  type Lead,
+  type Service,
+} from '../types/lead';
 
 /** What the billing page holds while someone types. Amounts stay text until they are saved. */
 export interface ItemDraft {
@@ -8,6 +15,10 @@ export interface ItemDraft {
   date: string;
   price: string;
   discount: string;
+  /** The name is typed, because it is not one of the studio's services. */
+  other?: boolean;
+  /** What the calculator has for this line. Only its price is saved. */
+  choice?: PriceChoice;
 }
 export interface PaymentDraft {
   date: string;
@@ -18,6 +29,27 @@ export interface BillDraft {
   items: ItemDraft[];
   offerPercent: string;
   payments: PaymentDraft[];
+}
+
+/** The service a line is for, or none for a typed name. */
+export const serviceOf = ({ description, other }: ItemDraft): Service | undefined =>
+  other ? undefined : serviceNamed(description);
+
+export const NO_CHOICE: PriceChoice = { kind: '', size: '' };
+export const OTHER_SERVICE = 'Other';
+
+/** Puts another service on a line. A price worked out for the earlier one does not count. */
+export function withService(item: ItemDraft, picked: string, choice = item.choice): Partial<ItemDraft> {
+  const before = serviceOf(item);
+  const worked = before && choice && priceOf(before, choice)?.amount;
+  const other = picked === OTHER_SERVICE;
+  return {
+    other,
+    // A name typed earlier can be corrected instead of typed again
+    description: !other ? picked : before ? '' : item.description,
+    choice: NO_CHOICE,
+    ...(worked && item.price === String(worked) ? { price: '' } : {}),
+  };
 }
 
 const amountText = (amount: number) => (amount === 0 ? '' : String(amount));
@@ -93,7 +125,8 @@ export function draftErrors(draft: BillDraft, today: IsoDate): Record<string, st
   draft.items.forEach((item, index) => {
     const price = parseAmount(item.price);
     const discount = item.discount ? parseAmount(item.discount) : 0;
-    if (!item.description.trim()) errors[`items.${index}.description`] = 'Enter the service';
+    if (!item.description.trim()) errors[`items.${index}.description`] =
+        item.other ? 'Enter the name' : 'Choose the service';
     if (!item.date) errors[`items.${index}.date`] = 'Choose the date';
     if (price === null) errors[`items.${index}.price`] = badAmount;
     if (discount === null) errors[`items.${index}.discount`] = badAmount;

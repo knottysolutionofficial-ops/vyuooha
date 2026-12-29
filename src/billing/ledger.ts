@@ -6,6 +6,10 @@ import { amountsOf } from './bill';
 export const isUnpaid = (lead: Lead) =>
   lead.bill !== null && lead.bookingStatus !== 'Cancelled' && amountsOf(lead).balance > 0;
 
+/** Nothing left to pay. A cancelled booking is neither paid nor due. */
+export const isPaid = (lead: Lead) =>
+  lead.bill !== null && lead.bookingStatus !== 'Cancelled' && amountsOf(lead).balance <= 0;
+
 /** The work is done but not fully paid, so this money is due now. */
 export const isDueNow = (lead: Lead) => isUnpaid(lead) && lead.bookingCompletedDate !== null;
 

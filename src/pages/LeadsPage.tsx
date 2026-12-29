@@ -3,34 +3,31 @@ import { Card } from '../components/Card';
 import { DataTable, type Column } from '../components/DataTable';
 import { withoutPages } from '../components/Paged';
 import { SelectField } from '../components/SelectField';
-import { StatusBadge } from '../components/StatusBadge';
 import { TextField } from '../components/TextField';
 import { useLayout } from '../layout/AppLayout';
 import { LeadActions } from '../leads/LeadActions';
-import { ContactCell, CustomerCell, serviceText, StatusCell } from '../leads/LeadCells';
+import { ContactCell, CustomerCell, serviceText } from '../leads/LeadCells';
+import { NextStepButton, NextStepText } from '../reminders/NextStep';
 import { useLeads } from '../leads/LeadsContext';
 import { followUpView } from '../leads/workflow';
-import { INTEREST_LEVELS, LEAD_STATUSES, SERVICES, SETS, type IsoDate, type Lead } from '../types/lead';
-import { formatDate } from '../utils/dates';
+import { INTEREST_LEVELS, LEAD_STATUSES, SERVICES, SETS, type Lead } from '../types/lead';
 import { filterByBranch } from '../utils/leads';
 import { useToday } from '../utils/useToday';
 
-const columnsFor = (today: IsoDate): readonly Column<Lead>[] => [
+const COLUMNS: readonly Column<Lead>[] = [
   { header: 'Customer', render: (lead) => <CustomerCell lead={lead} /> },
   { header: 'Contact', render: (lead) => <ContactCell lead={lead} /> },
   { header: 'Service', render: serviceText },
-  { header: 'Lead status', render: (lead) => <StatusCell lead={lead} /> },
-  { header: 'Booking', render: (lead) => <StatusBadge status={lead.bookingStatus} /> },
+  { header: 'Next step', render: (lead) => <NextStepText lead={lead} /> },
   {
-    header: 'Follow-up date',
+    header: 'Actions',
     render: (lead) => (
-      <div>
-        {lead.followUpDate ? formatDate(lead.followUpDate) : 'Not set'}
-        {followUpView(lead, today) === 'overdue' && <span className="cell-note late">Overdue</span>}
+      <div className="lead-buttons">
+        <NextStepButton lead={lead} />
+        <LeadActions lead={lead} />
       </div>
     ),
   },
-  { header: 'Actions', render: (lead) => <LeadActions lead={lead} /> },
 ];
 
 export function LeadsPage() {
@@ -115,7 +112,7 @@ export function LeadsPage() {
         </div>
         <DataTable
           label="Leads"
-          columns={columnsFor(today)}
+          columns={COLUMNS}
           rows={shown}
           rowKey={(lead) => lead.leadId}
           isLate={(lead) => followUpView(lead, today) === 'overdue'}

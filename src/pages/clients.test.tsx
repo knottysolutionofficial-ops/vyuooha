@@ -1,6 +1,6 @@
 import { cleanup, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { choose, fillNewLead, open, openDashboard, openLeads, save } from '../test/app';
+import { choose, fillNewLead, open, openDashboard, openDashboardIn, openLeads, save } from '../test/app';
 
 type User = Awaited<ReturnType<typeof openDashboard>>;
 // Some links also say how many are on the page
@@ -18,9 +18,36 @@ describe('clients', () => {
     const all = Number(count());
     expect(all).toBeGreaterThan(0);
     expect(screen.getByText(`${all} shown`)).toBeInTheDocument();
-    await user.selectOptions(screen.getByLabelText('Branch'), 'Ramanathapuram');
+    cleanup();
+    sessionStorage.clear();
+    await go(await openDashboardIn('Ramanathapuram'), 'Clients');
     expect(Number(count())).toBeLessThan(all);
     expect(screen.getByText(`${count()} shown`)).toBeInTheDocument();
+  });
+
+  it('starts a new visit with the details of the client, and keeps them one client', async () => {
+    const user = await openDashboard();
+    await go(user, 'Clients');
+    const before = screen.getByText(/ shown$/).textContent;
+    const link = screen.getAllByRole('link', { name: /^New visit for / })[0] as HTMLElement;
+    const name = link.getAttribute('aria-label')?.replace('New visit for ', '') ?? '';
+    await user.click(link);
+    expect(screen.getByRole('heading', { level: 1, name: `New visit for ${name}` })).toBeInTheDocument();
+    expect(screen.getByLabelText('Customer name')).toHaveValue(name);
+    expect(screen.getByLabelText('Mobile')).not.toHaveValue('');
+    expect(screen.getByRole('heading', { name: 'Other enquiries' })).toBeInTheDocument();
+    // What they want this time is asked again
+    expect(screen.getByRole('radio', { name: 'Tattoo' })).not.toBeChecked();
+    expect(screen.getByLabelText('Budget (₹)')).toHaveValue('');
+    await choose(user, 'Walk-in');
+    await choose(user, 'Academy');
+    await save(user);
+    expect(screen.getByRole('heading', { level: 1, name: 'Clients' })).toBeInTheDocument();
+    expect(screen.getByText(before ?? '')).toBeInTheDocument();
+    await user.click(screen.getByRole('link', { name: `View ${name}` }));
+    expect(screen.getByText(/Academy, New/)).toBeInTheDocument();
+    await user.click(screen.getByRole('link', { name: `New visit for ${name}` }));
+    expect(screen.getByLabelText('Customer name')).toHaveValue(name);
   });
 
   it('moves a paid lead to Clients once the post is uploaded and shared', async () => {
@@ -35,12 +62,15 @@ describe('clients', () => {
     await user.type(search(), '9000012345');
     expect(screen.getByText('No clients match.')).toBeInTheDocument();
     await user.click(screen.getByRole('link', { name: /more waiting in Posts/ }));
-    await user.selectOptions(screen.getByLabelText('Post choice for Test Customer'), 'With Face');
+    await user.click(screen.getByRole('button', { name: 'Edit post for Test Customer' }));
+    await user.click(screen.getByRole('radio', { name: 'With Face' }));
     // The date is today already
     await user.click(screen.getByRole('button', { name: 'Save post' }));
     expect(screen.getByRole('status')).toHaveTextContent('With Face, post on');
-    await user.click(screen.getByRole('checkbox', { name: 'Uploaded for Test Customer' }));
-    await user.click(screen.getByRole('checkbox', { name: 'Shared with Test Customer' }));
+    await user.click(screen.getByRole('button', { name: 'Edit post for Test Customer' }));
+    await user.click(screen.getByLabelText('Uploaded to social media'));
+    await user.click(screen.getByLabelText('Shared with client'));
+    await user.click(screen.getByRole('button', { name: 'Save post' }));
     expect(screen.getByRole('status')).toHaveTextContent('Now in Clients.');
     await go(user, 'Clients');
     await user.type(search(), '9000012345');
@@ -113,6 +143,7 @@ describe('billing', () => {
     await user.click(screen.getByRole('link', { name: 'Bill for Test Customer' }));
     const sheet = () => screen.getByRole('region', { name: 'Bill' });
     expect(screen.getByRole('button', { name: 'Print bill' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Send on WhatsApp' })).toBeDisabled();
     // The service and date come from the lead, so only the amounts are open
     expect(screen.queryByLabelText('Name of service 1')).not.toBeInTheDocument();
     await user.type(screen.getByLabelText('Discount on service 1'), '6000');
@@ -130,13 +161,30 @@ describe('billing', () => {
     expect(screen.queryByLabelText('Price of service 1')).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Add another service' }));
-    await user.type(screen.getByLabelText('Name of service 2'), 'Second tattoo');
+    const name = screen.getByLabelText('Name of service 2');
+    expect(within(name).getAllByRole('option').map((option) => option.textContent)).toEqual([
+      'Choose', 'Tattoo', 'Piercing', 'Removal', 'Academy', 'Birthday', 'Other',
+    ]);
+    await user.click(screen.getByRole('button', { name: 'Save bill' }));
+    expect(screen.getByText('Choose the service')).toBeInTheDocument();
+    // A service with a price list brings its calculator, and its price goes with it
+    await user.selectOptions(name, 'Piercing');
+    await user.selectOptions(screen.getByLabelText('Piercing', { selector: 'select' }), 'Belly piercing');
+    expect(screen.getByLabelText('Price of service 2')).toHaveValue('1000');
+    await user.selectOptions(name, 'Other');
+    expect(screen.queryByText('Price calculator')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Price of service 2')).toHaveValue('');
+    await user.type(screen.getByLabelText('Other name of service 2'), 'Second tattoo');
     await user.type(screen.getByLabelText('Price of service 2'), '2000');
     await user.click(screen.getByRole('button', { name: 'Save bill' }));
     expect(screen.getByRole('status')).toHaveTextContent('no longer valid');
     expect(sheet()).toHaveTextContent('Redeem offer (10%)−₹600');
-    expect(sheet()).toHaveTextContent('Revision 2');
-    expect(sheet()).toHaveTextContent('Balance₹1,800');
+    expect(sheet()).toHaveTextContent('Revision2');
+    expect(sheet()).toHaveTextContent('Balance due₹1,800');
+    expect(sheet()).toHaveTextContent('Part paid');
+    expect(sheet()).toHaveTextContent('Rupees Five Thousand Four Hundred Only');
+    expect(within(sheet()).getByRole('img', { name: 'Vyuooha Tattoo Studio' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Send on WhatsApp' })).toBeEnabled();
   });
 });
 

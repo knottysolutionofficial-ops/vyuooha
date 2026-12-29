@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { StatusBadge } from '../components/StatusBadge';
 import type { Lead } from '../types/lead';
+import { whatsappLink } from '../utils/whatsapp';
 
 interface LeadLinkProps {
   lead: Lead;
@@ -11,6 +12,8 @@ interface LeadLinkProps {
   complete?: boolean;
   /** The form section to jump to. */
   section?: string;
+  /** Where leaving that page goes. Left out, it is this page. */
+  from?: string;
   className?: string;
   label?: string;
   /** Shown when the mouse rests on it */
@@ -24,6 +27,7 @@ export function LeadLink({
   page = 'form',
   complete,
   section,
+  from,
   className,
   label,
   title,
@@ -36,7 +40,7 @@ export function LeadLink({
         pathname: page === 'form' ? `/leads/${lead.leadId}` : `/leads/${lead.leadId}/${page}`,
         search: complete ? '?complete=1' : '',
       }}
-      state={{ from: pathname + search, section }}
+      state={{ from: from ?? pathname + search, section }}
       className={className}
       aria-label={label}
       title={title}
@@ -65,7 +69,7 @@ export function ContactCell({ lead }: { lead: Lead }) {
       <a href={`tel:+${digits(lead.mobile)}`}>{lead.mobile}</a>
       <span className="cell-note">
         <a
-          href={`https://wa.me/${digits(lead.whatsapp)}`}
+          href={whatsappLink(lead.whatsapp)}
           target="_blank"
           rel="noreferrer"
           aria-label={`WhatsApp ${lead.customerName}`}

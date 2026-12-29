@@ -1,7 +1,7 @@
-import { fireEvent, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import type { Lead } from '../types/lead';
-import { fillNewLead, openDashboard, openLeads, save } from '../test/app';
+import { fillNewLead, open, openDashboard, openLeads, save } from '../test/app';
 import { addDays, toIsoDate } from '../utils/dates';
 
 const stored = (name: string) =>
@@ -47,6 +47,28 @@ describe('booking an appointment', () => {
     expect(lead?.bill?.payments).toMatchObject([{ amount: 2000 }]);
   });
 
+  it('offers the advance first, then the bill with that advance on it', async () => {
+    const user = await openLeads();
+    await fillNewLead(user, 'Piercing');
+    await save(user);
+    const id = stored('Test Customer')?.leadId;
+    cleanup();
+    open(`/leads/${id}/view`);
+    const page = within(screen.getByRole('main'));
+    expect(page.queryByRole('link', { name: 'Bill' })).not.toBeInTheDocument();
+    await user.click(page.getByRole('button', { name: 'Take advance' }));
+    await user.type(screen.getByLabelText('Total amount (₹)'), '1500');
+    await user.type(screen.getByLabelText('Advance received (₹)'), '500');
+    await user.click(screen.getByRole('button', { name: 'Book appointment' }));
+    expect(screen.getByRole('status')).toHaveTextContent('Advance ₹500 added to the bill.');
+
+    expect(page.queryByRole('button', { name: 'Take advance' })).not.toBeInTheDocument();
+    await user.click(page.getByRole('link', { name: 'Bill' }));
+    expect(screen.getByRole('region', { name: 'Bill' })).toHaveTextContent('₹500');
+    expect(screen.getByText('Balance ₹1,000')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Edit payment 1' })).toBeInTheDocument();
+  });
+
   it('completes in the form only after full payment, then waits for the post', async () => {
     const user = await openLeads();
     await fillNewLead(user, 'Piercing');
@@ -76,8 +98,10 @@ describe('booking an appointment', () => {
 
   it('clears the dates when a booking is cancelled, and keeps the advance on the bill', async () => {
     const user = await openDashboard();
-    await user.click(screen.getByRole('link', { name: /^Bookings/ }));
-    await user.click(screen.getByRole('button', { name: 'Cancel booking: Manoj Prabhu' }));
+    await user.click(screen.getByRole('link', { name: /^Appointments(,|$)/ }));
+    await user.click(screen.getByRole('link', { name: /^Booked \d/ }));
+    await user.click(screen.getByRole('link', { name: /^Manoj Prabhu/ }));
+    await user.click(screen.getByRole('button', { name: 'Cancel booking' }));
     const lead = stored('Manoj Prabhu');
     expect(lead).toMatchObject({
       leadStatus: 'Lost',

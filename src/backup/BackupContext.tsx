@@ -8,9 +8,13 @@ import {
   useState,
   type ReactNode,
 } from 'react';
+import { useAttendance } from '../attendance/AttendanceContext';
+import type { AttendanceDay } from '../attendance/attendance';
 import { can } from '../auth/access';
 import { useAuth } from '../auth/AuthContext';
+import { useUsers } from '../auth/UsersContext';
 import { useLeads } from '../leads/LeadsContext';
+import { useRatings, type StaffRating } from '../performance/RatingsContext';
 import type { Lead } from '../types/lead';
 import { toIsoDate } from '../utils/dates';
 import { rememberedFolder, rememberFolder, writeToFolder } from './folder';
@@ -45,12 +49,19 @@ function readSettings(): BackupSettings {
   return saved ? (JSON.parse(saved) as BackupSettings) : NO_BACKUP;
 }
 
-const makeFile = (leads: readonly Lead[], today: string) =>
-  new Blob([buildXlsx(backupSheets(leads, today))], { type: EXCEL });
+/** Everything that goes into the file. */
+interface Contents {
+  leads: readonly Lead[];
+  ratings: readonly (StaffRating & { name: string })[];
+  attendance: readonly (AttendanceDay & { name: string })[];
+}
 
-function download(leads: readonly Lead[]) {
+const makeFile = ({ leads, ratings, attendance }: Contents, today: string) =>
+  new Blob([buildXlsx(backupSheets(leads, today, ratings, attendance))], { type: EXCEL });
+
+function download(contents: Contents) {
   const today = toIsoDate(new Date());
-  const url = URL.createObjectURL(makeFile(leads, today));
+  const url = URL.createObjectURL(makeFile(contents, today));
   const link = document.createElement('a');
   link.href = url;
   link.download = backupName(today);
@@ -62,12 +73,21 @@ function download(leads: readonly Lead[]) {
     With a backend, the server should do this instead, so it does not depend on an open page. */
 export function BackupProvider({ children }: { children: ReactNode }) {
   const { leads } = useLeads();
+  const { ratings } = useRatings();
+  const { days } = useAttendance();
+  const { users } = useUsers();
+  const contents = useMemo<Contents>(() => {
+    const nameOf = (id: string) => users.find(({ userId }) => userId === id)?.name ?? id;
+    const named = <Item extends { userId: string }>(items: readonly Item[]) =>
+      items.map((item) => ({ ...item, name: nameOf(item.userId) }));
+    return { leads, ratings: named(ratings), attendance: named(days) };
+  }, [leads, ratings, days, users]);
   const { user } = useAuth();
   const [settings, setSettings] = useState(readSettings);
   const [problem, setProblem] = useState<BackupProblem>(null);
   const saving = useRef(false);
-  /** The leads in the last backup, to know whether anything changed since. */
-  const savedLeads = useRef<readonly Lead[] | null>(null);
+  /** What was in the last backup, to know whether anything changed since. */
+  const lastSaved = useRef<Contents | null>(null);
   const failedAt = useRef(0);
   const allowed = user !== null && can(user, 'work');
 
@@ -96,11 +116,11 @@ export function BackupProvider({ children }: { children: ReactNode }) {
             return false;
           }
           const today = toIsoDate(new Date());
-          await writeToFolder(folder, backupName(today), makeFile(leads, today));
+          await writeToFolder(folder, backupName(today), makeFile(contents, today));
         } else {
-          download(leads);
+          download(contents);
         }
-        savedLeads.current = leads;
+        lastSaved.current = contents;
         change({ lastDay: toIsoDate(new Date()), lastAt: Date.now() });
         setProblem(null);
         return true;
@@ -113,7 +133,7 @@ export function BackupProvider({ children }: { children: ReactNode }) {
         saving.current = false;
       }
     },
-    [leads, change],
+    [contents, change],
   );
 
   useEffect(() => {
@@ -123,14 +143,14 @@ export function BackupProvider({ children }: { children: ReactNode }) {
       const current = readSettings();
       const now = Date.now();
       if (now - failedAt.current < REFRESH_MS) return;
-      if (backupDue(current, toIsoDate(new Date()), now, savedLeads.current !== leads)) {
+      if (backupDue(current, toIsoDate(new Date()), now, lastSaved.current !== contents)) {
         void save(false);
       }
     };
     check();
     const timer = setInterval(check, CHECK_MS);
     return () => clearInterval(timer);
-  }, [allowed, leads, save, settings.mode]);
+  }, [allowed, contents, save, settings.mode]);
 
   const value = useMemo<BackupValue>(
     () => ({
@@ -162,9 +182,9 @@ export function BackupProvider({ children }: { children: ReactNode }) {
         change({ mode: null, folderName: '' });
         setProblem(null);
       },
-      downloadCopy: () => download(leads),
+      downloadCopy: () => download(contents),
     }),
-    [settings, problem, leads, save, change],
+    [settings, problem, contents, save, change],
   );
 
   return <BackupContext.Provider value={value}>{children}</BackupContext.Provider>;

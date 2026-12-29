@@ -6,7 +6,7 @@ import { Card } from '../components/Card';
 import { TextField } from '../components/TextField';
 import { useNotify } from '../layout/NoticeContext';
 import type { Branch } from '../types/lead';
-import { formatTattooNumber, lastActualId } from '../utils/leads';
+import { formatServiceNumber, lastActualId } from '../utils/leads';
 import { useLeads } from './LeadsContext';
 
 /** Connects one branch's tattoo numbers to the count it kept on paper. Only the MD and managers change it. */
@@ -20,10 +20,8 @@ export function TattooNumberCard({ branch }: { branch: Branch }) {
 
   const old = oldNumbers[branch];
   const title = `${branch} tattoo numbers`;
-  const status =
-    old === null
-      ? 'Waiting'
-      : `Next: ${formatTattooNumber(branch, lastActualId(leads, branch, old) + 1)}`;
+  const last = lastActualId(leads, { branch, service: 'Tattoo' }, old);
+  const status = `Next: ${formatServiceNumber(branch, last + 1)}`;
 
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault();
@@ -38,13 +36,13 @@ export function TattooNumberCard({ branch }: { branch: Branch }) {
     setEditing(false);
   };
 
-  if (!mayChange || (old !== null && !editing)) {
+  if (!mayChange || !editing) {
     return (
       <Card title={title} description={status}>
         <div className="tattoo-number">
           <p>
-            {old === null
-              ? 'The MD or manager still has to enter the last number from the paper record.'
+            {old === 0
+              ? 'The CRM counts from 1. The MD or manager can continue from the paper record instead.'
               : `The paper record ended at ${old}. The CRM continues from there.`}
           </p>
           {mayChange && (
@@ -73,18 +71,12 @@ export function TattooNumberCard({ branch }: { branch: Branch }) {
           value={text}
           onChange={(event) => setText(event.target.value)}
           error={error}
-          hint={
-            editing
-              ? "All of this branch's CRM numbers move by the same amount"
-              : 'Completed tattoos get their numbers once you save this'
-          }
+          hint="All of this branch's CRM numbers move by the same amount"
         />
         <div className="tattoo-number-actions">
-          {editing && (
-            <Button className="button-secondary" onClick={() => setEditing(false)}>
-              Cancel
-            </Button>
-          )}
+          <Button className="button-secondary" onClick={() => setEditing(false)}>
+            Cancel
+          </Button>
           <Button type="submit" aria-label={`Save the ${branch} number`}>
             Save
           </Button>

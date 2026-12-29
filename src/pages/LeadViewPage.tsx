@@ -1,22 +1,26 @@
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
+import { addedNumbers } from '../billing/added';
 import { billTotals } from '../billing/bill';
+import { NewVisitLink } from '../clients/NewVisitLink';
 import { personOf, visitDates } from '../clients/people';
 import { Button } from '../components/Button';
 import { Card } from '../components/Card';
 import { StatusBadge } from '../components/StatusBadge';
 import { useSignedInUser } from '../auth/AuthContext';
 import { useNotify } from '../layout/NoticeContext';
+import { appointmentText } from '../calendar/appointments';
 import { BookAppointmentDialog } from '../leads/BookAppointmentDialog';
 import { LeadLink, serviceText, StatusCell } from '../leads/LeadCells';
 import { LeadRoute, useBackPath } from '../leads/LeadRoute';
 import { useLeads } from '../leads/LeadsContext';
-import { missingForClient } from '../leads/workflow';
+import { isBooked, missingForClient } from '../leads/workflow';
+import { NextStepText } from '../reminders/NextStep';
 import { AddSetDialog } from '../removals/AddSetDialog';
 import { isRemoval, openSets, removeLastSitting, type RemovalLead } from '../removals/sittings';
 import type { IsoDate, Lead } from '../types/lead';
 import { formatDate } from '../utils/dates';
-import { filterByBranch, formatTattooNumber } from '../utils/leads';
+import { filterByBranch, formatServiceNumber, needsFollowUp } from '../utils/leads';
 import { formatRupees } from '../utils/money';
 
 export function LeadViewPage() {
@@ -28,8 +32,8 @@ const dateText = (date: IsoDate | null) => (date ? formatDate(date) : 'Not set')
 function Facts({ rows }: { rows: readonly (readonly [string, ReactNode])[] }) {
   return (
     <dl className="facts">
-      {rows.map(([label, value]) => (
-        <div key={label}>
+      {rows.map(([label, value], index) => (
+        <div key={`${label} ${index}`}>
           <dt>{label}</dt>
           <dd>{value || 'Not set'}</dd>
         </div>
@@ -39,7 +43,8 @@ function Facts({ rows }: { rows: readonly (readonly [string, ReactNode])[] }) {
 }
 
 function LeadView({ lead }: { lead: Lead }) {
-  const { leads } = useLeads();
+  const { leads, updateLead } = useLeads();
+  const notify = useNotify();
   const me = useSignedInUser();
   const back = useBackPath('/leads');
   const person = personOf(filterByBranch(leads, me.branch), lead);
@@ -48,6 +53,16 @@ function LeadView({ lead }: { lead: Lead }) {
   const [booking, setBooking] = useState(false);
   const details = lead.tattooDetails;
   const totals = lead.bill && billTotals(lead.bill);
+  const booked = lead.bookingStatus === 'Advance Received' && !lead.bookingCompletedDate;
+
+  // The advance starts the bill, so before it there is only the advance to take
+  const hasBill = lead.bill !== null || isBooked(lead.bookingStatus);
+
+  const cancel = () =>
+    notify(
+      `${lead.customerName}: booking cancelled and lead marked Lost. The advance stays on the bill, so remove it there if you gave it back.`,
+      updateLead(lead, { bookingStatus: 'Cancelled', followUpDate: null }),
+    );
 
   return (
     <>
@@ -57,21 +72,34 @@ function LeadView({ lead }: { lead: Lead }) {
           <p>
             {lead.leadId}, {serviceText(lead)}. <Link to={back}>Back</Link>
           </p>
+          <NextStepText lead={lead} />
         </div>
         <div className="title-buttons">
+          {booked && (
+            <button type="button" className="text-button" onClick={cancel}>
+              Cancel booking
+            </button>
+          )}
           {lead.bookingStatus === 'Pending' && lead.leadStatus !== 'Lost' && (
             <Button className="button-secondary" onClick={() => setBooking(true)}>
               Take advance
             </Button>
           )}
-          {lead.bookingStatus === 'Advance Received' && !lead.bookingCompletedDate && (
-            <LeadLink lead={lead} complete section="booking" className="button button-secondary">
+          {booked && (
+            <LeadLink lead={lead} complete section="booking" from={back} className="button button-secondary">
               Complete
             </LeadLink>
           )}
-          <LeadLink lead={lead} page="bill" className="button button-secondary">
-            Bill
-          </LeadLink>
+          {lead.bookingStatus === 'Completed' && (
+            <NewVisitLink lead={lead} className="button button-secondary">
+              New visit
+            </NewVisitLink>
+          )}
+          {hasBill && (
+            <LeadLink lead={lead} page="bill" className="button button-secondary">
+              Bill
+            </LeadLink>
+          )}
           <LeadLink lead={lead} className="button">
             Edit
           </LeadLink>
@@ -86,10 +114,11 @@ function LeadView({ lead }: { lead: Lead }) {
             rows={[
               ['Mobile', lead.mobile],
               ['WhatsApp', lead.whatsapp],
+              ['City', lead.city],
               ['Aadhaar', lead.aadhaarNumber && `•••• •••• ${lead.aadhaarNumber.slice(-4)}`],
               ['Occupation', lead.occupation],
               ['Branch', lead.branch],
-              ['Admin', lead.executive],
+              ['Executive', lead.executive],
             ]}
           />
         </Card>
@@ -99,8 +128,16 @@ function LeadView({ lead }: { lead: Lead }) {
               ['Status', <StatusCell lead={lead} />],
               ['Enquiry date', formatDate(lead.date)],
               ['Source', lead.source],
+              ...(lead.service === 'Tattoo'
+                ? ([
+                    ['Tattoo size', details?.size],
+                    ['Body placement', details?.bodyPlacement],
+                  ] as const)
+                : []),
               ['Budget', formatRupees(lead.budget)],
-              ['Follow-up', dateText(lead.followUpDate)],
+              ['Preferred date', dateText(lead.preferredDate ?? null)],
+              ['Interest', lead.interest],
+              ...(needsFollowUp(lead) ? ([['Follow-up', dateText(lead.followUpDate)]] as const) : []),
               ['Remarks', <span className="pre-line">{lead.remarks || 'None'}</span>],
             ]}
           />
@@ -111,20 +148,33 @@ function LeadView({ lead }: { lead: Lead }) {
               ['Booking status', <StatusBadge status={lead.bookingStatus} />],
               ['Artist', details?.artist || lead.artist],
               ['Booked on', dateText(lead.bookingConfirmedDate)],
-              ['Appointment', dateText(lead.appointmentDate)],
+              ['Appointment', appointmentText(lead)],
               ['Completed', dateText(lead.bookingCompletedDate)],
               ['Rating', lead.starRating && `${lead.starRating} of 5`],
-              ...(details
+              ...(lead.bookingCompletedDate
                 ? ([
                     [
-                      'Tattoo number',
+                      `${lead.service} number`,
                       lead.actualId === null
-                        ? 'Waiting'
-                        : formatTattooNumber(lead.branch, lead.actualId),
+                        ? 'Given when fully paid'
+                        : formatServiceNumber(lead.branch, lead.actualId),
                     ],
+                    ...addedNumbers(lead).map(
+                      ({ service, actualId }) =>
+                        [
+                          `Added ${service.toLowerCase()} number`,
+                          actualId === null
+                            ? 'Given when fully paid'
+                            : formatServiceNumber(lead.branch, actualId),
+                        ] as const,
+                    ),
+                  ] as const)
+                : []),
+              ...(details?.tattooType || details?.designDescription
+                ? ([
                     [
                       'Tattoo',
-                      [details.tattooType, details.designDescription, details.bodyPlacement, details.size]
+                      [details.tattooType, details.designDescription]
                         .filter(Boolean)
                         .join(', '),
                     ],
@@ -136,7 +186,7 @@ function LeadView({ lead }: { lead: Lead }) {
         <Card title="Bill and client status">
           <Facts
             rows={[
-              ['Bill total', totals ? formatRupees(totals.total) : 'No bill yet'],
+              ['Bill total', totals ? formatRupees(totals.total) : 'Starts with the advance'],
               ['Paid', totals && formatRupees(totals.paid)],
               ['Balance', totals && formatRupees(totals.balance)],
               ['Post', lead.postStatus ?? 'Not asked yet'],

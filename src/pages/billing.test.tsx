@@ -46,23 +46,35 @@ describe('the ledger', () => {
 });
 
 describe('the Billing page', () => {
-  it('takes a payment from the list, then shows it under Payments', async () => {
+  it('takes a payment from the list, then shows it under Payments received', async () => {
     const user = await openDashboard();
     await user.click(
-      within(screen.getByRole('navigation', { name: 'Main' })).getByRole('link', { name: /^Billing/ }),
+      within(screen.getByRole('navigation', { name: 'Main' })).getByRole('link', { name: /^Billing and payments/ }),
     );
-    expect(screen.getByRole('link', { name: 'To collect 6' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('button', { name: 'Balance due 6' })).toHaveAttribute('aria-pressed', 'true');
     const take = screen.getAllByRole('link', { name: /^Take payment/ })[0] as HTMLElement;
     const name = (take.getAttribute('aria-label') ?? '').replace('Take payment: ', '');
     await user.click(take);
     await user.click(screen.getByRole('button', { name: 'Add payment' }));
     await user.click(screen.getByRole('button', { name: 'Save bill' }));
     await user.click(screen.getByRole('link', { name: 'Back' }));
-    expect(screen.getByRole('link', { name: 'To collect 5' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Balance due 5' })).toBeInTheDocument();
 
-    await user.click(screen.getByRole('link', { name: 'Payments' }));
+    await user.click(screen.getByRole('link', { name: 'Payments received' }));
     await user.click(screen.getByRole('button', { name: 'Today' }));
-    const table = within(screen.getByRole('table', { name: 'Payments' }));
+    const table = within(screen.getByRole('table', { name: 'Payments received' }));
     expect(table.getByRole('link', { name })).toBeInTheDocument();
+
+    // A search finds the paid customer without changing the filter first
+    await user.click(screen.getByRole('link', { name: 'Bills' }));
+    const bills = () => within(screen.getByRole('table', { name: 'Bills' }));
+    expect(bills().queryByRole('link', { name })).not.toBeInTheDocument();
+    await user.type(screen.getByLabelText('Search'), name);
+    expect(screen.getByRole('button', { name: /^All / })).toHaveAttribute('aria-pressed', 'true');
+    expect(bills().getByRole('link', { name })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /^Paid / }));
+    expect(bills().getByRole('link', { name })).toBeInTheDocument();
+    await user.clear(screen.getByLabelText('Search'));
+    expect(screen.getByRole('button', { name: 'Balance due 5' })).toHaveAttribute('aria-pressed', 'true');
   });
 });

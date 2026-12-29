@@ -1,6 +1,7 @@
 import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { logIn, openDashboard, TEST_USERS } from '../test/app';
+import { createMockLeads } from '../data/mockLeads';
+import { enter, logIn, openDashboard, TEST_USERS } from '../test/app';
 
 type User = Awaited<ReturnType<typeof openDashboard>>;
 
@@ -10,6 +11,7 @@ async function switchTo(user: User, from: string, username: string, password = '
   await user.type(screen.getByLabelText('Username'), username);
   await user.type(screen.getByLabelText('Password'), password);
   await user.click(screen.getByRole('button', { name: 'Log in' }));
+  await enter(user);
 }
 
 describe('users', () => {
@@ -30,14 +32,16 @@ describe('users', () => {
     await user.click(dialog.getByRole('radio', { name: 'Ramanathapuram' }));
     await user.click(dialog.getByRole('button', { name: 'Add user' }));
     expect(await screen.findByText('Test Person added. Username: md2')).toBeInTheDocument();
-    expect(localStorage.getItem('vyuooha-crm-users-v3')).toContain('md2');
-    expect(localStorage.getItem('vyuooha-crm-users-v3')).not.toContain('blue-ink-7');
+    expect(localStorage.getItem('vyuooha-crm-users-v4')).toContain('md2');
+    expect(localStorage.getItem('vyuooha-crm-users-v4')).not.toContain('blue-ink-7');
 
     await switchTo(user, 'MD', 'MD2', 'wrong-one');
     expect(await screen.findByText('Wrong password')).toBeInTheDocument();
     await user.clear(screen.getByLabelText('Password'));
     await user.type(screen.getByLabelText('Password'), 'blue-ink-7');
     await user.click(screen.getByRole('button', { name: 'Log in' }));
+    expect(await screen.findByText('Ramanathapuram branch')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Open dashboard' }));
     expect(await screen.findByRole('heading', { name: 'Dashboard' })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Users' })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /^Posts/ })).not.toBeInTheDocument();
@@ -45,7 +49,74 @@ describe('users', () => {
     await user.click(screen.getByRole('link', { name: 'Leads' }));
     expect(screen.getByText('18 shown')).toBeInTheDocument();
     await user.click(screen.getByRole('link', { name: 'Add lead' }));
-    expect(screen.getByLabelText('Admin')).toHaveValue('Test Person');
+    expect(screen.getByLabelText('Executive')).toHaveValue('Test Person');
+  });
+
+  it('gives browsers with the old admin names the names of the sheet, for users and leads', async () => {
+    const oldName: Record<string, string> = { 'U-3': 'Admin 1', 'U-4': 'Admin 2' };
+    localStorage.setItem(
+      'vyuooha-crm-users-v3',
+      JSON.stringify(
+        TEST_USERS.slice(0, -1).map((user) => ({ ...user, name: oldName[user.userId] ?? user.name })),
+      ),
+    );
+    localStorage.setItem(
+      'vyuooha-crm-leads-v11',
+      JSON.stringify(createMockLeads(new Date()).map((lead) => ({ ...lead, executive: 'Admin 1' }))),
+    );
+    const user = await openDashboard();
+    await user.click(screen.getByRole('link', { name: 'Users' }));
+    expect(screen.getByRole('button', { name: 'Edit Executive Ramnad' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Edit Executive Coimbatore SPL' })).toBeInTheDocument();
+    expect(document.body).not.toHaveTextContent(/Admin [12]/);
+    await user.click(screen.getByRole('link', { name: 'Leads' }));
+    await user.click(screen.getByRole('link', { name: 'Add lead' }));
+    expect(screen.getByLabelText('Executive')).toHaveValue('Executive Coimbatore');
+    const branches = screen.getAllByLabelText('Branch');
+    await user.selectOptions(branches[branches.length - 1] as HTMLElement, 'Ramanathapuram');
+    expect(screen.getByLabelText('Executive')).toHaveValue('Executive Ramnad');
+  });
+
+  it('gives Coimbatore a second executive, who enters leads in their own name', async () => {
+    const user = await logIn('admin3');
+    await user.click(screen.getByRole('link', { name: 'Leads' }));
+    await user.click(screen.getByRole('link', { name: 'Add lead' }));
+    const executive = screen.getByLabelText('Executive');
+    expect(executive).toHaveValue('Executive Coimbatore SPL');
+    expect(executive).toHaveAttribute('readonly');
+    expect(screen.getByLabelText('Branch')).toHaveValue('Coimbatore');
+    expect(screen.getByLabelText('Branch')).toHaveAttribute('readonly');
+  });
+
+  it('lets a manager add admins and artists, but not touch the MD', async () => {
+    const user = await logIn('manager');
+    await user.click(screen.getByRole('link', { name: 'Users' }));
+    expect(screen.queryByRole('button', { name: 'Edit MD' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Switch off MD' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Edit Artist Vetri' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Add user' }));
+    const dialog = within(screen.getByRole('dialog'));
+    expect(dialog.getByRole('radio', { name: 'Lead Admin' })).toBeInTheDocument();
+    expect(dialog.queryByRole('radio', { name: 'MD' })).not.toBeInTheDocument();
+    expect(dialog.queryByRole('radio', { name: 'Manager' })).not.toBeInTheDocument();
+    expect(dialog.queryByRole('radio', { name: 'Both branches' })).not.toBeInTheDocument();
+  });
+
+  it('gives saved executives their branch, and keeps out an admin without one', async () => {
+    const lost = { ...TEST_USERS[2], userId: 'U-10', name: 'No Branch', username: 'nobranch' };
+    localStorage.setItem(
+      'vyuooha-crm-users-v4',
+      JSON.stringify(
+        [...TEST_USERS, lost].map((user) => (user.role === 'Artist' ? user : { ...user, branch: 'All' })),
+      ),
+    );
+    await logIn('admin2');
+    expect(screen.getByText('Ramanathapuram branch')).toBeInTheDocument();
+    cleanup();
+    sessionStorage.clear();
+    await logIn('nobranch');
+    expect(screen.getByText(/^No branch is set for you yet/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Open dashboard' })).not.toBeInTheDocument();
   });
 
   it('lets an added user log in from a new tab', async () => {
@@ -71,7 +142,7 @@ describe('users', () => {
     const user = await openDashboard();
     await user.click(screen.getByRole('link', { name: 'Users' }));
     const edit = async (field: string, text: string) => {
-      await user.click(screen.getByRole('button', { name: 'Edit Admin 1' }));
+      await user.click(screen.getByRole('button', { name: 'Edit Executive Coimbatore' }));
       const dialog = within(screen.getByRole('dialog'));
       await user.type(dialog.getByLabelText(field), text);
       await user.click(dialog.getByRole('button', { name: 'Save user' }));
@@ -87,13 +158,13 @@ describe('users', () => {
     const user = await openDashboard();
     await user.click(screen.getByRole('link', { name: 'Users' }));
     expect(screen.queryByRole('button', { name: 'Switch off MD' })).not.toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Switch off Admin 1' }));
+    await user.click(screen.getByRole('button', { name: 'Switch off Executive Coimbatore' }));
     await switchTo(user, 'MD', 'admin1');
     expect(await screen.findByText('No active user has this username')).toBeInTheDocument();
   });
 
   it('gives the MD a new login in browsers with older saved users, and keeps the added ones', async () => {
-    const added = { ...TEST_USERS[2], userId: 'U-9', name: 'Added Admin', username: 'added' };
+    const added = { ...TEST_USERS[2], userId: 'U-10', name: 'Added Admin', username: 'added' };
     localStorage.setItem('vyuooha-crm-users-v2', JSON.stringify([...TEST_USERS, added]));
     const user = await logIn('md');
     expect(await screen.findByText('No active user has this username')).toBeInTheDocument();

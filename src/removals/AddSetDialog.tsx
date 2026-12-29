@@ -98,7 +98,7 @@ export function AddSetDialog({ lead, onClose }: { lead: RemovalLead; onClose: ()
         />
         <SelectField
           label="Artist"
-          options={artistChoices(users, artist)}
+          options={artistChoices(users, lead.branch, artist)}
           placeholder="Not set"
           value={artist}
           onChange={(event) => setArtist(event.target.value)}

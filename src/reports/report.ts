@@ -1,5 +1,5 @@
 import type { BookingStatus, IsoDate, Lead } from '../types/lead';
-import { daysBetween } from '../utils/dates';
+import { addDays, daysBetween, formatDate, toIsoDate } from '../utils/dates';
 
 /** Both days are included. */
 export interface Period {
@@ -125,7 +125,67 @@ export function changePercent(current: number, previous: number): number | null 
   return ((current - previous) / previous) * 100;
 }
 
-/* OTD delivery: days from the enquiry to the advance payment */
+/* OTD delivery, as in the studio's sheet: the work should be done a set number of days after the enquiry */
+
+/** Planned days in the studio's sheet. */
+export const PLANNED_DAYS = 3;
+
+export type DeliveryStatus = 'On time' | 'Delayed' | 'Pending';
+
+export interface WorkDelivery {
+  lead: Lead;
+  due: IsoDate;
+  status: DeliveryStatus;
+  /** Days after the due date: when it was done, or so far while it is not */
+  delay: number;
+}
+
+/** Every enquiry of the period with its due date, oldest first. Lost and cancelled ones have no work to do. */
+export function workDeliveries(
+  leads: readonly Lead[],
+  period: Period,
+  plannedDays: number,
+  today: IsoDate,
+): WorkDelivery[] {
+  return enquiriesIn(leads, period)
+    .filter((lead) => lead.bookingStatus !== 'Cancelled' && lead.leadStatus !== 'Lost')
+    .map((lead): WorkDelivery => {
+      const due = toIsoDate(addDays(new Date(`${lead.date}T00:00:00`), plannedDays));
+      const done = lead.bookingCompletedDate;
+      const delay = Math.max(0, daysBetween(due, done ?? today));
+      return { lead, due, status: !done ? 'Pending' : delay > 0 ? 'Delayed' : 'On time', delay };
+    })
+    .sort((a, b) => a.lead.date.localeCompare(b.lead.date) || a.lead.leadId.localeCompare(b.lead.leadId));
+}
+
+/** The columns of the completed works chart: one a day, or one a month when the days would not fit. */
+export function chartSteps({ from, to }: Period): { short: string; name: string; period: Period }[] {
+  if (to < from) return [];
+  const days = daysBetween(from, to) + 1;
+  if (days <= 31) {
+    return Array.from({ length: days }, (_, index) => {
+      const day = toIsoDate(addDays(new Date(`${from}T00:00:00`), index));
+      const name = formatDate(day);
+      return { short: name.replace(/ \d{4}$/, ''), name, period: { from: day, to: day } };
+    });
+  }
+  return Array.from({ length: monthsIn({ from, to }) }, (_, index) => {
+    const first = shiftMonths(`${from.slice(0, 8)}01`, index);
+    const last = shiftMonths(first, 0, true);
+    const name = formatDate(first).replace(/^\d+ /, '');
+    return {
+      short: name,
+      name,
+      period: { from: first < from ? from : first, to: last > to ? to : last },
+    };
+  });
+}
+
+/** The place of each one, highest first. Equal figures share a place: 1, 1, 3. */
+export const rankOf = (value: number, all: readonly number[]) =>
+  1 + all.filter((other) => other > value).length;
+
+/* Converting: days from the enquiry to the advance payment */
 
 export function deliveryDays(lead: Lead): number | null {
   return lead.bookingConfirmedDate ? daysBetween(lead.date, lead.bookingConfirmedDate) : null;
@@ -143,6 +203,13 @@ export function speedOf(lead: Lead): string {
   const days = deliveryDays(lead) ?? Infinity;
   return SPEEDS.find(({ max }) => days <= max)?.label ?? 'Over 14 days';
 }
+
+/** Not booked or lost, and already waiting longer than planned. */
+export const isOpenLate = (lead: Lead, plannedDays: number, today: IsoDate) =>
+  lead.bookingConfirmedDate === null &&
+  lead.bookingStatus !== 'Cancelled' &&
+  lead.leadStatus !== 'Lost' &&
+  daysBetween(lead.date, today) > plannedDays;
 
 export interface Delivery {
   executive: string;
@@ -184,12 +251,7 @@ export function deliveryByExecutive(
           : null,
         value: mine.reduce((sum, lead) => sum + bookingValue(lead), 0),
         openLate: allLeads.filter(
-          (lead) =>
-            lead.executive === executive &&
-            lead.bookingConfirmedDate === null &&
-            lead.bookingStatus !== 'Cancelled' &&
-            lead.leadStatus !== 'Lost' &&
-            daysBetween(lead.date, today) > target,
+          (lead) => lead.executive === executive && isOpenLate(lead, target, today),
         ).length,
       };
     })

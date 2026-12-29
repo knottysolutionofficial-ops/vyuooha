@@ -5,7 +5,9 @@ import { SelectField } from '../components/SelectField';
 import { TextField } from '../components/TextField';
 import { useNotify } from '../layout/NoticeContext';
 import { parseAmount } from '../leads/leadForm';
-import type { Lead } from '../types/lead';
+import { receivedBetween } from '../billing/bill';
+import { BRANCHES, type Lead } from '../types/lead';
+import { filterByBranch } from '../utils/leads';
 import { formatDate, toIsoDate } from '../utils/dates';
 import { formatRupees } from '../utils/money';
 import { DEFAULT_TARGET, targetProgress, type TargetSettings } from './target';
@@ -54,6 +56,12 @@ export function TargetCard({ leads }: { leads: readonly Lead[] }) {
         ? `Less ${carried} already achieved ahead`
         : undefined;
 
+  const byBranch = (from: string) =>
+    BRANCHES.map(
+      (branch) =>
+        `${branch} ${formatRupees(receivedBetween(filterByBranch(leads, branch), from, today))}`,
+    ).join(', ');
+
   return (
     <Card title="Sales target" description="Both branches, from payments received">
       <div className="targets">
@@ -62,11 +70,13 @@ export function TargetCard({ leads }: { leads: readonly Lead[] }) {
           done={progress.monthDone}
           target={progress.monthTarget}
           note={note}
+          byBranch={byBranch(`${today.slice(0, 8)}01`)}
         />
         <Goal
           title={`This year (from ${formatDate(progress.yearStart)})`}
           done={progress.yearDone}
           target={settings.annual}
+          byBranch={byBranch(progress.yearStart)}
         />
       </div>
       <Button className="button-secondary button-small" onClick={() => setEditing(true)}>
@@ -81,10 +91,11 @@ interface GoalProps {
   done: number;
   target: number;
   note?: string | undefined;
+  byBranch: string;
 }
 
 /** What to achieve, what is achieved and the balance, side by side. */
-function Goal({ title, done, target, note }: GoalProps) {
+function Goal({ title, done, target, note, byBranch }: GoalProps) {
   const percent = target === 0 ? 100 : Math.floor((done / target) * 100);
   const reached = done >= target;
   return (
@@ -110,6 +121,7 @@ function Goal({ title, done, target, note }: GoalProps) {
           <dd>{formatRupees(Math.abs(target - done))}</dd>
         </div>
       </dl>
+      <p>Achieved by branch: {byBranch}</p>
       {note && <p className="muted">{note}</p>}
     </section>
   );

@@ -2,7 +2,7 @@ import { amountsOf } from '../billing/bill';
 import type { IsoDate, Lead, LeadStatus } from '../types/lead';
 import { needsFollowUp } from '../utils/leads';
 
-/** The fields that the Follow-ups, Bookings and Posts pages change without opening the form. */
+/** The fields that the Follow-ups, Appointments and Posts pages change without opening the form. */
 export type LeadPatch = Partial<
   Pick<
     Lead,
@@ -10,6 +10,7 @@ export type LeadPatch = Partial<
     | 'bookingStatus'
     | 'bookingConfirmedDate'
     | 'appointmentDate'
+    | 'appointmentTime'
     | 'actualBudget'
     | 'followUpDate'
     | 'remarks'
@@ -50,7 +51,7 @@ export function missingForPost(
 }
 
 /** Works out both statuses from what has really happened. Every saved change goes through this.
-    An advance books the appointment. Finished work with nothing left to pay completes the booking.
+    An advance books the appointment, and its date replaces the follow-up. Finished work with nothing left to pay completes the booking.
     The post then completes the lead, which makes the customer a client. */
 export function settle(lead: Lead): Lead {
   const { total, paid, balance } = amountsOf(lead);
@@ -63,6 +64,7 @@ export function settle(lead: Lead): Lead {
       bookingStatus: 'Cancelled',
       bookingConfirmedDate: null,
       appointmentDate: null,
+      appointmentTime: null,
       bookingCompletedDate: null,
     };
   }
@@ -73,6 +75,7 @@ export function settle(lead: Lead): Lead {
       bookingStatus: 'Pending',
       bookingConfirmedDate: null,
       appointmentDate: null,
+      appointmentTime: null,
     };
   }
   const bookingConfirmedDate =
@@ -83,6 +86,7 @@ export function settle(lead: Lead): Lead {
       leadStatus: 'Appointment Booked',
       bookingStatus: 'Advance Received',
       bookingConfirmedDate,
+      followUpDate: null,
     };
   }
   return {
@@ -97,7 +101,7 @@ export function settle(lead: Lead): Lead {
 
 export type FollowUpView = 'overdue' | 'today' | 'upcoming' | 'no-date';
 
-/** Which follow-up list a lead belongs in, or null when it is finished. */
+/** Which follow-up list a lead belongs in, or null when it is booked, finished or lost. */
 export function followUpView(lead: Lead, today: IsoDate): FollowUpView | null {
   if (!needsFollowUp(lead)) return null;
   if (!lead.followUpDate) return 'no-date';
@@ -173,13 +177,13 @@ export const artistOf = (lead: Lead) => lead.tattooDetails?.artist || lead.artis
 
 export type BookingStage = 'due' | 'upcoming' | 'balance';
 
+/** The columns of the Booked list. Finished work with a balance is about money, so Billing lists it. */
 export const BOOKING_STAGES: readonly { stage: BookingStage; title: string }[] = [
   { stage: 'due', title: 'Today and earlier' },
   { stage: 'upcoming', title: 'Coming up' },
-  { stage: 'balance', title: 'Balance to collect' },
 ];
 
-/** Which column an open booking belongs in, or null when it is not open. */
+/** Where an open booking stands, or null when it is not open. */
 export function bookingStage(lead: Lead, today: IsoDate): BookingStage | null {
   if (lead.bookingStatus !== 'Advance Received') return null;
   if (lead.bookingCompletedDate) return 'balance';

@@ -24,3 +24,9 @@ export function formatDate(value: IsoDate): string {
     year: 'numeric',
   });
 }
+
+/** 16:30 becomes 4:30 PM. */
+export function formatTime(time: string): string {
+  const [hour = 0, minute = 0] = time.split(':').map(Number);
+  return `${hour % 12 || 12}:${String(minute).padStart(2, '0')} ${hour < 12 ? 'AM' : 'PM'}`;
+}

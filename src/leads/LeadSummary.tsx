@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom';
 import { StatusBadge } from '../components/StatusBadge';
 import { INTEREST_LEVELS, LEAD_STATUSES, type Bill, type Lead } from '../types/lead';
 import { formatDate } from '../utils/dates';
-import { requiredFields, type LeadFormErrors, type LeadFormValues } from './leadForm';
+import { requiredFields, visibleSections, type LeadFormErrors, type LeadFormValues } from './leadForm';
 
 export interface FormSection {
   id: string;
@@ -34,6 +34,9 @@ export function LeadSummary({
   const required = requiredFields(values, bill);
   const done = required.filter((name) => !problems[name]).length;
   const name = values.customerName.trim();
+  const { booked } = visibleSections(values);
+  const nextDate = booked ? values.appointmentDate : values.followUpDate;
+  const price = booked ? values.actualBudget : values.budget;
   const interest = INTEREST_LEVELS.find((level) => level === values.interest);
   const status = LEAD_STATUSES.find((item) => item === values.leadStatus);
 
@@ -62,12 +65,12 @@ export function LeadSummary({
           <dd>{values.branch}</dd>
         </div>
         <div>
-          <dt>Follow-up</dt>
-          <dd>{values.followUpDate ? formatDate(values.followUpDate) : 'Not set'}</dd>
+          <dt>{booked ? 'Appointment' : 'Follow-up'}</dt>
+          <dd>{nextDate ? formatDate(nextDate) : 'Not set'}</dd>
         </div>
         <div>
-          <dt>Budget</dt>
-          <dd>{values.budget ? `₹${values.budget}` : 'Not set'}</dd>
+          <dt>{booked ? 'Total' : 'Budget'}</dt>
+          <dd>{price ? `₹${price}` : 'Not set'}</dd>
         </div>
       </dl>
 

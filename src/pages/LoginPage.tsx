@@ -39,7 +39,7 @@ export function LoginPage() {
   const usernameInput = useRef<HTMLInputElement>(null);
   const passwordInput = useRef<HTMLInputElement>(null);
 
-  if (auth.user) return <Navigate to="/dashboard" replace />;
+  if (auth.user) return <Navigate to="/welcome" replace />;
 
   // Errors wait for the first submit, then update while typing.
   const errors = submitted ? validate(username, password) : {};

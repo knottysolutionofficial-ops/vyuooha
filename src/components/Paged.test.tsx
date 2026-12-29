@@ -14,7 +14,7 @@ describe('pages of a list', () => {
     expect(withoutPages(params).toString()).toBe('view=active');
   });
 
-  it('comes back to the same page after viewing a lead, and to page 1 for another branch', async () => {
+  it('comes back to the same page after viewing a lead', async () => {
     const user = await openLeads();
     await user.click(screen.getByRole('button', { name: 'Next' }));
     const table = () => within(screen.getByRole('table', { name: 'Leads' }));
@@ -22,7 +22,5 @@ describe('pages of a list', () => {
     await user.click(view as HTMLElement);
     await user.click(screen.getByRole('link', { name: 'Back' }));
     expect(screen.getByText('21–40 of 46')).toBeInTheDocument();
-    await user.selectOptions(screen.getByLabelText('Branch'), 'Coimbatore');
-    expect(screen.getByText(/^1–20 of/)).toBeInTheDocument();
   });
 });

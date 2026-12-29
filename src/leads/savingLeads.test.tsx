@@ -3,6 +3,24 @@ import { describe, expect, it } from 'vitest';
 import { choose, fillNewLead, openLeads, save } from '../test/app';
 
 describe('saving leads', () => {
+  it('gives a new lead ID when the service or branch is corrected', async () => {
+    const user = await openLeads();
+    await fillNewLead(user, 'Tattoo');
+    await save(user);
+    expect(screen.getByRole('status')).toHaveTextContent('saved as CBE-TAT-0035.');
+    await user.click(screen.getByRole('link', { name: 'View Test Customer' }));
+    await user.click(screen.getByRole('link', { name: /^Edit/ }));
+    await choose(user, 'Piercing');
+    await save(user);
+    expect(screen.getByRole('status')).toHaveTextContent('saved as CBE-PIR-0015.');
+    expect(screen.getByRole('heading', { level: 1, name: 'Test Customer' })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('link', { name: /^Edit/ }));
+    await user.selectOptions(screen.getByLabelText('Branch'), 'Ramanathapuram');
+    await save(user);
+    expect(screen.getByRole('status')).toHaveTextContent('saved as RMD-PIR-0007.');
+  });
+
   it('needs all 12 Aadhaar digits and hides a saved number', async () => {
     const user = await openLeads();
     await fillNewLead(user, 'Piercing');
@@ -28,13 +46,13 @@ describe('saving leads', () => {
     await user.selectOptions(screen.getByLabelText('Set'), 'Set 02');
     await save(user);
 
-    expect(screen.getByRole('status')).toHaveTextContent('Test Customer saved as LD-0089.');
+    expect(screen.getByRole('status')).toHaveTextContent('Test Customer saved as CBE-REM-0007.');
     const row = screen.getByRole('link', { name: 'Test Customer' }).closest('tr');
     expect(row).toHaveTextContent('90000 12345');
     expect(row).toHaveTextContent('Removal, Set 02');
 
     await user.click(screen.getByRole('link', { name: 'Dashboard' }));
-    expect(screen.getByText('New leads').parentElement?.querySelector('dd')).toHaveTextContent('6');
+    expect(screen.getAllByText('89 leads')).toHaveLength(2);
   });
 
   it('numbers a tattoo when it is completed and keeps the number on later edits', async () => {
@@ -50,14 +68,14 @@ describe('saving leads', () => {
     expect(screen.getByLabelText('Lead status')).toHaveValue('Post Pending');
     await user.type(screen.getByLabelText('Full payment received (₹)'), '4000');
 
-    await user.type(screen.getByLabelText('Tattoo type'), 'Mandala');
+    await user.selectOptions(screen.getByLabelText('Style'), 'Design Tattoo');
     await save(user);
     expect(screen.getByRole('status')).toHaveTextContent('Tattoo number CBE-20.');
 
     await user.click(screen.getByRole('link', { name: 'Test Customer' }));
-    expect(screen.getByLabelText('Tattoo type')).toHaveValue('Mandala');
-    await user.type(screen.getByLabelText('Size'), '4 x 4 in');
+    expect(screen.getByLabelText('Tattoo style')).toHaveValue('Design Tattoo');
+    await user.selectOptions(screen.getByLabelText('Tattoo size'), '4 inches');
     await save(user);
-    expect(screen.getByRole('status')).toHaveTextContent('saved as LD-0089. Tattoo number CBE-20.');
+    expect(screen.getByRole('status')).toHaveTextContent('saved as CBE-TAT-0035. Tattoo number CBE-20.');
   });
 });

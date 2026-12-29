@@ -1,8 +1,9 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { App } from '../App';
 import { FIRST_USERS } from '../auth/UsersContext';
+import type { Branch, BranchFilter } from '../types/lead';
 
 /** The real MD and manager passwords are not in the code, so tests log in as md and manager without one. */
 export const TEST_USERS = FIRST_USERS.map((user) => ({
@@ -12,8 +13,8 @@ export const TEST_USERS = FIRST_USERS.map((user) => ({
 }));
 
 export function open(path = '/') {
-  const saved = ['v2', 'v3'].some((version) => localStorage.getItem(`vyuooha-crm-users-${version}`));
-  if (!saved) localStorage.setItem('vyuooha-crm-users-v3', JSON.stringify(TEST_USERS));
+  const saved = ['v2', 'v3', 'v4'].some((version) => localStorage.getItem(`vyuooha-crm-users-${version}`));
+  if (!saved) localStorage.setItem('vyuooha-crm-users-v4', JSON.stringify(TEST_USERS));
   render(
     <MemoryRouter initialEntries={[path]}>
       <App />
@@ -22,15 +23,35 @@ export function open(path = '/') {
   return userEvent.setup();
 }
 
-export async function logIn(username: string) {
+/** Waits for the login, then goes past the welcome screen. Stays on the login page when it failed. */
+export async function enter(user: ReturnType<typeof userEvent.setup>, branch: BranchFilter = 'All') {
+  await waitFor(() => {
+    const failed = screen.queryByText(/^(Wrong password|No active user has this username)$/);
+    if (!failed) screen.getByRole('heading', { name: /^Welcome, / });
+  });
+  const button = screen.queryByRole('button', {
+    name: (name) => name === 'Open dashboard' || name === (branch === 'All' ? 'Both branches' : branch),
+  });
+  if (button) await user.click(button);
+}
+
+export async function logIn(username: string, branch?: BranchFilter) {
   const user = open();
   await user.type(screen.getByLabelText('Username'), username);
   await user.type(screen.getByLabelText('Password'), 'secret1');
   await user.click(screen.getByRole('button', { name: 'Log in' }));
+  await enter(user, branch);
   return user;
 }
 
 export const openDashboard = () => logIn('md');
+
+/** Logs in as Executive Coimbatore, kept to one branch. */
+export function openDashboardIn(branch: Branch) {
+  const users = TEST_USERS.map((user) => (user.username === 'admin1' ? { ...user, branch } : user));
+  localStorage.setItem('vyuooha-crm-users-v4', JSON.stringify(users));
+  return logIn('admin1');
+}
 
 export async function openLeads() {
   const user = await openDashboard();
@@ -48,6 +69,5 @@ export async function fillNewLead(user: User, service: string) {
   await user.type(screen.getByLabelText('Mobile'), '+91 9000012345');
   await choose(user, 'Walk-in');
   await choose(user, service);
-  await user.selectOptions(screen.getByLabelText('Admin'), 'Admin 1');
 }
 export const save = (user: User) => user.click(screen.getByRole('button', { name: 'Save lead' }));

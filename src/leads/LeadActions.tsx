@@ -6,19 +6,19 @@ import type { Lead } from '../types/lead';
 import { LeadLink } from './LeadCells';
 import { isBooked } from './workflow';
 
-/** Small View, Edit and Bill icons at the end of a row. A booked removal also gets its next set. */
+/** View, Edit and Bill at the end of a row. A booked removal also gets its next set. */
 export function LeadActions({ lead }: { lead: Lead }) {
   const name = lead.customerName;
   return (
     <div className="row-actions">
       <LeadLink lead={lead} page="view" className="row-action" label={`View ${name}`} title="View">
-        <Icon name="view" size={18} />
+        <Icon name="view" size={18} /> View
       </LeadLink>
       <LeadLink lead={lead} className="row-action" label={`Edit ${name}`} title="Edit">
-        <Icon name="edit" size={18} />
+        <Icon name="edit" size={18} /> Edit
       </LeadLink>
       <LeadLink lead={lead} page="bill" className="row-action" label={`Bill for ${name}`} title="Bill">
-        <Icon name="bill" size={18} />
+        <Icon name="bill" size={18} /> Bill
       </LeadLink>
       {isRemoval(lead) && isBooked(lead.bookingStatus) && <NextSet lead={lead} />}
     </div>
@@ -38,7 +38,7 @@ function NextSet({ lead }: { lead: RemovalLead }) {
         title={`Add ${next}`}
         onClick={() => setAdding(true)}
       >
-        <Icon name="removals" size={18} />
+        <Icon name="removals" size={18} /> {next}
       </button>
       {adding && <AddSetDialog lead={lead} onClose={() => setAdding(false)} />}
     </>

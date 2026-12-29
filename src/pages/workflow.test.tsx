@@ -1,6 +1,7 @@
-import { screen, within } from '@testing-library/react';
+import { cleanup, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { openDashboard } from '../test/app';
+import { open, openDashboard } from '../test/app';
+import type { Lead } from '../types/lead';
 
 type User = Awaited<ReturnType<typeof openDashboard>>;
 const go = (user: User, page: RegExp) =>
@@ -10,7 +11,7 @@ describe('follow-ups', () => {
   it('logs a call, moves the lead on, and can undo it', async () => {
     const user = await openDashboard();
     await go(user, /Follow-ups/);
-    expect(screen.getByRole('link', { name: 'Today 8' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('link', { name: 'Today 7' })).toHaveAttribute('aria-current', 'page');
 
     await user.click(screen.getByRole('button', { name: 'Log call with Vimal N' }));
     await user.click(screen.getByRole('button', { name: 'Save call' }));
@@ -20,9 +21,9 @@ describe('follow-ups', () => {
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(screen.getByRole('status')).toHaveTextContent('Vimal N is now Follow-up 1.');
-    expect(screen.getByRole('link', { name: 'Today 7' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Today 6' })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Undo' }));
-    expect(screen.getByRole('link', { name: 'Today 8' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Today 7' })).toBeInTheDocument();
   });
 
   it('drops a lead that is not interested from every list and cancels its booking', async () => {
@@ -32,62 +33,98 @@ describe('follow-ups', () => {
     await user.click(screen.getByRole('radio', { name: 'Not interested' }));
     expect(screen.queryByLabelText('Next follow-up date')).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Save call' }));
-    await go(user, /Bookings/);
+    await go(user, /^Appointments/);
     await user.click(screen.getByRole('link', { name: 'Cancelled 8' }));
     expect(screen.getByRole('link', { name: 'Vimal N' })).toBeInTheDocument();
   });
 });
 
-describe('bookings', () => {
+describe('appointments', () => {
+  it('opens on the calendar, and an old bookings address opens the list', async () => {
+    const user = await openDashboard();
+    await go(user, /^Appointments/);
+    expect(screen.getByRole('link', { name: 'Calendar' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('group', { name: 'Appointments' })).toBeInTheDocument();
+    cleanup();
+    open('/bookings?view=cancelled');
+    expect(screen.getByRole('heading', { level: 1, name: 'Appointments' })).toBeInTheDocument();
+    expect(screen.getByRole('table', { name: 'Cancelled appointments' })).toBeInTheDocument();
+    cleanup();
+    open('/bookings');
+    expect(screen.getByRole('region', { name: 'Coming up' })).toBeInTheDocument();
+  });
+
   it('groups booked appointments by day', async () => {
     const user = await openDashboard();
-    await go(user, /Bookings/);
+    await go(user, /^Appointments/);
+    await user.click(screen.getByRole('link', { name: /^Booked \d/ }));
     const column = (name: string) => within(screen.getByRole('region', { name }));
     expect(column('Today and earlier').getAllByRole('listitem')).toHaveLength(1);
     expect(column('Coming up').getAllByRole('listitem')).toHaveLength(5);
-    expect(column('Balance to collect').queryAllByRole('listitem')).toHaveLength(0);
   });
 
-  it('completes a booking in the form and comes back to the board', async () => {
+  it('leaves finished work with a balance to Billing', async () => {
+    await openDashboard();
+    const key = 'vyuooha-crm-leads-v11';
+    const leads = JSON.parse(localStorage.getItem(key) ?? '[]') as Lead[];
+    const waiting = leads.filter((lead) => lead.bookingStatus === 'Advance Received');
+    const done = waiting.find((lead) => lead.bill && lead.appointmentDate) as Lead;
+    done.bookingCompletedDate = done.date;
+    localStorage.setItem(key, JSON.stringify(leads));
+    cleanup();
+    open('/appointments?view=booked');
+    expect(screen.getByRole('link', { name: `Booked ${waiting.length - 1}` })).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Balance to collect' })).not.toBeInTheDocument();
+    expect(screen.queryByText(done.customerName)).not.toBeInTheDocument();
+    expect(screen.queryByText(/to collect/)).not.toBeInTheDocument();
+    cleanup();
+    open('/billing');
+    expect(screen.getByRole('link', { name: done.customerName })).toBeInTheDocument();
+  });
+
+  it('completes a booking from its details, and the card shows only who, what and when', async () => {
     const user = await openDashboard();
-    await go(user, /Bookings/);
-    await user.click(screen.getAllByRole('link', { name: /^Complete:/ })[0] as HTMLElement);
+    await go(user, /^Appointments/);
+    await user.click(screen.getByRole('link', { name: /^Booked \d/ }));
+    const card = within(screen.getByRole('region', { name: 'Coming up' })).getAllByRole('listitem')[0];
+    expect(card).toHaveTextContent(/20\d\d/);
+    expect(card).not.toHaveTextContent(/₹|Artist|Booked on|Complete|Cancel/);
+    await user.click(within(card as HTMLElement).getByRole('link'));
+    expect(screen.getByText('Booked on')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Cancel booking' })).toBeInTheDocument();
+    await user.click(screen.getByRole('link', { name: 'Complete' }));
     expect(screen.getByLabelText('Booking status')).toHaveValue('Completed');
     const balance = /Balance ₹([\d,]+)/.exec(document.body.textContent ?? '')?.[1] ?? '';
     await user.type(screen.getByLabelText('Full payment received (₹)'), balance);
     await user.click(screen.getByRole('button', { name: 'Save lead' }));
-    expect(screen.getByRole('heading', { name: 'Bookings' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Appointments' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Completed 51' })).toBeInTheDocument();
   });
 });
 
 describe('tattoo numbers', () => {
-  it('waits for the paper count, continues from it, and can be corrected or undone', async () => {
+  it('counts from 1, and can continue from the paper count, be corrected or undone', async () => {
     const user = await openDashboard();
-    await go(user, /Bookings/);
+    await go(user, /^Appointments/);
     await user.click(screen.getByRole('link', { name: 'Completed 50' }));
-    const table = () => within(screen.getByRole('table', { name: 'Completed bookings' }));
-    /** Adds up every page of the list. */
-    const waiting = async () => {
-      let total = 0;
-      for (const page of ['Page 1', 'Page 2', 'Page 3']) {
-        await user.click(screen.getByRole('button', { name: page }));
-        total += table().queryAllByText('Waiting').length;
-      }
-      return total;
-    };
-    expect(await waiting()).toBe(30);
+    const table = () => within(screen.getByRole('table', { name: 'Completed appointments' }));
+    expect(screen.queryByText('Waiting')).not.toBeInTheDocument();
+    expect(screen.getByText('Next: CBE-20')).toBeInTheDocument();
+    expect(screen.getByText('Next: RMD-12')).toBeInTheDocument();
+    // The oldest work has the lowest number, on the last page
+    await user.click(screen.getByRole('button', { name: 'Page 3' }));
+    await user.click(screen.getByRole('button', { name: 'Correct the Coimbatore number' }));
 
     const input = () => screen.getByLabelText('Last Coimbatore number on paper');
     const save = () => user.click(screen.getByRole('button', { name: 'Save the Coimbatore number' }));
+    await user.clear(input());
     await user.type(input(), 'abc');
     await save();
     expect(screen.getByText('Enter the last number as digits, such as 1250')).toBeInTheDocument();
     await user.clear(input());
     await user.type(input(), '1250');
     await save();
-    // The oldest work has the lowest number, on the last page
-    expect(await waiting()).toBe(11); // Ramnad has its own count
+    expect(screen.getByText('Next: RMD-12')).toBeInTheDocument(); // Ramnad has its own count
     expect(table().getByText('CBE-1251')).toBeInTheDocument();
     expect(screen.getByText('Next: CBE-1270')).toBeInTheDocument();
 
@@ -106,21 +143,23 @@ describe('posts', () => {
     const user = await openDashboard();
     await go(user, /^Posts/);
     expect(screen.getByRole('link', { name: 'To do 7' })).toHaveAttribute('aria-current', 'page');
-    const choice = screen
-      .getAllByRole<HTMLSelectElement>('combobox', { name: /^Post choice for/ })
-      .find(({ value }) => value === '');
-    await user.selectOptions(choice as HTMLElement, "Don't Post");
+    const row = screen.getAllByText('Ask about the post')[0]?.closest('tr') as HTMLElement;
+    await user.click(within(row).getByRole('button', { name: /^Edit post/ }));
+    await user.click(screen.getByRole('radio', { name: "Don't Post" }));
+    await user.click(screen.getByRole('button', { name: 'Save post' }));
     expect(screen.getByRole('status')).toHaveTextContent('Now in Clients.');
     expect(screen.getByRole('link', { name: 'To do 6' })).toBeInTheDocument();
   });
 
-  it('opens from the dashboard and records sharing with the client', async () => {
+  it('records sharing with the client', async () => {
     const user = await openDashboard();
-    await user.click(screen.getByRole('link', { name: 'Posts due today: Instagram, Facebook' }));
+    await user.click(screen.getByRole('link', { name: /^Posts/ }));
     expect(screen.getByRole('link', { name: 'To do 7' })).toBeInTheDocument();
-    const [box] = screen.getAllByRole('checkbox');
-    await user.click(box as HTMLElement);
-    expect(screen.getAllByRole('checkbox')[0]).toBeChecked();
-    expect(screen.getByRole('status')).toHaveTextContent('marked as uploaded');
+    await user.click(screen.getByRole('button', { name: 'Edit post for Suresh Babu' }));
+    await user.click(screen.getByLabelText('Shared with client'));
+    await user.click(screen.getByRole('button', { name: 'Save post' }));
+    const row = screen.getByRole('link', { name: 'Suresh Babu' }).closest('tr');
+    expect(row).toHaveTextContent('Upload to social media');
+    expect(row).not.toHaveTextContent('Share with client');
   });
 });
