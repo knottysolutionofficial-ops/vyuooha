@@ -189,13 +189,37 @@ describe('billing', () => {
 });
 
 describe('sales target', () => {
-  it('shows the annual target to admins and lets them change it', async () => {
+  it('is set for each branch on its own, and changing one leaves the other alone', async () => {
     const user = await openDashboard();
-    expect(screen.getByText('₹46,00,000')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Change target' }));
-    await user.clear(screen.getByLabelText('Annual target (₹)'));
-    await user.type(screen.getByLabelText('Annual target (₹)'), '50,00,000');
-    await user.click(screen.getByRole('button', { name: 'Save target' }));
-    expect(screen.getByText('₹50,00,000')).toBeInTheDocument();
+    const setTarget = async (button: string, amount: string) => {
+      await user.click(screen.getByRole('button', { name: button }));
+      await user.clear(screen.getByLabelText('Annual target (₹)'));
+      await user.type(screen.getByLabelText('Annual target (₹)'), amount);
+      await user.click(screen.getByRole('button', { name: 'Save target' }));
+    };
+    const switchTo = (branch: string) =>
+      user.click(
+        within(screen.getByRole('group', { name: 'Show branch' })).getByRole('button', { name: branch }),
+      );
+    const year = () => screen.getByRole('region', { name: /^This year/ });
+    const achieved = () => within(year()).getByText('Achieved').nextElementSibling?.textContent;
+
+    // Both branches show a card each, one branch only its own
+    expect(screen.getAllByRole('button', { name: 'Set target' })).toHaveLength(2);
+    await switchTo('Coimbatore');
+    await setTarget('Set target', '30,00,000');
+    expect(year()).toHaveTextContent('₹30,00,000');
+    const inCoimbatore = achieved();
+
+    await switchTo('Ramanathapuram');
+    expect(screen.getByText('No sales target is set for Ramanathapuram yet.')).toBeInTheDocument();
+    await setTarget('Set target', '10,00,000');
+    expect(year()).toHaveTextContent('₹10,00,000');
+    expect(achieved()).not.toBe(inCoimbatore); // only this branch's payments count
+    await setTarget('Change target', '12,00,000');
+
+    await switchTo('Coimbatore');
+    expect(year()).toHaveTextContent('₹30,00,000');
+    expect(achieved()).toBe(inCoimbatore);
   });
 });

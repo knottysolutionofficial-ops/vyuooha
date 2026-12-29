@@ -96,7 +96,9 @@ export function OwnerDashboard() {
         />
       </dl>
 
-      <TargetCard leads={allLeads} />
+      {branches.map((name) => (
+        <TargetCard key={name} branch={name} leads={filterByBranch(allLeads, name)} />
+      ))}
 
       <div className="charts">
         <Card

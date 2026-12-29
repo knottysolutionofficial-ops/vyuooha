@@ -1367,6 +1367,9 @@ a.nav-item:not(.active):hover {
   gap: 20px 40px;
   margin-bottom: 16px;
 }
+.target-empty {
+  margin-bottom: 16px;
+}
 .goal-top {
   display: flex;
   align-items: baseline;

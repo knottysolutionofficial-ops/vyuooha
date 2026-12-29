@@ -1,18 +1,18 @@
 import { receivedBetween } from '../billing/bill';
-import type { IsoDate, Lead } from '../types/lead';
+import type { Branch, IsoDate, Lead } from '../types/lead';
 
 export interface TargetSettings {
-  /** Rupees for the whole year, for both branches together */
+  /** Rupees for the whole year */
   annual: number;
   /** The month the target year starts in: 12 for December, 4 for April */
   startMonth: number;
 }
 
-export const DEFAULT_TARGET: TargetSettings = {
-  annual: 46_00_000,
-  // The studio starts counting fresh in December 2026, so nothing from before is carried in
-  startMonth: 12,
-};
+/** Each branch has its own target. A branch is missing until someone sets one. */
+export type BranchTargets = Partial<Record<Branch, TargetSettings>>;
+
+/** The studio starts counting fresh in December 2026, so nothing from before is carried in. */
+export const FIRST_START_MONTH = 12;
 
 /** The calendar year in which the current target year started. */
 export function targetYear(startMonth: number, today: IsoDate): number {

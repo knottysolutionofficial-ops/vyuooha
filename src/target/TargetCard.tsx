@@ -5,47 +5,65 @@ import { SelectField } from '../components/SelectField';
 import { TextField } from '../components/TextField';
 import { useNotify } from '../layout/NoticeContext';
 import { parseAmount } from '../leads/leadForm';
-import { receivedBetween } from '../billing/bill';
-import { BRANCHES, type Lead } from '../types/lead';
-import { filterByBranch } from '../utils/leads';
+import type { Branch, Lead } from '../types/lead';
 import { formatDate, toIsoDate } from '../utils/dates';
 import { formatRupees } from '../utils/money';
-import { DEFAULT_TARGET, targetProgress, type TargetSettings } from './target';
+import { FIRST_START_MONTH, targetProgress, type BranchTargets, type TargetSettings } from './target';
 
-const STORAGE_KEY = 'vyuooha-crm-target-v2';
+// v2 held one target for both branches together, which cannot be split without asking
+const STORAGE_KEY = 'vyuooha-crm-target-v3';
 const MONTHS = [
   'January', 'February', 'March', 'April', 'May', 'June', 'July',
   'August', 'September', 'October', 'November', 'December',
 ] as const;
 
-function loadSettings(): TargetSettings {
-  const saved = localStorage.getItem(STORAGE_KEY) ?? sessionStorage.getItem(STORAGE_KEY);
-  return saved ? (JSON.parse(saved) as TargetSettings) : DEFAULT_TARGET;
+function loadTargets(): BranchTargets {
+  const saved = localStorage.getItem(STORAGE_KEY);
+  return saved ? (JSON.parse(saved) as BranchTargets) : {};
 }
 
-/** The sales target for both branches together, and how far payments have got towards it. */
-export function TargetCard({ leads }: { leads: readonly Lead[] }) {
-  const [settings, setSettings] = useState(loadSettings);
+interface TargetCardProps {
+  branch: Branch;
+  /** Only this branch's leads */
+  leads: readonly Lead[];
+}
+
+/** One branch's sales target, and how far its payments have got towards it. */
+export function TargetCard({ branch, leads }: TargetCardProps) {
+  const [settings, setSettings] = useState(() => loadTargets()[branch]);
   const [editing, setEditing] = useState(false);
   const notify = useNotify();
-  const today = toIsoDate(new Date());
-  const progress = targetProgress(leads, settings, today);
-  const month = MONTHS[Number(today.slice(5, 7)) - 1] ?? '';
-
   if (editing) {
     return (
       <TargetForm
+        branch={branch}
         settings={settings}
         onCancel={() => setEditing(false)}
         onSave={(next) => {
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+          // Read again, so the other branch's target is kept
+          localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...loadTargets(), [branch]: next }));
           setSettings(next);
           setEditing(false);
-          notify('Sales target saved.');
+          notify(`${branch} sales target saved.`);
         }}
       />
     );
   }
+
+  if (!settings) {
+    return (
+      <Card title="Sales target" description={branch}>
+        <p className="target-empty">No sales target is set for {branch} yet.</p>
+        <Button className="button-secondary button-small" onClick={() => setEditing(true)}>
+          Set target
+        </Button>
+      </Card>
+    );
+  }
+
+  const today = toIsoDate(new Date());
+  const progress = targetProgress(leads, settings, today);
+  const month = MONTHS[Number(today.slice(5, 7)) - 1] ?? '';
 
   // Says why this month's amount is not simply a twelfth of the year
   const carried = formatRupees(Math.abs(progress.carried));
@@ -56,27 +74,19 @@ export function TargetCard({ leads }: { leads: readonly Lead[] }) {
         ? `Less ${carried} already achieved ahead`
         : undefined;
 
-  const byBranch = (from: string) =>
-    BRANCHES.map(
-      (branch) =>
-        `${branch} ${formatRupees(receivedBetween(filterByBranch(leads, branch), from, today))}`,
-    ).join(', ');
-
   return (
-    <Card title="Sales target" description="Both branches, from payments received">
+    <Card title="Sales target" description={`${branch}, from payments received`}>
       <div className="targets">
         <Goal
           title={`This month (${month})`}
           done={progress.monthDone}
           target={progress.monthTarget}
           note={note}
-          byBranch={byBranch(`${today.slice(0, 8)}01`)}
         />
         <Goal
           title={`This year (from ${formatDate(progress.yearStart)})`}
           done={progress.yearDone}
           target={settings.annual}
-          byBranch={byBranch(progress.yearStart)}
         />
       </div>
       <Button className="button-secondary button-small" onClick={() => setEditing(true)}>
@@ -91,11 +101,10 @@ interface GoalProps {
   done: number;
   target: number;
   note?: string | undefined;
-  byBranch: string;
 }
 
 /** What to achieve, what is achieved and the balance, side by side. */
-function Goal({ title, done, target, note, byBranch }: GoalProps) {
+function Goal({ title, done, target, note }: GoalProps) {
   const percent = target === 0 ? 100 : Math.floor((done / target) * 100);
   const reached = done >= target;
   return (
@@ -121,21 +130,24 @@ function Goal({ title, done, target, note, byBranch }: GoalProps) {
           <dd>{formatRupees(Math.abs(target - done))}</dd>
         </div>
       </dl>
-      <p>Achieved by branch: {byBranch}</p>
       {note && <p className="muted">{note}</p>}
     </section>
   );
 }
 
 interface TargetFormProps {
-  settings: TargetSettings;
+  branch: Branch;
+  /** Undefined the first time */
+  settings: TargetSettings | undefined;
   onSave: (settings: TargetSettings) => void;
   onCancel: () => void;
 }
 
-function TargetForm({ settings, onSave, onCancel }: TargetFormProps) {
-  const [annual, setAnnual] = useState(String(settings.annual));
-  const [startName, setStartName] = useState<string>(MONTHS[settings.startMonth - 1] ?? 'December');
+function TargetForm({ branch, settings, onSave, onCancel }: TargetFormProps) {
+  const [annual, setAnnual] = useState(settings ? String(settings.annual) : '');
+  const [startName, setStartName] = useState<string>(
+    MONTHS[(settings?.startMonth ?? FIRST_START_MONTH) - 1] ?? 'December',
+  );
   const [submitted, setSubmitted] = useState(false);
   const amount = parseAmount(annual);
   const annualOk = amount !== null && amount > 0;
@@ -149,7 +161,7 @@ function TargetForm({ settings, onSave, onCancel }: TargetFormProps) {
   };
 
   return (
-    <Card title="Change sales target">
+    <Card title={`${settings ? 'Change' : 'Set'} the ${branch} sales target`}>
       <form onSubmit={handleSubmit} noValidate autoComplete="off">
         <div className="form-grid">
           <TextField
@@ -158,7 +170,7 @@ function TargetForm({ settings, onSave, onCancel }: TargetFormProps) {
             required
             value={annual}
             onChange={(event) => setAnnual(event.target.value)}
-            error={submitted && !annualOk ? 'Enter an amount in rupees, such as 4600000' : undefined}
+            error={submitted && !annualOk ? 'Enter an amount in rupees, such as 2000000' : undefined}
           />
           <SelectField
             label="Year starts in"
