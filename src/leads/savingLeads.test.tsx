@@ -1,8 +1,39 @@
 import { screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { choose, fillNewLead, openLeads, save } from '../test/app';
+import { addDays, formatDate, toIsoDate } from '../utils/dates';
 
 describe('saving leads', () => {
+  it('keeps every follow-up date and lists them on the lead', async () => {
+    const day = (count: number) => toIsoDate(addDays(new Date(), count));
+    const shown = () => screen.getByText('Follow-up dates').nextElementSibling?.textContent;
+    const user = await openLeads();
+    await fillNewLead(user, 'Tattoo');
+    await user.type(screen.getByLabelText('Follow-up date'), day(2));
+    await save(user);
+    await user.click(screen.getByRole('link', { name: 'View Test Customer' }));
+    expect(shown()).toBe(`${formatDate(day(2))} (current)`);
+
+    await user.click(screen.getByRole('link', { name: /^Edit/ }));
+    await user.clear(screen.getByLabelText('Follow-up date'));
+    await user.type(screen.getByLabelText('Follow-up date'), day(5));
+    await save(user);
+    expect(shown()).toBe(`${formatDate(day(2))}\n${formatDate(day(5))} (current)`);
+
+    // Saving again without a new date adds nothing
+    await user.click(screen.getByRole('link', { name: /^Edit/ }));
+    await save(user);
+    expect(shown()).toBe(`${formatDate(day(2))}\n${formatDate(day(5))} (current)`);
+
+    // A booking clears the next call but not the earlier dates
+    await user.click(screen.getByRole('link', { name: /^Edit/ }));
+    await user.type(screen.getByLabelText('Budget (₹)'), '4000');
+    await user.selectOptions(screen.getByLabelText('Booking status'), 'Completed');
+    await user.type(screen.getByLabelText('Full payment received (₹)'), '4000');
+    await save(user);
+    expect(shown()).toBe(`${formatDate(day(2))}\n${formatDate(day(5))}`);
+  });
+
   it('gives a new lead ID when the service or branch is corrected', async () => {
     const user = await openLeads();
     await fillNewLead(user, 'Tattoo');

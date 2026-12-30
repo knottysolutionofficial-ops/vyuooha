@@ -71,7 +71,8 @@ export const FIRST_RULES: AttendanceRules = {
   weekOffs: 4,
   overtimeRate: 1,
   radius: 150,
-  offices: { Coimbatore: null, Ramanathapuram: null },
+  // Built in, so every browser knows it without anyone typing it on the Settings page
+  offices: { Coimbatore: { lat: 11.0231, lng: 76.9776 }, Ramanathapuram: null },
   staffSeeSalary: false,
 };
 

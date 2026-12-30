@@ -186,6 +186,9 @@ interface LeadBase {
   preferredDate?: IsoDate | null;
   /** The next call. Null once booked: from then on the appointment date counts. */
   followUpDate: IsoDate | null;
+  /** Every follow-up date the lead was given, in the order they were set. Only keepFollowUps in
+      leads/workflow.ts adds to it. Missing on leads saved before it was kept. */
+  followUpDates?: IsoDate[];
   interest: InterestLevel | null;
   leadStatus: LeadStatus;
   bookingStatus: BookingStatus;

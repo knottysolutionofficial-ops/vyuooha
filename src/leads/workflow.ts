@@ -99,6 +99,17 @@ export function settle(lead: Lead): Lead {
 
 /* Follow-ups */
 
+/** Every follow-up date so far, the newest last. Older leads only know their current one. */
+export const followUpDatesOf = (lead: Lead): readonly IsoDate[] =>
+  lead.followUpDates ?? (lead.followUpDate ? [lead.followUpDate] : []);
+
+/** Adds a new follow-up date to the earlier ones, so a later date, a booking or a lost lead never wipes them. */
+export function keepFollowUps(lead: Lead, before: Lead | undefined): Lead {
+  const dates = before ? followUpDatesOf(before) : [];
+  const next = lead.followUpDate;
+  return { ...lead, followUpDates: next && next !== dates.at(-1) ? [...dates, next] : [...dates] };
+}
+
 export type FollowUpView = 'overdue' | 'today' | 'upcoming' | 'no-date';
 
 /** Which follow-up list a lead belongs in, or null when it is booked, finished or lost. */

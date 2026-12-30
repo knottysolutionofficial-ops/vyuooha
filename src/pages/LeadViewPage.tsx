@@ -14,7 +14,7 @@ import { BookAppointmentDialog } from '../leads/BookAppointmentDialog';
 import { LeadLink, serviceText, StatusCell } from '../leads/LeadCells';
 import { LeadRoute, useBackPath } from '../leads/LeadRoute';
 import { useLeads } from '../leads/LeadsContext';
-import { isBooked, missingForClient } from '../leads/workflow';
+import { followUpDatesOf, isBooked, missingForClient } from '../leads/workflow';
 import { NextStepText } from '../reminders/NextStep';
 import { AddSetDialog } from '../removals/AddSetDialog';
 import { isRemoval, openSets, removeLastSitting, type RemovalLead } from '../removals/sittings';
@@ -39,6 +39,19 @@ function Facts({ rows }: { rows: readonly (readonly [string, ReactNode])[] }) {
         </div>
       ))}
     </dl>
+  );
+}
+
+/** Every follow-up date so far, one on each line. */
+function FollowUpDates({ lead }: { lead: Lead }) {
+  const dates = followUpDatesOf(lead);
+  const open = needsFollowUp(lead) && lead.followUpDate !== null;
+  return (
+    <span className="pre-line">
+      {dates
+        .map((date, index) => formatDate(date) + (open && index === dates.length - 1 ? ' (current)' : ''))
+        .join('\n') || 'Not set'}
+    </span>
   );
 }
 
@@ -137,7 +150,7 @@ function LeadView({ lead }: { lead: Lead }) {
               ['Budget', formatRupees(lead.budget)],
               ['Preferred date', dateText(lead.preferredDate ?? null)],
               ['Interest', lead.interest],
-              ...(needsFollowUp(lead) ? ([['Follow-up', dateText(lead.followUpDate)]] as const) : []),
+              ['Follow-up dates', <FollowUpDates lead={lead} />],
               ['Remarks', <span className="pre-line">{lead.remarks || 'None'}</span>],
             ]}
           />

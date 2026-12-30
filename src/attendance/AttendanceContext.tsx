@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import type { IsoDate } from '../types/lead';
+import { BRANCHES, type IsoDate } from '../types/lead';
 import {
   FIRST_RULES,
   type AttendanceDay,
@@ -28,7 +28,15 @@ const AttendanceContext = createContext<AttendanceValue | null>(null);
 function readSaved(): Saved {
   const saved = localStorage.getItem(STORAGE_KEY);
   const data = saved ? (JSON.parse(saved) as Partial<Saved>) : {};
-  return { days: data.days ?? [], terms: data.terms ?? [], rules: { ...FIRST_RULES, ...data.rules } };
+  // An office saved as blank uses the built-in place
+  const offices = Object.fromEntries(
+    BRANCHES.map((branch) => [branch, data.rules?.offices?.[branch] ?? FIRST_RULES.offices[branch]]),
+  ) as AttendanceRules['offices'];
+  return {
+    days: data.days ?? [],
+    terms: data.terms ?? [],
+    rules: { ...FIRST_RULES, ...data.rules, offices },
+  };
 }
 
 /** Stands in for the attendance tables. Kept in this browser and shared by its tabs. The backend must

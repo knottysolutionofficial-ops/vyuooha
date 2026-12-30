@@ -6,7 +6,7 @@ import { toIsoDate } from '../utils/dates';
 import { assignActualIds, nextLeadId, shiftActualIds, withBranchIds, type OldNumbers } from '../utils/leads';
 import { isRemoval } from '../removals/sittings';
 import { formToLead, type LeadFormValues } from './leadForm';
-import { settle, type LeadPatch } from './workflow';
+import { keepFollowUps, settle, type LeadPatch } from './workflow';
 
 /** Change the version whenever the Lead type changes, so old saved data is ignored. */
 const STORAGE_KEY = 'vyuooha-crm-leads-v11';
@@ -96,7 +96,7 @@ export function LeadsProvider({ children }: { children: ReactNode }) {
           ...current,
           leads: assignActualIds(replace(current.leads, item), current.oldNumbers),
         }));
-      put(settle({ ...lead, lastUpdated: toIsoDate(new Date()) }));
+      put(keepFollowUps(settle({ ...lead, lastUpdated: toIsoDate(new Date()) }), before));
       return () => put(before);
     };
     return {
@@ -112,7 +112,7 @@ export function LeadsProvider({ children }: { children: ReactNode }) {
         const leadId = keepsId
           ? existing.leadId
           : nextLeadId(loadStore().leads, { branch, service });
-        const lead = formToLead(values, leadId, existing, today);
+        const lead = keepFollowUps(formToLead(values, leadId, existing, today), existing);
         const next = change((current) => ({
           ...current,
           leads: assignActualIds(

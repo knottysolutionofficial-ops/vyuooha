@@ -127,11 +127,24 @@ describe('the office check', () => {
 });
 
 describe('marking attendance', () => {
+  it('knows the Coimbatore office in every browser, also where it was saved as blank', async () => {
+    localStorage.setItem(
+      'vyuooha-crm-attendance-v1',
+      JSON.stringify({ rules: { ...FIRST_RULES, radius: 200, offices: { Coimbatore: null, Ramanathapuram: OFFICE } } }),
+    );
+    const user = await logIn('manager');
+    await user.click(screen.getByRole('link', { name: 'Staff attendance' }));
+    await user.click(screen.getByRole('link', { name: 'Settings' }));
+    expect(screen.getByLabelText('Coimbatore office location')).toHaveValue('11.0231, 76.9776');
+    expect(screen.getByLabelText('Ramanathapuram office location')).toHaveValue('11, 77');
+    expect(screen.getByLabelText(/^Allowed distance/)).toHaveValue('200');
+  });
 
   it('is set up by the manager, works only at the office, and shows staff no salary until allowed', async () => {
     const user = await logIn('manager');
     await user.click(screen.getByRole('link', { name: 'Staff attendance' }));
     await user.click(screen.getByRole('link', { name: 'Settings' }));
+    await user.clear(screen.getByLabelText('Coimbatore office location'));
     await user.type(screen.getByLabelText('Coimbatore office location'), '11, 77');
     await user.click(screen.getByRole('button', { name: 'Save settings' }));
     await user.click(screen.getByRole('button', { name: 'Set week off and salary of Artist Vetri' }));
