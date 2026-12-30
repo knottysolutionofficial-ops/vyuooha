@@ -55,7 +55,7 @@ describe('clients', () => {
     const user = await openLeads();
     await fillNewLead(user, 'Piercing');
     await user.type(screen.getByLabelText('Budget (₹)'), '1000');
-    await user.selectOptions(screen.getByLabelText('Booking status'), 'Completed');
+    await user.click(screen.getByRole('radio', { name: 'Completed' }));
     await user.type(screen.getByLabelText('Full payment received (₹)'), '1000');
     await save(user);
     await go(user, 'Clients');
@@ -173,7 +173,7 @@ describe('billing', () => {
     await user.selectOptions(screen.getByLabelText('Piercing', { selector: 'select' }), 'Belly piercing');
     expect(screen.getByLabelText('Price of service 2')).toHaveValue('1000');
     await user.selectOptions(name, 'Other');
-    expect(screen.queryByText('Price calculator')).not.toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: 'Price calculator' })).not.toBeInTheDocument();
     expect(screen.getByLabelText('Price of service 2')).toHaveValue('');
     await user.type(screen.getByLabelText('Other name of service 2'), 'Second tattoo');
     await user.type(screen.getByLabelText('Price of service 2'), '2000');

@@ -44,7 +44,7 @@ describe('rules that were wrong before', () => {
     await fillNewLead(user, 'Piercing');
     await user.click(screen.getByRole('button', { name: 'Tomorrow' }));
     expect(screen.getByLabelText('Follow-up date')).not.toHaveValue('');
-    await user.selectOptions(screen.getByLabelText('Booking status'), 'Advance Received');
+    await user.click(screen.getByRole('radio', { name: 'Booked' }));
     expect(screen.queryByLabelText('Follow-up date')).not.toBeInTheDocument();
     await user.type(screen.getByLabelText('Total amount (₹)'), '1000');
     await user.type(screen.getByLabelText('Advance received (₹)'), '500');

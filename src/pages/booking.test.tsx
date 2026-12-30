@@ -73,7 +73,7 @@ describe('booking an appointment', () => {
     const user = await openLeads();
     await fillNewLead(user, 'Piercing');
     await user.type(screen.getByLabelText('Budget (₹)'), '3000');
-    await user.selectOptions(screen.getByLabelText('Lead status'), 'Appointment Booked');
+    await user.click(screen.getByRole('radio', { name: 'Booked' }));
     await save(user);
     expect(screen.getByText(/booked only after an advance/)).toBeInTheDocument();
     await user.type(screen.getByLabelText('Advance received (₹)'), '1000');
@@ -81,7 +81,7 @@ describe('booking an appointment', () => {
     expect(stored('Test Customer')).toMatchObject({ bookingStatus: 'Advance Received' });
 
     await user.click(screen.getByRole('link', { name: 'Test Customer' }));
-    await user.selectOptions(screen.getByLabelText('Booking status'), 'Completed');
+    await user.click(screen.getByRole('radio', { name: 'Completed' }));
     await user.type(screen.getByLabelText('Full payment received (₹)'), '500');
     await save(user);
     expect(screen.getByText(/The balance is ₹2,000/)).toBeInTheDocument();

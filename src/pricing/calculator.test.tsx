@@ -12,7 +12,7 @@ describe('the price calculator', () => {
   it('fills in the total and shares the style and size with the tattoo details', async () => {
     const user = await openLeads();
     await fillNewLead(user, 'Tattoo');
-    await user.selectOptions(screen.getByLabelText('Booking status'), 'Advance Received');
+    await user.click(screen.getByRole('radio', { name: 'Booked' }));
     await user.selectOptions(screen.getByLabelText('Style'), 'Design Tattoo, colour');
     await user.selectOptions(screen.getByLabelText('Size'), '5 inches');
     expect(screen.getByText('₹3,000')).toBeInTheDocument();
@@ -26,7 +26,7 @@ describe('the price calculator', () => {
 
     // The bill holds the total from now on
     await user.click(screen.getByRole('link', { name: 'Test Customer' }));
-    expect(screen.queryByText('Price calculator')).not.toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: 'Price calculator' })).not.toBeInTheDocument();
     expect(screen.getByLabelText('Tattoo style')).toHaveValue('Design Tattoo, colour');
     await user.selectOptions(screen.getByLabelText('Tattoo size'), '6 inches');
     expect(screen.getByLabelText('Total amount (₹)')).toHaveValue('3000');
@@ -37,17 +37,17 @@ describe('the price calculator', () => {
   it('comes only with the booking, and starts from the size of the enquiry', async () => {
     const user = await openLeads();
     await fillNewLead(user, 'Tattoo');
-    expect(screen.queryByText('Price calculator')).not.toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: 'Price calculator' })).not.toBeInTheDocument();
     await user.selectOptions(screen.getByLabelText('Tattoo size'), '6 inches');
     await user.type(screen.getByLabelText('Budget (₹)'), '6000');
 
-    await user.selectOptions(screen.getByLabelText('Booking status'), 'Advance Received');
+    await user.click(screen.getByRole('radio', { name: 'Booked' }));
     expect(screen.queryByLabelText('Tattoo size')).not.toBeInTheDocument();
     expect(screen.queryByLabelText('Budget (₹)')).not.toBeInTheDocument();
     expect(screen.getByLabelText('Size')).toHaveValue('6 inches');
     await user.selectOptions(screen.getByLabelText('Style'), 'Name Tattoo');
     expect(screen.getByLabelText('Total amount (₹)')).toHaveValue('2100');
-    const order = ['Booking status', 'Size', 'Total amount (₹)', 'Advance received (₹)'].map((label) =>
+    const order = ['Booked', 'Size', 'Total amount (₹)', 'Advance received (₹)'].map((label) =>
       screen.getByLabelText(label),
     );
     order.slice(1).forEach((field, index) => {
@@ -63,7 +63,7 @@ describe('the price calculator', () => {
   it('does not keep a calculated total or size for another service', async () => {
     const user = await openLeads();
     await fillNewLead(user, 'Removal');
-    await user.selectOptions(screen.getByLabelText('Booking status'), 'Advance Received');
+    await user.click(screen.getByRole('radio', { name: 'Booked' }));
     await user.selectOptions(screen.getByLabelText('Size'), '4 inches');
     expect(screen.getByLabelText('Total amount (₹)')).toHaveValue('3200');
     await user.click(screen.getByRole('radio', { name: 'Academy' }));
@@ -88,10 +88,22 @@ describe('the price calculator', () => {
     expect(screen.getByLabelText('Total amount (₹)')).toHaveValue('2100');
   });
 
+  it('is there before a service is chosen, and asks for it', async () => {
+    const user = await openLeads();
+    await user.click(screen.getByRole('link', { name: 'Add lead' }));
+    await user.click(screen.getByRole('radio', { name: 'Booked' }));
+    const calculator = () => within(screen.getByRole('group', { name: 'Price calculator' }));
+    await user.click(calculator().getByRole('button', { name: 'Tattoo' }));
+    expect(screen.getByRole('radio', { name: 'Tattoo' })).toBeChecked();
+    await user.selectOptions(calculator().getByLabelText('Style'), 'Name Tattoo');
+    await user.selectOptions(calculator().getByLabelText('Size'), '4 inches');
+    expect(screen.getByLabelText('Total amount (₹)')).toHaveValue('1400');
+  });
+
   it('asks only for what the service needs', async () => {
     const user = await openLeads();
     await fillNewLead(user, 'Removal');
-    await user.selectOptions(screen.getByLabelText('Booking status'), 'Advance Received');
+    await user.click(screen.getByRole('radio', { name: 'Booked' }));
     expect(screen.queryByLabelText('Style')).not.toBeInTheDocument();
     await user.selectOptions(screen.getByLabelText('Size'), '4 inches');
     expect(screen.getByText('₹3,200')).toBeInTheDocument();
@@ -100,7 +112,7 @@ describe('the price calculator', () => {
     await user.selectOptions(screen.getByLabelText('Piercing', { selector: 'select' }), 'Belly piercing');
     expect(screen.getByLabelText('Total amount (₹)')).toHaveValue('1000');
     await user.click(screen.getByRole('radio', { name: 'Academy' }));
-    expect(screen.queryByText('Price calculator')).not.toBeInTheDocument();
+    expect(screen.getByRole('group', { name: 'Price calculator' })).toHaveTextContent('Academy is not on the price list');
   });
 
   it('sets the first price on a new bill, and closes with the saved row', async () => {
@@ -118,7 +130,7 @@ describe('the price calculator', () => {
       bill: { items: [{ price: 2100 }] },
       tattooDetails: { tattooType: 'Name Tattoo', size: '6 inches' },
     });
-    expect(screen.queryByText('Price calculator')).not.toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: 'Price calculator' })).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Edit service 1' }));
     expect(screen.getByLabelText('Size')).toHaveValue('6 inches');
   });

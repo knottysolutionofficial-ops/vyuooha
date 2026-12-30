@@ -1,3 +1,4 @@
+import { sourceName } from '../components/SourceLogo';
 import { LeadLink } from '../leads/LeadCells';
 import { reminderFor } from '../reminders/reminders';
 import { Metric } from '../reports/Metric';
@@ -84,7 +85,7 @@ export function ExecutiveReport({ leads, name, month, previous, previousLabel, t
       <ReportTable
         title="My leads by source"
         description={month.name}
-        columns={performanceColumns('Source', previousLabel)}
+        columns={performanceColumns('Source', previousLabel, sourceName)}
         rows={performanceRows(SOURCES, (lead) => lead.source, now, before)}
         rowKey={(row) => row.name}
       />

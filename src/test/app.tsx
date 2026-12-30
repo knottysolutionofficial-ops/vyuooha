@@ -67,7 +67,7 @@ export async function fillNewLead(user: User, service: string) {
   await user.click(screen.getByRole('link', { name: 'Add lead' }));
   await user.type(screen.getByLabelText('Customer name'), 'Test Customer');
   await user.type(screen.getByLabelText('Mobile'), '+91 9000012345');
-  await choose(user, 'Walk-in');
+  await choose(user, 'Google');
   await choose(user, service);
 }
 export const save = (user: User) => user.click(screen.getByRole('button', { name: 'Save lead' }));

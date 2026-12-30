@@ -1,6 +1,6 @@
-import type { BookingStatus, InterestLevel, LeadStatus } from '../types/lead';
+import type { BookingStatus, LeadStatus } from '../types/lead';
 
-type Status = LeadStatus | BookingStatus | InterestLevel;
+type Status = LeadStatus | BookingStatus;
 type Tone = 'info' | 'warm' | 'good' | 'bad' | 'neutral';
 
 const TONES: Record<Status, Tone> = {
@@ -17,9 +17,6 @@ const TONES: Record<Status, Tone> = {
   Pending: 'neutral',
   'Advance Received': 'warm',
   Cancelled: 'bad',
-  Hot: 'bad',
-  Warm: 'warm',
-  Cold: 'info',
 };
 
 export function StatusBadge({ status }: { status: Status }) {

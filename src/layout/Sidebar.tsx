@@ -51,6 +51,7 @@ const NAV_ITEMS: readonly NavItem[] = [
     waiting: (stats) => stats.balancesDue,
     missed: (stats) => stats.balancesDue,
   },
+  { label: 'Price calculator', icon: 'calculator', to: '/prices', area: 'work' },
   {
     label: 'Posts',
     icon: 'posts',

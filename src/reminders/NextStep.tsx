@@ -28,7 +28,8 @@ function stepText(lead: Lead, today: IsoDate): string {
     if (bookingStage(lead, today) && lead.appointmentDate) {
       return `Appointment on ${formatDate(lead.appointmentDate)}`;
     }
-    return lead.followUpDate ? `Call on ${formatDate(lead.followUpDate)}` : 'Nothing to do';
+    if (lead.followUpDate) return `Call on ${formatDate(lead.followUpDate)}`;
+    return lead.directVisit ? 'Came to the studio' : 'Nothing to do';
   }
   const date = reminderDate(kind, lead);
   const days = date ? daysBetween(date, today) : 0;

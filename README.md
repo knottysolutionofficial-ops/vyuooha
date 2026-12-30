@@ -58,7 +58,7 @@ backend must check the place and use its own clock, and keep salaries away from 
 - `src/leads/workflow.ts`: how calls, bookings and posts move a lead along
 - `src/billing/ledger.ts`: what is still to collect, and the payments in a period
 - `src/billing/bill.ts`: bill totals, the redeem offer and when a bill replaces an earlier one
-- `src/pricing/prices.ts`: the price list the calculator uses. Change prices here
+- `src/pricing/prices.ts`: the price list the calculator uses, with its first prices. The MD and managers change them on the Price calculator page
 - `src/target/target.ts`: the sales target and what is carried into the next month
 - `src/removals/sittings.ts`: removal sets kept on one lead
 - `src/clients/people.ts`: which leads belong to one customer, and how visits are counted

@@ -1,5 +1,4 @@
 import {
-  INTEREST_LEVELS,
   OCCUPATIONS,
   PAYMENT_METHODS,
   POST_STATUSES,
@@ -270,7 +269,6 @@ export function createMockLeads(today: Date): Lead[] {
       budget,
       preferredDate: null,
       followUpDate: seed.followUpDay === null ? null : day(seed.followUpDay),
-      interest: cycle(INTEREST_LEVELS, index),
       leadStatus,
       bookingStatus,
       bookingConfirmedDate: seed.confirmedDay === null ? null : day(seed.confirmedDay),

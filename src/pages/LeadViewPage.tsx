@@ -6,6 +6,7 @@ import { NewVisitLink } from '../clients/NewVisitLink';
 import { personOf, visitDates } from '../clients/people';
 import { Button } from '../components/Button';
 import { Card } from '../components/Card';
+import { sourceName } from '../components/SourceLogo';
 import { StatusBadge } from '../components/StatusBadge';
 import { useSignedInUser } from '../auth/AuthContext';
 import { useNotify } from '../layout/NoticeContext';
@@ -140,16 +141,20 @@ function LeadView({ lead }: { lead: Lead }) {
             rows={[
               ['Status', <StatusCell lead={lead} />],
               ['Enquiry date', formatDate(lead.date)],
-              ['Source', lead.source],
+              ['Source', sourceName(lead.source)],
+              ...(lead.directVisit ? ([['Visit', 'Came directly to the studio']] as const) : []),
               ...(lead.service === 'Tattoo'
                 ? ([
                     ['Tattoo size', details?.size],
                     ['Body placement', details?.bodyPlacement],
                   ] as const)
                 : []),
-              ['Budget', formatRupees(lead.budget)],
-              ['Preferred date', dateText(lead.preferredDate ?? null)],
-              ['Interest', lead.interest],
+              ...(lead.directVisit
+                ? []
+                : ([
+                    ['Budget', formatRupees(lead.budget)],
+                    ['Preferred date', dateText(lead.preferredDate ?? null)],
+                  ] as const)),
               ['Follow-up dates', <FollowUpDates lead={lead} />],
               ['Remarks', <span className="pre-line">{lead.remarks || 'None'}</span>],
             ]}

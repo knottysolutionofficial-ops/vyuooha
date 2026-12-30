@@ -66,7 +66,7 @@ export function PriceCalculator({ service, choice, onChange, onPrice }: PriceCal
           />
         )}
       </div>
-      {list.sizes.length > 0 && <Ruler size={choice.size} />}
+      {inchesOf(choice.size) > 0 && <Ruler size={choice.size} />}
         <p className="calculator-result" aria-live="polite">
           {price ? (
             <>

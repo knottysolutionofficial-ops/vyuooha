@@ -28,7 +28,7 @@ describe('saving leads', () => {
     // A booking clears the next call but not the earlier dates
     await user.click(screen.getByRole('link', { name: /^Edit/ }));
     await user.type(screen.getByLabelText('Budget (₹)'), '4000');
-    await user.selectOptions(screen.getByLabelText('Booking status'), 'Completed');
+    await user.click(screen.getByRole('radio', { name: 'Completed' }));
     await user.type(screen.getByLabelText('Full payment received (₹)'), '4000');
     await save(user);
     expect(shown()).toBe(`${formatDate(day(2))}\n${formatDate(day(5))}`);
@@ -95,8 +95,8 @@ describe('saving leads', () => {
     await fillNewLead(user, 'Tattoo');
     expect(screen.queryByRole('heading', { name: 'Tattoo details' })).not.toBeInTheDocument();
     await user.type(screen.getByLabelText('Budget (₹)'), '4000');
-    await user.selectOptions(screen.getByLabelText('Booking status'), 'Completed');
-    expect(screen.getByLabelText('Lead status')).toHaveValue('Post Pending');
+    await user.click(screen.getByRole('radio', { name: 'Completed' }));
+    expect(screen.getByRole('complementary', { name: 'Lead summary' })).toHaveTextContent('Post Pending');
     await user.type(screen.getByLabelText('Full payment received (₹)'), '4000');
 
     await user.selectOptions(screen.getByLabelText('Style'), 'Design Tattoo');

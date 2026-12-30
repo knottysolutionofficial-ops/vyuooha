@@ -11,6 +11,7 @@ import { QuickDates } from '../components/QuickDates';
 import { SelectField } from '../components/SelectField';
 import { TextAreaField } from '../components/TextAreaField';
 import { ShowHideButton } from '../components/ShowHideButton';
+import { sourceName } from '../components/SourceLogo';
 import { TextField } from '../components/TextField';
 import { useLayout } from '../layout/AppLayout';
 import { useNotify } from '../layout/NoticeContext';
@@ -22,24 +23,25 @@ import {
   returningCustomer,
   mobileDigits,
   paymentNeeded,
+  STAGES,
+  stageOf,
   validateLeadForm,
   visibleSections,
   type LeadFormValues,
+  type Stage,
 } from '../leads/leadForm';
 import { personOf, type Person } from '../clients/people';
 import { LeadLink } from '../leads/LeadCells';
 import { LeadNotFound, useBackPath } from '../leads/LeadRoute';
 import { LeadSummary, type FormSection } from '../leads/LeadSummary';
 import { useLeads } from '../leads/LeadsContext';
-import { CALL_STATUSES } from '../leads/workflow';
+import { CALL_STATUSES, isCallStatus } from '../leads/workflow';
 import { EXECUTIVE_IN } from '../data/staff';
 import { PriceCalculator } from '../pricing/PriceCalculator';
-import { priceOf, TATTOO_SIZES, TATTOO_STYLES, withSaved } from '../pricing/prices';
+import { PRICE_LISTS, PRICED_SERVICES, priceOf, TATTOO_SIZES, TATTOO_STYLES, withSaved } from '../pricing/prices';
 import { isRemoval } from '../removals/sittings';
 import {
-  BOOKING_STATUSES,
   BRANCHES,
-  INTEREST_LEVELS,
   OCCUPATIONS,
   PAYMENT_METHODS,
   SERVICES,
@@ -67,6 +69,7 @@ const SECTIONS = {
       'customerName',
       'mobile',
       'whatsapp',
+      'aadhaarNumber',
       'source',
       'service',
       'set',
@@ -77,7 +80,7 @@ const SECTIONS = {
   },
   booking: {
     id: 'booking',
-    title: 'Status and booking',
+    title: 'Booking and payment',
     fields: [
       'bookingStatus',
       'actualBudget',
@@ -85,11 +88,17 @@ const SECTIONS = {
       'bookingConfirmedDate',
       'appointmentDate',
       'bookingCompletedDate',
-      'aadhaarNumber',
     ],
   },
   tattoo: { id: 'tattoo-details', title: 'Tattoo details', fields: [] },
 } as const satisfies Record<string, FormSection>;
+
+const STAGE_NOTES: Record<string, string> = {
+  'Open enquiry': 'Nothing paid yet',
+  Booked: 'Advance received',
+  Completed: 'Fully paid',
+  Cancelled: 'Lost or cancelled',
+} satisfies Record<Stage, string>;
 
 /** /leads/new adds a lead and /leads/CBE-TAT-0001 edits one. With ?complete=1 the booking starts as Completed. */
 export function LeadFormPage() {
@@ -217,6 +226,17 @@ function LeadForm({ lead, client }: { lead: Lead | undefined; client: Person | u
     setPriceChoice({ kind: '', size: '' });
     change('service', next);
   };
+  // A direct visitor's work is on the day of the visit, unless another day was already fixed
+  const needsDay = !values.directVisit || values.appointmentDate !== values.date;
+  const withCalculator = service && PRICE_LISTS[service] && !lead?.bill;
+  const stage = stageOf(values);
+  const chooseStage = (next: string) => {
+    if (next === 'Booked') change('bookingStatus', 'Advance Received');
+    else if (next === 'Completed') change('bookingStatus', 'Completed');
+    else if (next === 'Cancelled') change('leadStatus', 'Lost');
+    else if (!lead) change('leadStatus', 'New');
+    else change('leadStatus', isCallStatus(lead.leadStatus) ? lead.leadStatus : 'Contacted');
+  };
   const text = (name: TextName) => ({
     name,
     value: values[name],
@@ -301,8 +321,38 @@ function LeadForm({ lead, client }: { lead: Lead | undefined; client: Person | u
                 <TextField label="WhatsApp" type="tel" required {...text('whatsapp')} />
               )}
               <TextField label="City" {...text('city')} />
+              <SelectField
+                label="Occupation"
+                options={OCCUPATIONS}
+                placeholder="Not set"
+                {...text('occupation')}
+              />
+              <TextField
+                label="Aadhaar number"
+                inputMode="numeric"
+                maxLength={14}
+                hint={alsoOn(sameAadhaar) ?? '12 digits'}
+                autoComplete="off"
+                className={showAadhaar ? undefined : 'concealed'}
+                {...text('aadhaarNumber')}
+                action={
+                  <ShowHideButton
+                    what="Aadhaar number"
+                    shown={showAadhaar}
+                    onToggle={() => setShowAadhaar(!showAadhaar)}
+                  />
+                }
+              />
+              <CheckboxField label="Customer came directly to the studio" {...check('directVisit')} />
               <div className="span-all">
-                <ChoiceField label="Source" options={SOURCES} required {...text('source')} />
+                <ChoiceField
+                  label="Source"
+                  hint={values.directVisit ? 'Ask where they heard about the studio' : undefined}
+                  options={SOURCES}
+                  required
+                  renderOption={sourceName}
+                  {...text('source')}
+                />
               </div>
               <div className="span-all">
                 <ChoiceField
@@ -343,16 +393,18 @@ function LeadForm({ lead, client }: { lead: Lead | undefined; client: Person | u
               {show.tattoo && (
                 <TextField label="Body placement" {...text('bodyPlacement')} />
               )}
-              {!show.booked && (
+              {show.wishes && !show.booked && (
                 <TextField label="Budget (₹)" inputMode="decimal" {...text('budget')} />
               )}
-              <TextField
-                label="Preferred appointment date"
-                hint="Only a wish. The advance books the appointment"
-                type="date"
-                min={values.date}
-                {...text('preferredDate')}
-              />
+              {show.wishes && (
+                <TextField
+                  label="Preferred appointment date"
+                  hint="Only a wish. The advance books the appointment"
+                  type="date"
+                  min={values.date}
+                  {...text('preferredDate')}
+                />
+              )}
               <SelectField
                 label="Preferred artist"
                 hint="They see this customer in their login once the advance is paid"
@@ -360,14 +412,7 @@ function LeadForm({ lead, client }: { lead: Lead | undefined; client: Person | u
                 placeholder="Not set"
                 {...text('artist')}
               />
-              <div className="span-all">
-                <ChoiceField
-                  label="Interest level"
-                  options={INTEREST_LEVELS}
-                  {...text('interest')}
-                />
-              </div>
-              {!show.booked && (
+              {show.wishes && !show.booked && (
                 <div>
                   <TextField
                     label="Follow-up date"
@@ -384,33 +429,42 @@ function LeadForm({ lead, client }: { lead: Lead | undefined; client: Person | u
             </div>
           </Card>
 
-          {/* Status and payment, then the rest in the order of the studio's lead sheet */}
           <Card id={SECTIONS.booking.id} title={SECTIONS.booking.title}>
             <div className="form-grid">
-              <SelectField
-                label="Lead status"
-                hint={
-                  values.bookingStatus === 'Completed'
-                    ? 'Becomes Completed when the post is finished on the Posts page'
-                    : 'Appointment Booked needs an advance payment'
-                }
-                options={
-                  values.bookingStatus === 'Completed'
-                    ? [values.leadStatus]
-                    : [...CALL_STATUSES, 'Appointment Booked', 'Lost']
-                }
-                {...text('leadStatus')}
-              />
-              <SelectField
-                label="Booking status"
-                hint="Completed means the work is done and fully paid"
-                options={BOOKING_STATUSES}
-                {...text('bookingStatus')}
-              />
-              {show.booked && (
-                <>
+              <div className="span-all stages">
+                <ChoiceField
+                  label="Booking status"
+                  hint={
+                    stage === 'Booked' && show.finished
+                      ? 'The work is done but a balance is left. Choose Completed once it is paid'
+                      : undefined
+                  }
+                  options={STAGES}
+                  required
+                  name="bookingStatus"
+                  value={stage}
+                  error={errors.bookingStatus}
+                  onChange={(event) => chooseStage(event.target.value)}
+                  className="choice stage"
+                  renderOption={(option) => (
+                    <>
+                      {option}
+                      <small>{STAGE_NOTES[option]}</small>
+                    </>
+                  )}
+                />
+              </div>
+              {/* A new lead starts as New, and Log call moves it on */}
+              {lead && stage === 'Open enquiry' && (
+                <SelectField label="Call status" options={CALL_STATUSES} {...text('leadStatus')} />
+              )}
+            </div>
+            {show.booked && (
+              <section className="form-section" aria-labelledby="payment-title">
+                <h3 id="payment-title">Price and payment</h3>
+                <div className="form-grid">
                   {/* The bill has its own calculator, so here the price is only shown after that */}
-                  {service && !lead?.bill && (
+                  {withCalculator && (
                     <PriceCalculator
                       service={service}
                       choice={choice}
@@ -422,6 +476,32 @@ function LeadForm({ lead, client }: { lead: Lead | undefined; client: Person | u
                       onPrice={(amount) => change('actualBudget', String(amount))}
                     />
                   )}
+                  {/* Never an empty space: it says what is missing, or why there is no price */}
+                  {!withCalculator && !lead?.bill && (
+                    <fieldset className="calculator">
+                      <legend>Price calculator</legend>
+                      {service ? (
+                        <p className="muted">
+                          {service} is not on the price list. Type the total amount below.
+                        </p>
+                      ) : (
+                        <>
+                          <p className="muted">Choose the service to work out the price.</p>
+                          <div className="choice-list">
+                            {PRICED_SERVICES.map((item) => (
+                              <Button
+                                key={item}
+                                className="button-secondary button-small"
+                                onClick={() => chooseService(item)}
+                              >
+                                {item}
+                              </Button>
+                            ))}
+                          </div>
+                        </>
+                      )}
+                    </fieldset>
+                  )}
                   <TextField
                     label="Total amount (₹)"
                     hint={lead?.bill ? 'Change it on the bill' : 'Final amount told to the customer'}
@@ -430,51 +510,71 @@ function LeadForm({ lead, client }: { lead: Lead | undefined; client: Person | u
                     readOnly={Boolean(lead?.bill)}
                     {...text('actualBudget')}
                   />
-                </>
-              )}
-              {due && (
-                <>
-                  <TextField
-                    label={due.kind === 'advance' ? 'Advance received (₹)' : 'Full payment received (₹)'}
-                    hint={
-                      due.kind === 'advance'
-                        ? 'Added to the bill'
-                        : `Balance ${formatRupees(due.balance)}. Added to the bill`
-                    }
-                    inputMode="decimal"
-                    required
-                    {...text('paymentAmount')}
-                  />
-                  <SelectField label="Paid by" options={PAYMENT_METHODS} {...text('paymentMethod')} />
-                </>
-              )}
-              {show.booked && (
-                <>
-                  <TextField
-                    label="Booked on"
-                    hint="The day the advance was paid"
-                    type="date"
-                    min={values.date}
-                    max={today}
-                    required
-                    {...text('bookingConfirmedDate')}
-                  />
-                  <div className="span-all">
-                    <AppointmentField
-                      hint="The day the customer will come"
-                      branch={formBranch}
-                      leadId={lead?.leadId}
+                  {due && (
+                    <>
+                      <TextField
+                        label={due.kind === 'advance' ? 'Advance received (₹)' : 'Full payment received (₹)'}
+                        hint={
+                          due.kind === 'advance'
+                            ? 'Added to the bill'
+                            : `Balance ${formatRupees(due.balance)}. Added to the bill`
+                        }
+                        inputMode="decimal"
+                        required
+                        {...text('paymentAmount')}
+                      />
+                      <SelectField label="Paid by" options={PAYMENT_METHODS} {...text('paymentMethod')} />
+                    </>
+                  )}
+                  {(needsDay || values.bookingConfirmedDate !== values.date) && (
+                    <TextField
+                      label="Booked on"
+                      hint="The day the advance was paid"
+                      type="date"
                       min={values.date}
-                      onPick={(date) => change('appointmentDate', date)}
-                      time={values.appointmentTime}
-                      onTime={(time) => change('appointmentTime', time)}
-                      {...text('appointmentDate')}
+                      max={today}
+                      required
+                      {...text('bookingConfirmedDate')}
                     />
-                  </div>
-                </>
-              )}
-              {show.finished && (
-                <>
+                  )}
+                </div>
+              </section>
+            )}
+            {show.booked && !show.finished && needsDay && (
+              <section className="form-section" aria-labelledby="appointment-title">
+                <h3 id="appointment-title">Appointment</h3>
+                <AppointmentField
+                  hint="The day the customer will come"
+                  branch={formBranch}
+                  leadId={lead?.leadId}
+                  min={values.date}
+                  onPick={(date) => change('appointmentDate', date)}
+                  time={values.appointmentTime}
+                  onTime={(time) => change('appointmentTime', time)}
+                  {...text('appointmentDate')}
+                />
+              </section>
+            )}
+            {show.finished && (
+              <section className="form-section" aria-labelledby="completion-title">
+                <h3 id="completion-title">Completion</h3>
+                <div className="form-grid">
+                  {needsDay && (
+                    <>
+                      <TextField
+                        label="Appointment date"
+                        type="date"
+                        min={values.date}
+                        {...text('appointmentDate')}
+                      />
+                      <TextField
+                        label="Appointment time"
+                        type="time"
+                        step={900}
+                        {...text('appointmentTime')}
+                      />
+                    </>
+                  )}
                   <TextField
                     label="Work completed"
                     type="date"
@@ -484,31 +584,9 @@ function LeadForm({ lead, client }: { lead: Lead | undefined; client: Person | u
                     {...text('bookingCompletedDate')}
                   />
                   <RatingField label="Star rating" {...text('starRating')} />
-                </>
-              )}
-              <SelectField
-                label="Occupation"
-                options={OCCUPATIONS}
-                placeholder="Not set"
-                {...text('occupation')}
-              />
-              <TextField
-                label="Aadhaar number"
-                inputMode="numeric"
-                maxLength={14}
-                hint={alsoOn(sameAadhaar) ?? '12 digits'}
-                autoComplete="off"
-                className={showAadhaar ? undefined : 'concealed'}
-                {...text('aadhaarNumber')}
-                action={
-                  <ShowHideButton
-                    what="Aadhaar number"
-                    shown={showAadhaar}
-                    onToggle={() => setShowAadhaar(!showAadhaar)}
-                  />
-                }
-              />
-            </div>
+                </div>
+              </section>
+            )}
           </Card>
 
           {show.tattooDetails && (
@@ -541,12 +619,14 @@ function LeadForm({ lead, client }: { lead: Lead | undefined; client: Person | u
                   {...text('tattooArtist')}
                   value={values.tattooArtist || values.artist}
                 />
-                <TextField
-                  label="Tattoo date"
-                  type="date"
-                  {...text('tattooDate')}
-                  value={values.tattooDate || values.bookingCompletedDate}
-                />
+                {(needsDay || values.tattooDate) && (
+                  <TextField
+                    label="Tattoo date"
+                    type="date"
+                    {...text('tattooDate')}
+                    value={values.tattooDate || values.bookingCompletedDate}
+                  />
+                )}
                 <div className="span-all">
                   <TextAreaField label="Design description" {...text('designDescription')} />
                 </div>

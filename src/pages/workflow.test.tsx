@@ -95,7 +95,7 @@ describe('appointments', () => {
     expect(screen.getByText('Booked on')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Cancel booking' })).toBeInTheDocument();
     await user.click(screen.getByRole('link', { name: 'Complete' }));
-    expect(screen.getByLabelText('Booking status')).toHaveValue('Completed');
+    expect(screen.getByRole('radio', { name: 'Completed' })).toBeChecked();
     const balance = /Balance ₹([\d,]+)/.exec(document.body.textContent ?? '')?.[1] ?? '';
     await user.type(screen.getByLabelText('Full payment received (₹)'), balance);
     await user.click(screen.getByRole('button', { name: 'Save lead' }));

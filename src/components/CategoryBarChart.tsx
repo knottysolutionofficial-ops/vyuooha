@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Bar, BarChart, LabelList, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { prefersReducedMotion } from '../motion/reducedMotion';
 import type { CategoryCount } from '../utils/leads';
@@ -8,6 +9,8 @@ interface CategoryBarChartProps {
   /** What is counted, for the box that appears on hover. */
   name?: string;
   format?: (value: number) => string;
+  /** A 16 pixel picture in front of each name. */
+  logoOf?: (label: string) => ReactNode;
 }
 
 const ROW_HEIGHT = 32;
@@ -17,6 +20,7 @@ export function CategoryBarChart({
   data,
   name = 'Leads',
   format = String,
+  logoOf,
 }: CategoryBarChartProps) {
   // Room beside the longest bar for its number
   const widest = Math.max(...data.map(({ count }) => format(count).length));
@@ -37,7 +41,18 @@ export function CategoryBarChart({
               width={112}
               axisLine={false}
               tickLine={false}
-              tick={{ fill: 'var(--color-ink)', fontSize: 13 }}
+              tick={
+                logoOf
+                  ? ({ x, y, payload }) => (
+                      <g transform={`translate(${Number(x)}, ${Number(y)})`}>
+                        <g transform="translate(-100, -8)">{logoOf(String(payload.value))}</g>
+                        <text x={-76} dy="0.355em" fill="var(--color-ink)" fontSize={13}>
+                          {payload.value}
+                        </text>
+                      </g>
+                    )
+                  : { fill: 'var(--color-ink)', fontSize: 13 }
+              }
             />
             <Tooltip
               cursor={false}

@@ -85,7 +85,6 @@ export function StatusCell({ lead }: { lead: Lead }) {
   return (
     <div className="badges">
       <StatusBadge status={lead.leadStatus} />
-      {lead.interest && <StatusBadge status={lead.interest} />}
     </div>
   );
 }

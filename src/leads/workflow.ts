@@ -115,17 +115,15 @@ export type FollowUpView = 'overdue' | 'today' | 'upcoming' | 'no-date';
 /** Which follow-up list a lead belongs in, or null when it is booked, finished or lost. */
 export function followUpView(lead: Lead, today: IsoDate): FollowUpView | null {
   if (!needsFollowUp(lead)) return null;
-  if (!lead.followUpDate) return 'no-date';
+  // Someone who came to the studio needs a call only when one was set
+  if (!lead.followUpDate) return lead.directVisit ? null : 'no-date';
   if (lead.followUpDate < today) return 'overdue';
   return lead.followUpDate === today ? 'today' : 'upcoming';
 }
 
-const INTEREST_ORDER = { Hot: 0, Warm: 1, Cold: 2 } as const;
-
-/** Oldest date first, and the hottest leads first within a day. */
+/** Oldest date first. */
 export function byFollowUpPriority(a: Lead, b: Lead): number {
-  const rank = (lead: Lead) => (lead.interest ? INTEREST_ORDER[lead.interest] : 3);
-  return (a.followUpDate ?? '').localeCompare(b.followUpDate ?? '') || rank(a) - rank(b);
+  return (a.followUpDate ?? '').localeCompare(b.followUpDate ?? '');
 }
 
 export const CALL_OUTCOMES = ['No answer', 'Call again', 'Booked', 'Not interested'] as const;

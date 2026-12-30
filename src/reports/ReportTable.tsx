@@ -7,6 +7,8 @@ import { downloadCsv, type CsvValue } from './csv';
 
 export interface ReportColumn<Row> {
   header: string;
+  /** Shown instead of the header, which stays in the download. */
+  heading?: ReactNode;
   /** Used in the download, and on screen unless `render` or `format` is given. */
   value: (row: Row) => CsvValue;
   format?: (value: number) => string;
@@ -59,7 +61,7 @@ export function ReportTable<Row>({
                     <tr>
                       {columns.map((column) => (
                         <th key={column.header} scope="col" className={column.numeric ? 'num' : undefined}>
-                          {column.header}
+                          {column.heading ?? column.header}
                         </th>
                       ))}
                     </tr>
@@ -118,6 +120,8 @@ interface MatrixTableProps {
   rowOf: (lead: Lead) => string;
   columnOf: (lead: Lead) => string;
   measure: (leads: readonly Lead[]) => number;
+  /** How a row or column name looks on screen, such as with a logo. */
+  showName?: (name: string) => ReactNode;
   format?: (value: number) => string;
   current: readonly Lead[];
   /** Adds a grey row under each row for the earlier period. */
@@ -134,6 +138,7 @@ export function MatrixTable({
   rowOf,
   columnOf,
   measure,
+  showName = (name) => name,
   format = String,
   current,
   previous,
@@ -161,7 +166,7 @@ export function MatrixTable({
       rowKey={(row) => `${row.name} ${row.previous}`}
       rowTone={(row) => (row.previous ? 'previous' : row.name === 'Total' ? 'total' : undefined)}
       columns={[
-        { header: rowHeader, value: (row) => row.name },
+        { header: rowHeader, value: (row) => row.name, render: (row) => showName(row.name) },
         ...(previous
           ? [
               {
@@ -172,6 +177,7 @@ export function MatrixTable({
           : []),
         ...columnNames.map((column, index) => ({
           header: column,
+          heading: showName(column),
           numeric: true,
           value: (row: MatrixRow) => row.cells[index] ?? 0,
           format,

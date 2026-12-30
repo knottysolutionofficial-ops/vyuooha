@@ -4,6 +4,7 @@ import { balanceOf, isDueNow, toCollect } from '../billing/ledger';
 import { Card } from '../components/Card';
 import { CategoryBarChart } from '../components/CategoryBarChart';
 import { MonthChart } from '../components/MonthChart';
+import { SourceLogo } from '../components/SourceLogo';
 import { StatCard } from '../components/StatCard';
 import { useLayout } from '../layout/AppLayout';
 import { useLeads } from '../leads/LeadsContext';
@@ -11,7 +12,7 @@ import { customerRating, recentMonths } from '../performance/performance';
 import { StaffPerformance } from '../performance/StaffPerformance';
 import { conversionsIn, enquiriesIn, previousPeriod, thisMonth } from '../reports/report';
 import { TargetCard } from '../target/TargetCard';
-import { BRANCHES, SERVICES, SOURCES } from '../types/lead';
+import { BRANCHES, SERVICES, SOURCES, type Source } from '../types/lead';
 import { BRANCH_COLORS } from '../components/branchColors';
 import { countBy, filterByBranch } from '../utils/leads';
 import { formatRupees, shortRupees } from '../utils/money';
@@ -145,6 +146,7 @@ export function OwnerDashboard() {
           <CategoryBarChart
             label="Leads by source"
             data={countBy(leads, SOURCES, (lead) => lead.source)}
+            logoOf={(source) => <SourceLogo source={source as Source} size={16} />}
           />
         </Card>
         <Card title="Leads by service" description={`${leads.length} leads`}>

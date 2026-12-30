@@ -15,8 +15,6 @@ export const SERVICES = [
   'Academy',
   'Birthday',
 ] as const;
-/** How likely the lead is to book. The enquiry form calls this "Lead Status". */
-export const INTEREST_LEVELS = ['Hot', 'Warm', 'Cold'] as const;
 /** From Appointment Booked on, `settle` in leads/workflow.ts works the status out from the money and
     the post, so nobody can skip a step. */
 export const LEAD_STATUSES = [
@@ -81,7 +79,6 @@ export const BRANCH_CODES = { Coimbatore: 'CBE', Ramanathapuram: 'RMD' } as cons
 
 export type Source = (typeof SOURCES)[number];
 export type Service = (typeof SERVICES)[number];
-export type InterestLevel = (typeof INTEREST_LEVELS)[number];
 export type LeadStatus = (typeof LEAD_STATUSES)[number];
 export type BookingStatus = (typeof BOOKING_STATUSES)[number];
 export type Occupation = (typeof OCCUPATIONS)[number];
@@ -179,7 +176,11 @@ interface LeadBase {
   /** All 12 digits without spaces, or empty. Sensitive: the backend must encrypt it, and lists,
       reports and downloads must not show it. */
   aadhaarNumber: string;
+  /** Where they heard of the studio, also when they walked in. */
   source: Source;
+  /** They came to the studio without enquiring first, so there is no budget, wished day or call to
+      make. Missing on leads saved before it was asked. */
+  directVisit?: boolean;
   /** Rupees */
   budget: number;
   /** The day the customer asked for in the enquiry. appointmentDate is the booked one. Missing on older leads. */
@@ -189,7 +190,6 @@ interface LeadBase {
   /** Every follow-up date the lead was given, in the order they were set. Only keepFollowUps in
       leads/workflow.ts adds to it. Missing on leads saved before it was kept. */
   followUpDates?: IsoDate[];
-  interest: InterestLevel | null;
   leadStatus: LeadStatus;
   bookingStatus: BookingStatus;
   /** The day the lead was converted, which is the day the advance came. Null until then. */

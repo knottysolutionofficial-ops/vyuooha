@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import type { Lead } from '../types/lead';
 import { changePercent, outcomesOf, type Outcomes } from './report';
 import type { ReportColumn } from './ReportTable';
@@ -11,9 +12,13 @@ export interface PerformanceRow {
   before: Outcomes;
 }
 
-export function performanceColumns(header: string, before: string): ReportColumn<PerformanceRow>[] {
+export function performanceColumns(
+  header: string,
+  before: string,
+  showName: (name: string) => ReactNode = (name) => name,
+): ReportColumn<PerformanceRow>[] {
   return [
-    { header, value: (row) => row.name },
+    { header, value: (row) => row.name, render: (row) => showName(row.name) },
     { header: 'Leads', numeric: true, value: (row) => row.now.total },
     { header: before, numeric: true, value: (row) => row.before.total },
     {

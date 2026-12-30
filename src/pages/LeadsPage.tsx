@@ -10,7 +10,7 @@ import { ContactCell, CustomerCell, serviceText } from '../leads/LeadCells';
 import { NextStepButton, NextStepText } from '../reminders/NextStep';
 import { useLeads } from '../leads/LeadsContext';
 import { followUpView } from '../leads/workflow';
-import { INTEREST_LEVELS, LEAD_STATUSES, SERVICES, SETS, type Lead } from '../types/lead';
+import { LEAD_STATUSES, SERVICES, SETS, type Lead } from '../types/lead';
 import { filterByBranch } from '../utils/leads';
 import { useToday } from '../utils/useToday';
 
@@ -49,7 +49,6 @@ export function LeadsPage() {
   const search = filter('search');
   const status = filter('status');
   const service = filter('service');
-  const interest = filter('interest');
   const set = filter('set');
 
   const text = search.value.trim().toLowerCase();
@@ -70,8 +69,7 @@ export function LeadsPage() {
           lead.mobile.replace(/\s/g, '').includes(digits)) &&
         (!status.value || lead.leadStatus === status.value) &&
         (!service.value || lead.service === service.value) &&
-        (!set.value || lead.set === set.value) &&
-        (!interest.value || lead.interest === interest.value),
+        (!set.value || lead.set === set.value),
     )
     .reverse(); // newest first
 
@@ -103,12 +101,6 @@ export function LeadsPage() {
           {service.value === 'Removal' && (
             <SelectField label="Set" options={SETS} placeholder="All sets" {...set} />
           )}
-          <SelectField
-            label="Interest"
-            options={INTEREST_LEVELS}
-            placeholder="All levels"
-            {...interest}
-          />
         </div>
         <DataTable
           label="Leads"

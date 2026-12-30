@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import { StatusBadge } from '../components/StatusBadge';
-import { INTEREST_LEVELS, LEAD_STATUSES, type Bill, type Lead } from '../types/lead';
+import { LEAD_STATUSES, type Bill, type Lead } from '../types/lead';
 import { formatDate } from '../utils/dates';
 import { requiredFields, visibleSections, type LeadFormErrors, type LeadFormValues } from './leadForm';
 
@@ -34,10 +34,10 @@ export function LeadSummary({
   const required = requiredFields(values, bill);
   const done = required.filter((name) => !problems[name]).length;
   const name = values.customerName.trim();
-  const { booked } = visibleSections(values);
+  const { booked, wishes } = visibleSections(values);
+  const onVisit = booked && values.directVisit && values.appointmentDate === values.date;
   const nextDate = booked ? values.appointmentDate : values.followUpDate;
   const price = booked ? values.actualBudget : values.budget;
-  const interest = INTEREST_LEVELS.find((level) => level === values.interest);
   const status = LEAD_STATUSES.find((item) => item === values.leadStatus);
 
   return (
@@ -53,7 +53,6 @@ export function LeadSummary({
       </div>
       <div className="summary-badges">
         {status && <StatusBadge status={status} />}
-        {interest && <StatusBadge status={interest} />}
       </div>
       <dl className="summary-facts">
         <div>
@@ -64,14 +63,20 @@ export function LeadSummary({
           <dt>Branch</dt>
           <dd>{values.branch}</dd>
         </div>
-        <div>
-          <dt>{booked ? 'Appointment' : 'Follow-up'}</dt>
-          <dd>{nextDate ? formatDate(nextDate) : 'Not set'}</dd>
-        </div>
-        <div>
-          <dt>{booked ? 'Total' : 'Budget'}</dt>
-          <dd>{price ? `₹${price}` : 'Not set'}</dd>
-        </div>
+        {(booked || wishes) && (
+          <>
+            {!onVisit && (
+              <div>
+                <dt>{booked ? 'Appointment' : 'Follow-up'}</dt>
+                <dd>{nextDate ? formatDate(nextDate) : 'Not set'}</dd>
+              </div>
+            )}
+            <div>
+              <dt>{booked ? 'Total' : 'Budget'}</dt>
+              <dd>{price ? `₹${price}` : 'Not set'}</dd>
+            </div>
+          </>
+        )}
       </dl>
 
       <div className="summary-progress">

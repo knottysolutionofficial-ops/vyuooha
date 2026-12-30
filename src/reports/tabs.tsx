@@ -2,6 +2,7 @@ import { worksOf } from '../billing/added';
 import { Card } from '../components/Card';
 import { CategoryBarChart } from '../components/CategoryBarChart';
 import { MonthChart } from '../components/MonthChart';
+import { sourceName } from '../components/SourceLogo';
 import { TextField } from '../components/TextField';
 import { LeadLink } from '../leads/LeadCells';
 import { BRANCHES, LEAD_STATUSES, SERVICES, SOURCES, type IsoDate, type Lead } from '../types/lead';
@@ -191,7 +192,7 @@ export function WorkReport({ leads, period, previous, previousLabel }: ReportPro
             value: (lead) => lead.leadId,
             render: (lead) => <LeadLink lead={lead}>{lead.leadId}</LeadLink>,
           },
-          { header: 'Source', value: sourceOf },
+          { header: 'Source', value: sourceOf, render: (lead) => sourceName(lead.source) },
           { header: 'Service', value: serviceOf },
           { header: 'Artist', value: artistOf },
           { header: 'Executive', value: executiveOf },
@@ -230,6 +231,7 @@ export function WorkReport({ leads, period, previous, previousLabel }: ReportPro
           rowNames={SOURCES}
           columnNames={branches}
           rowOf={sourceOf}
+          showName={sourceName}
           columnOf={branchOf}
           measure={actualAmount}
           format={formatRupees}
@@ -244,6 +246,7 @@ export function WorkReport({ leads, period, previous, previousLabel }: ReportPro
           rowNames={SOURCES}
           columnNames={SERVICES}
           rowOf={sourceOf}
+          showName={sourceName}
           columnOf={serviceOf}
           measure={actualAmount}
           format={formatRupees}
@@ -412,6 +415,7 @@ export function AmountReport(props: ReportProps) {
           rowNames={executives}
           rowOf={executiveOf}
           measure={quotedAmount}
+          showName={sourceName}
           format={formatRupees}
           current={now}
           previous={{ label: previousLabel, leads: before }}

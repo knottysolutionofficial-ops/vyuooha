@@ -1,7 +1,6 @@
 import {
   BOOKING_STATUSES,
   BRANCHES,
-  INTEREST_LEVELS,
   LEAD_STATUSES,
   OCCUPATIONS,
   PAYMENT_METHODS,
@@ -32,6 +31,7 @@ export interface LeadFormValues {
   aadhaarNumber: string;
   date: string;
   source: string;
+  directVisit: boolean;
   service: string;
   set: string;
   budget: string;
@@ -39,7 +39,6 @@ export interface LeadFormValues {
   preferredDate: string;
   branch: string;
   executive: string;
-  interest: string;
   leadStatus: string;
   followUpDate: string;
   remarks: string;
@@ -77,13 +76,13 @@ export function emptyLeadForm(today: IsoDate, branch: Branch, executive: string)
     aadhaarNumber: '',
     date: today,
     source: '',
+    directVisit: false,
     service: '',
     set: '',
     budget: '',
     preferredDate: '',
     branch,
     executive,
-    interest: '',
     leadStatus: 'New',
     followUpDate: '',
     remarks: '',
@@ -137,13 +136,13 @@ export function leadToForm(lead: Lead): LeadFormValues {
     aadhaarNumber: lead.aadhaarNumber.replace(/(\d{4})(?=\d)/g, '$1 '),
     date: lead.date,
     source: lead.source,
+    directVisit: lead.directVisit ?? false,
     service: lead.service,
     set: lead.set ?? '',
     budget: String(lead.budget),
     preferredDate: lead.preferredDate ?? '',
     branch: lead.branch,
     executive: lead.executive,
-    interest: lead.interest ?? '',
     leadStatus: lead.leadStatus,
     followUpDate: lead.followUpDate ?? '',
     remarks: lead.remarks,
@@ -182,6 +181,7 @@ export function changeField<K extends keyof LeadFormValues>(
   const next = { ...values, [name]: value };
   // A price worked out for another service does not count
   if (name === 'service' && !isBooked(values.bookingStatus)) next.actualBudget = '';
+  if (name === 'source' && value === 'Walk-in') next.directVisit = true;
   if (name === 'leadStatus') {
     if (value === 'Appointment Booked') next.bookingStatus = 'Advance Received';
     else if (value !== 'Lost') next.bookingStatus = 'Pending';
@@ -198,13 +198,40 @@ export function changeField<K extends keyof LeadFormValues>(
       next.bookingStatus === 'Completed' ? values.bookingCompletedDate || today : '';
     if (isBooked(next.bookingStatus)) {
       next.bookingConfirmedDate ||= today;
-      next.actualBudget ||= priceOfTattoo(values) || values.budget;
+      next.actualBudget ||= priceOfTattoo(values) || (values.directVisit ? '' : values.budget);
     }
-    if (next.bookingStatus === 'Advance Received' && values.preferredDate >= today) {
+    if (
+      next.bookingStatus === 'Advance Received' &&
+      !values.directVisit &&
+      values.preferredDate >= today
+    ) {
       next.appointmentDate ||= values.preferredDate;
     }
   }
+  // A direct visitor is already here, so they are booked for and on the day of the visit
+  if (isBooked(next.bookingStatus)) {
+    const onVisit = values.appointmentDate === values.date;
+    if (!next.directVisit) {
+      if (values.directVisit && onVisit) next.appointmentDate = '';
+    } else if (!values.directVisit || !isBooked(values.bookingStatus)) {
+      next.appointmentDate ||= next.date;
+      if (next.bookingConfirmedDate === today) next.bookingConfirmedDate = next.date;
+    } else if (name === 'date') {
+      if (onVisit) next.appointmentDate = next.date;
+      if (values.bookingConfirmedDate === values.date) next.bookingConfirmedDate = next.date;
+    }
+  }
   return next;
+}
+
+/** The one question the form asks about the booking. Lead status and booking status follow from it. */
+export const STAGES = ['Open enquiry', 'Booked', 'Completed', 'Cancelled'] as const;
+export type Stage = (typeof STAGES)[number];
+
+export function stageOf({ bookingStatus, leadStatus }: LeadFormValues): Stage {
+  if (bookingStatus === 'Completed') return 'Completed';
+  if (bookingStatus === 'Advance Received') return 'Booked';
+  return bookingStatus === 'Cancelled' || leadStatus === 'Lost' ? 'Cancelled' : 'Open enquiry';
 }
 
 /** Which conditional parts of the form apply. Saving drops whatever is hidden. */
@@ -216,6 +243,8 @@ export function visibleSections(values: LeadFormValues) {
   return {
     set: values.service === 'Removal',
     tattoo: values.service === 'Tattoo',
+    /** Budget, wished day and next call. Not for someone who is already at the studio. */
+    wishes: !values.directVisit,
     booked,
     finished,
     tattooDetails: booked && values.service === 'Tattoo',
@@ -277,7 +306,7 @@ export function validateLeadForm(
   bill: Bill | null = null,
 ): LeadFormErrors {
   const errors: LeadFormErrors = {};
-  const { booked, finished, set } = visibleSections(values);
+  const { booked, finished, set, wishes } = visibleSections(values);
   const badMobile = 'Enter a 10-digit mobile number';
   const badAmount = 'Enter an amount in rupees, such as 2500';
 
@@ -287,19 +316,22 @@ export function validateLeadForm(
   if (!values.customerName.trim()) errors.customerName = "Enter the customer's name";
   if (!mobileDigits(values.mobile)) errors.mobile = badMobile;
   if (!values.whatsappSame && !mobileDigits(values.whatsapp)) errors.whatsapp = badMobile;
+  if (values.aadhaarNumber.trim() && !/^[2-9]\d{11}$/.test(aadhaarDigits(values.aadhaarNumber))) {
+    errors.aadhaarNumber = 'Enter all 12 digits. An Aadhaar number never starts with 0 or 1';
+  }
   if (!values.source) errors.source = 'Choose a source';
   if (!values.service) errors.service = 'Choose a service';
   if (set && finished && !values.set) errors.set = 'Choose the set that was done';
   // The total takes the place of the budget once booked
-  if (!booked && values.budget && parseAmount(values.budget) === null) errors.budget = badAmount;
-  if (values.preferredDate && values.preferredDate < values.date) {
+  if (wishes && !booked && values.budget && parseAmount(values.budget) === null) errors.budget = badAmount;
+  if (wishes && values.preferredDate && values.preferredDate < values.date) {
     errors.preferredDate = 'The appointment cannot be before the enquiry date';
   }
-  if (!booked && values.followUpDate && values.followUpDate < values.date) {
+  if (wishes && !booked && values.followUpDate && values.followUpDate < values.date) {
     errors.followUpDate = 'The follow-up cannot be before the enquiry date';
   }
   if (values.bookingStatus === 'Pending' && bill && billTotals(bill).paid > 0) {
-    errors.bookingStatus = 'Money is already paid, so choose Advance Received or Cancelled';
+    errors.bookingStatus = 'Money is already paid, so choose Booked or Cancelled';
   }
   if (booked && parseAmount(values.actualBudget) === null) errors.actualBudget = badAmount;
   const due = paymentNeeded(values, bill);
@@ -336,9 +368,6 @@ export function validateLeadForm(
     } else if (values.bookingCompletedDate < values.date) {
       errors.bookingCompletedDate = 'The work cannot be completed before the enquiry date';
     }
-  }
-  if (values.aadhaarNumber.trim() && !/^[2-9]\d{11}$/.test(aadhaarDigits(values.aadhaarNumber))) {
-    errors.aadhaarNumber = 'Enter all 12 digits. An Aadhaar number never starts with 0 or 1';
   }
   return errors;
 }
@@ -405,6 +434,12 @@ function leadFrom(
     values.tattooDate,
   ].some((text) => text.trim());
   const posted = show.finished ? existing : undefined;
+  // The form does not show a call set for a direct visitor later, so saving must not wipe it
+  const followUpDate = show.wishes
+    ? values.followUpDate
+    : existing?.directVisit
+      ? existing.followUpDate
+      : null;
 
   const branch = must(oneOf(BRANCHES, values.branch), 'branch');
   const base = {
@@ -417,10 +452,10 @@ function leadFrom(
     city: values.city.trim(),
     aadhaarNumber: aadhaarDigits(values.aadhaarNumber),
     source: must(oneOf(SOURCES, values.source), 'source'),
-    budget: parseAmount(values.budget) ?? 0,
-    preferredDate: values.preferredDate || null,
-    followUpDate: show.booked ? null : values.followUpDate || null,
-    interest: oneOf(INTEREST_LEVELS, values.interest),
+    ...(values.directVisit ? { directVisit: true } : {}),
+    budget: (show.wishes && parseAmount(values.budget)) || 0,
+    preferredDate: (show.wishes && values.preferredDate) || null,
+    followUpDate: show.booked ? null : followUpDate || null,
     leadStatus: must(oneOf(LEAD_STATUSES, values.leadStatus), 'leadStatus'),
     bookingStatus: must(oneOf(BOOKING_STATUSES, values.bookingStatus), 'bookingStatus'),
     bookingConfirmedDate: show.booked ? values.bookingConfirmedDate : null,
