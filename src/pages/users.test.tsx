@@ -1,7 +1,8 @@
 import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { createMockLeads } from '../data/mockLeads';
-import { enter, logIn, openDashboard, TEST_USERS } from '../test/app';
+import type { Lead } from '../types/lead';
+import { enter, fillNewLead, logIn, openDashboard, save, TEST_USERS } from '../test/app';
 
 type User = Awaited<ReturnType<typeof openDashboard>>;
 
@@ -13,6 +14,16 @@ async function switchTo(user: User, from: string, username: string, password = '
   await user.click(screen.getByRole('button', { name: 'Log in' }));
   await enter(user);
 }
+
+const fillLead = async (user: Awaited<ReturnType<typeof openDashboard>>, check: () => void) => {
+  await fillNewLead(user, 'Piercing');
+  check();
+  await save(user);
+};
+const savedLead = () =>
+  (JSON.parse(localStorage.getItem('vyuooha-crm-leads-v11') ?? '[]') as Lead[]).find(
+    (lead) => lead.customerName === 'Test Customer',
+  );
 
 describe('users', () => {
   it('adds an admin who can log in and only sees their branch', async () => {
@@ -48,8 +59,11 @@ describe('users', () => {
     expect(screen.queryByLabelText('Branch')).not.toBeInTheDocument();
     await user.click(screen.getByRole('link', { name: 'Leads' }));
     expect(screen.getByText('18 shown')).toBeInTheDocument();
-    await user.click(screen.getByRole('link', { name: 'Add lead' }));
-    expect(screen.getByLabelText('Executive')).toHaveValue('Test Person');
+    await fillLead(user, () => {
+      // Their name comes from the login, so the form does not ask
+      expect(screen.queryByLabelText('Executive')).not.toBeInTheDocument();
+    });
+    expect(savedLead()?.executive).toBe('Test Person');
   });
 
   it('gives browsers with the old admin names the names of the sheet, for users and leads', async () => {
@@ -80,12 +94,11 @@ describe('users', () => {
   it('gives Coimbatore a second executive, who enters leads in their own name', async () => {
     const user = await logIn('admin3');
     await user.click(screen.getByRole('link', { name: 'Leads' }));
-    await user.click(screen.getByRole('link', { name: 'Add lead' }));
-    const executive = screen.getByLabelText('Executive');
-    expect(executive).toHaveValue('Executive Coimbatore SPL');
-    expect(executive).toHaveAttribute('readonly');
-    expect(screen.getByLabelText('Branch')).toHaveValue('Coimbatore');
-    expect(screen.getByLabelText('Branch')).toHaveAttribute('readonly');
+    await fillLead(user, () => {
+      expect(screen.queryByLabelText('Executive')).not.toBeInTheDocument();
+      expect(screen.queryByLabelText('Branch')).not.toBeInTheDocument();
+    });
+    expect(savedLead()).toMatchObject({ executive: 'Executive Coimbatore SPL', branch: 'Coimbatore' });
   });
 
   it('lets a manager add admins and artists, but not touch the MD', async () => {

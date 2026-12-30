@@ -85,14 +85,19 @@ export function BookAppointmentDialog({ lead, callNote, day = '', time: firstTim
       appointmentTime: (appointment && time) || null,
       bookingConfirmedDate: paidOn,
     };
-    const undo = updateLead(booked, {
+    const change = {
       bill: withPayment(booked, {
         date: paidOn,
         amount: advanceAmount,
         method: PAYMENT_METHODS.find((item) => item === method) ?? 'Cash',
       }),
       ...(callNote === undefined ? {} : { remarks: addRemark(lead, 'Booked', callNote, today) }),
-    });
+    };
+    const undo = updateLead(
+      booked,
+      change,
+      callNote === undefined ? undefined : { outcome: 'Booked', note: callNote },
+    );
     const when = appointment ? ` Appointment ${formatDate(appointment)}.` : '';
     notify(`${lead.customerName} is booked. Advance ${formatRupees(advanceAmount)} added to the bill.${when}`, undo);
     onClose();

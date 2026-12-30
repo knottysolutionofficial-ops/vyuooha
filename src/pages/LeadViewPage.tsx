@@ -12,16 +12,18 @@ import { useSignedInUser } from '../auth/AuthContext';
 import { useNotify } from '../layout/NoticeContext';
 import { appointmentText } from '../calendar/appointments';
 import { BookAppointmentDialog } from '../leads/BookAppointmentDialog';
+import { WhatHappened, whenText } from '../leads/CallRecord';
 import { LeadLink, serviceText, StatusCell } from '../leads/LeadCells';
 import { LeadRoute, useBackPath } from '../leads/LeadRoute';
 import { useLeads } from '../leads/LeadsContext';
-import { followUpDatesOf, isBooked, missingForClient } from '../leads/workflow';
+import { FollowUpDates } from '../leads/FollowUpDates';
+import { isBooked, missingForClient } from '../leads/workflow';
 import { NextStepText } from '../reminders/NextStep';
 import { AddSetDialog } from '../removals/AddSetDialog';
 import { isRemoval, openSets, removeLastSitting, type RemovalLead } from '../removals/sittings';
 import type { IsoDate, Lead } from '../types/lead';
 import { formatDate } from '../utils/dates';
-import { filterByBranch, formatServiceNumber, needsFollowUp } from '../utils/leads';
+import { filterByBranch, formatServiceNumber } from '../utils/leads';
 import { formatRupees } from '../utils/money';
 
 export function LeadViewPage() {
@@ -40,19 +42,6 @@ function Facts({ rows }: { rows: readonly (readonly [string, ReactNode])[] }) {
         </div>
       ))}
     </dl>
-  );
-}
-
-/** Every follow-up date so far, one on each line. */
-function FollowUpDates({ lead }: { lead: Lead }) {
-  const dates = followUpDatesOf(lead);
-  const open = needsFollowUp(lead) && lead.followUpDate !== null;
-  return (
-    <span className="pre-line">
-      {dates
-        .map((date, index) => formatDate(date) + (open && index === dates.length - 1 ? ' (current)' : ''))
-        .join('\n') || 'Not set'}
-    </span>
   );
 }
 
@@ -153,8 +142,10 @@ function LeadView({ lead }: { lead: Lead }) {
                 ? []
                 : ([
                     ['Budget', formatRupees(lead.budget)],
-                    ['Preferred date', dateText(lead.preferredDate ?? null)],
                   ] as const)),
+              ...(lead.preferredDate
+                ? ([['Preferred date', formatDate(lead.preferredDate)]] as const)
+                : []),
               ['Follow-up dates', <FollowUpDates lead={lead} />],
               ['Remarks', <span className="pre-line">{lead.remarks || 'None'}</span>],
             ]}
@@ -223,6 +214,26 @@ function LeadView({ lead }: { lead: Lead }) {
       </div>
 
       {isRemoval(lead) && <SetsCard lead={lead} />}
+
+      <Card title="Call record" description="Saved by the system. Nobody can edit it">
+        {lead.callLog?.length ? (
+          <ul className="day-list">
+            {[...lead.callLog].reverse().map((record) => (
+              <li key={record.at}>
+                <WhatHappened record={record} />
+                <p className="muted">
+                  {whenText(record)}
+                  {record.by && `, ${record.by}`}
+                  {record.due && `. Was due ${formatDate(record.due)}`}
+                  {record.next && `. Next ${formatDate(record.next)}`}
+                </p>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="muted">No calls logged yet.</p>
+        )}
+      </Card>
 
       <Card
         title="Visits by this customer"

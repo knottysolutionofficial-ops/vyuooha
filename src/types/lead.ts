@@ -162,6 +162,24 @@ type ServiceFields =
       tattooDetails: null;
     };
 
+/** One line in a lead's follow-up record. Nobody can edit or remove one. */
+export interface FollowUpRecord {
+  /** The moment it was saved, as an ISO time. Never typed in. */
+  at: string;
+  /** Who was logged in */
+  by: string;
+  /** True for a call from Log call. False when the follow-up was changed some other way. */
+  call: boolean;
+  /** The outcome of the call, or what was changed */
+  what: string;
+  note: string;
+  /** The follow-up date this call or change was for */
+  due: IsoDate | null;
+  next: IsoDate | null;
+  /** Taken back with Undo. The line stays. */
+  undone?: true;
+}
+
 interface LeadBase {
   /** CBE-TAT-0001 for Coimbatore's first tattoo: BRANCH_CODES, then SERVICE_CODES */
   leadId: string;
@@ -190,6 +208,8 @@ interface LeadBase {
   /** Every follow-up date the lead was given, in the order they were set. Only keepFollowUps in
       leads/workflow.ts adds to it. Missing on leads saved before it was kept. */
   followUpDates?: IsoDate[];
+  /** Every call and every change to the follow-up. Only LeadsContext adds to it. */
+  callLog?: FollowUpRecord[];
   leadStatus: LeadStatus;
   bookingStatus: BookingStatus;
   /** The day the lead was converted, which is the day the advance came. Null until then. */

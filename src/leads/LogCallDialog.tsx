@@ -41,7 +41,7 @@ export function LogCallDialog({ lead, onClose }: { lead: Lead; onClose: () => vo
       return;
     }
     const patch = logCall(lead, outcome, nextDate, note, today);
-    const undo = updateLead(lead, patch);
+    const undo = updateLead(lead, patch, { outcome, note });
     const next = patch.followUpDate ? ` Next follow-up ${formatDate(patch.followUpDate)}.` : '';
     notify(`${lead.customerName} is now ${patch.leadStatus}.${next}`, undo);
     onClose();

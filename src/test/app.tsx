@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { App } from '../App';
@@ -63,11 +63,22 @@ type User = Awaited<ReturnType<typeof openLeads>>;
 export const choose = (user: User, option: string) =>
   user.click(screen.getByRole('radio', { name: option }));
 
+/** Opens a step of the lead form with its tab. */
+export const openStep = (user: User, step: 'Customer' | 'Service' | 'Booking and payment') =>
+  user.click(
+    within(screen.getByRole('navigation', { name: 'Form steps' })).getByRole('button', {
+      name: new RegExp(`^${step}`),
+    }),
+  );
+
+/** Fills in what every lead needs and stops at the last step. */
 export async function fillNewLead(user: User, service: string) {
   await user.click(screen.getByRole('link', { name: 'Add lead' }));
   await user.type(screen.getByLabelText('Customer name'), 'Test Customer');
   await user.type(screen.getByLabelText('Mobile'), '+91 9000012345');
   await choose(user, 'Google');
+  await user.click(screen.getByRole('button', { name: 'Next' }));
   await choose(user, service);
+  await user.click(screen.getByRole('button', { name: 'Next' }));
 }
 export const save = (user: User) => user.click(screen.getByRole('button', { name: 'Save lead' }));

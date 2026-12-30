@@ -35,7 +35,7 @@ export interface LeadFormValues {
   service: string;
   set: string;
   budget: string;
-  /** The day the customer asked for, before anything is booked. */
+  /** The day the customer asked for. No longer asked, but kept for leads that have one. */
   preferredDate: string;
   branch: string;
   executive: string;
@@ -181,6 +181,9 @@ export function changeField<K extends keyof LeadFormValues>(
   const next = { ...values, [name]: value };
   // A price worked out for another service does not count
   if (name === 'service' && !isBooked(values.bookingStatus)) next.actualBudget = '';
+  // Older leads can have another artist or day for the tattoo itself. A new choice replaces it
+  if (name === 'artist') next.tattooArtist = '';
+  if (name === 'bookingCompletedDate') next.tattooDate = '';
   if (name === 'source' && value === 'Walk-in') next.directVisit = true;
   if (name === 'leadStatus') {
     if (value === 'Appointment Booked') next.bookingStatus = 'Advance Received';
@@ -228,6 +231,10 @@ export function changeField<K extends keyof LeadFormValues>(
 export const STAGES = ['Open enquiry', 'Booked', 'Completed', 'Cancelled'] as const;
 export type Stage = (typeof STAGES)[number];
 
+/** Someone who is already at the studio is not an open enquiry. */
+export const stagesFor = ({ directVisit }: LeadFormValues): readonly Stage[] =>
+  directVisit ? STAGES.filter((stage) => stage !== 'Open enquiry') : STAGES;
+
 export function stageOf({ bookingStatus, leadStatus }: LeadFormValues): Stage {
   if (bookingStatus === 'Completed') return 'Completed';
   if (bookingStatus === 'Advance Received') return 'Booked';
@@ -247,7 +254,6 @@ export function visibleSections(values: LeadFormValues) {
     wishes: !values.directVisit,
     booked,
     finished,
-    tattooDetails: booked && values.service === 'Tattoo',
   };
 }
 
@@ -278,6 +284,7 @@ export function requiredFields(
     'source',
     'service',
     'executive',
+    ...(values.directVisit ? (['bookingStatus'] as const) : []),
     ...(set && finished ? (['set'] as const) : []),
     ...(booked ? (['bookingConfirmedDate', 'actualBudget'] as const) : []),
     ...(paymentNeeded(values, bill) ? (['paymentAmount'] as const) : []),
@@ -324,11 +331,11 @@ export function validateLeadForm(
   if (set && finished && !values.set) errors.set = 'Choose the set that was done';
   // The total takes the place of the budget once booked
   if (wishes && !booked && values.budget && parseAmount(values.budget) === null) errors.budget = badAmount;
-  if (wishes && values.preferredDate && values.preferredDate < values.date) {
-    errors.preferredDate = 'The appointment cannot be before the enquiry date';
-  }
   if (wishes && !booked && values.followUpDate && values.followUpDate < values.date) {
     errors.followUpDate = 'The follow-up cannot be before the enquiry date';
+  }
+  if (values.directVisit && stageOf(values) === 'Open enquiry') {
+    errors.bookingStatus = 'Choose Booked, Completed or Cancelled';
   }
   if (values.bookingStatus === 'Pending' && bill && billTotals(bill).paid > 0) {
     errors.bookingStatus = 'Money is already paid, so choose Booked or Cancelled';
@@ -358,7 +365,8 @@ export function validateLeadForm(
       errors.bookingConfirmedDate = 'The booking cannot come after the work was completed';
     }
   }
-  if (booked && values.appointmentDate && values.appointmentDate < values.date) {
+  // Finished work no longer shows its appointment
+  if (booked && !finished && values.appointmentDate && values.appointmentDate < values.date) {
     errors.appointmentDate = 'The appointment cannot be before the enquiry date';
   }
   if (finished) {

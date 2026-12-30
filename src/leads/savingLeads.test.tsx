@@ -1,6 +1,6 @@
 import { screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { choose, fillNewLead, openLeads, save } from '../test/app';
+import { choose, fillNewLead, openLeads, openStep, save } from '../test/app';
 import { addDays, formatDate, toIsoDate } from '../utils/dates';
 
 describe('saving leads', () => {
@@ -15,19 +15,25 @@ describe('saving leads', () => {
     expect(shown()).toBe(`${formatDate(day(2))} (current)`);
 
     await user.click(screen.getByRole('link', { name: /^Edit/ }));
+    await openStep(user, 'Booking and payment');
     await user.clear(screen.getByLabelText('Follow-up date'));
     await user.type(screen.getByLabelText('Follow-up date'), day(5));
     await save(user);
     expect(shown()).toBe(`${formatDate(day(2))}\n${formatDate(day(5))} (current)`);
 
-    // Saving again without a new date adds nothing
+    // Saving again without a new date adds nothing, and the form lists them all
     await user.click(screen.getByRole('link', { name: /^Edit/ }));
+    expect(screen.getByText('All follow-up dates').nextElementSibling?.textContent).toBe(
+      `${formatDate(day(2))}\n${formatDate(day(5))} (current)`,
+    );
     await save(user);
     expect(shown()).toBe(`${formatDate(day(2))}\n${formatDate(day(5))} (current)`);
 
     // A booking clears the next call but not the earlier dates
     await user.click(screen.getByRole('link', { name: /^Edit/ }));
+    await openStep(user, 'Service');
     await user.type(screen.getByLabelText('Budget (₹)'), '4000');
+    await openStep(user, 'Booking and payment');
     await user.click(screen.getByRole('radio', { name: 'Completed' }));
     await user.type(screen.getByLabelText('Full payment received (₹)'), '4000');
     await save(user);
@@ -41,6 +47,7 @@ describe('saving leads', () => {
     expect(screen.getByRole('status')).toHaveTextContent('saved as CBE-TAT-0035.');
     await user.click(screen.getByRole('link', { name: 'View Test Customer' }));
     await user.click(screen.getByRole('link', { name: /^Edit/ }));
+    await openStep(user, 'Service');
     await choose(user, 'Piercing');
     await save(user);
     expect(screen.getByRole('status')).toHaveTextContent('saved as CBE-PIR-0015.');
@@ -56,10 +63,12 @@ describe('saving leads', () => {
     const user = await openLeads();
     await fillNewLead(user, 'Piercing');
     const field = () => screen.getByLabelText('Aadhaar number');
+    await openStep(user, 'Customer');
     await user.type(field(), '2345 6789');
-    await save(user);
+    await user.click(screen.getByRole('button', { name: 'Next' }));
     expect(screen.getByText(/Enter all 12 digits/)).toBeInTheDocument();
     await user.type(field(), ' 0123');
+    await openStep(user, 'Booking and payment');
     await save(user);
 
     await user.click(screen.getByRole('link', { name: 'Test Customer' }));
@@ -73,8 +82,10 @@ describe('saving leads', () => {
     const user = await openLeads();
     await fillNewLead(user, 'Tattoo');
     expect(screen.queryByLabelText('Set')).not.toBeInTheDocument();
+    await openStep(user, 'Service');
     await choose(user, 'Removal');
     await user.selectOptions(screen.getByLabelText('Set'), 'Set 02');
+    await openStep(user, 'Booking and payment');
     await save(user);
 
     expect(screen.getByRole('status')).toHaveTextContent('Test Customer saved as CBE-REM-0007.');
@@ -93,8 +104,9 @@ describe('saving leads', () => {
     );
     const user = await openLeads();
     await fillNewLead(user, 'Tattoo');
-    expect(screen.queryByRole('heading', { name: 'Tattoo details' })).not.toBeInTheDocument();
+    await openStep(user, 'Service');
     await user.type(screen.getByLabelText('Budget (₹)'), '4000');
+    await openStep(user, 'Booking and payment');
     await user.click(screen.getByRole('radio', { name: 'Completed' }));
     expect(screen.getByRole('complementary', { name: 'Lead summary' })).toHaveTextContent('Post Pending');
     await user.type(screen.getByLabelText('Full payment received (₹)'), '4000');
@@ -104,7 +116,8 @@ describe('saving leads', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Tattoo number CBE-20.');
 
     await user.click(screen.getByRole('link', { name: 'Test Customer' }));
-    expect(screen.getByLabelText('Tattoo style')).toHaveValue('Design Tattoo');
+    expect(screen.queryByRole('heading', { name: 'Tattoo details' })).not.toBeInTheDocument();
+    await openStep(user, 'Service');
     await user.selectOptions(screen.getByLabelText('Tattoo size'), '4 inches');
     await save(user);
     expect(screen.getByRole('status')).toHaveTextContent('saved as CBE-TAT-0035. Tattoo number CBE-20.');

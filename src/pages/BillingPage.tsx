@@ -2,10 +2,12 @@ import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { amountsOf } from '../billing/bill';
 import { balanceOf, byMethod, isDueNow, isPaid, paymentsIn, toCollect } from '../billing/ledger';
+import { addedServices } from '../billing/added';
 import { matchesSearch } from '../clients/people';
 import { Card } from '../components/Card';
 import { DataTable, type Column } from '../components/DataTable';
 import { withoutPages } from '../components/Paged';
+import { SelectField } from '../components/SelectField';
 import { TextField } from '../components/TextField';
 import { ViewTabs } from '../components/ViewTabs';
 import { useLayout } from '../layout/AppLayout';
@@ -14,7 +16,7 @@ import { useLeads } from '../leads/LeadsContext';
 import { PeriodPicker } from '../reports/PeriodPicker';
 import { ReportTable } from '../reports/ReportTable';
 import { periodFrom } from '../reports/report';
-import type { Lead } from '../types/lead';
+import { SERVICES, type Lead } from '../types/lead';
 import { formatDate } from '../utils/dates';
 import { filterByBranch } from '../utils/leads';
 import { formatRupees } from '../utils/money';
@@ -72,6 +74,9 @@ const FILTERS: readonly { show: Show; label: string; empty: string }[] = [
   { show: 'all', label: 'All', empty: 'No bills yet. A bill starts when an advance is taken.' },
 ];
 
+/** The day in the Work column: when it was done, or else when it is booked for. */
+const workDay = (lead: Lead) => lead.bookingCompletedDate ?? lead.appointmentDate;
+
 const lastPaid = (lead: Lead) =>
   lead.bill?.payments.reduce((last, { date }) => (date > last ? date : last), '') ?? '';
 
@@ -93,9 +98,33 @@ export function BillingPage() {
     .filter((lead) => lead.bill)
     .sort((a, b) => lastPaid(b).localeCompare(lastPaid(a)) || b.leadId.localeCompare(a.leadId));
 
-  const found = (lead: Lead) => matchesSearch(lead, search);
+  const setParam = (name: string, value: string) =>
+    setParams(
+      (now) => {
+        const next = withoutPages(now);
+        if (value) next.set(name, value);
+        else next.delete(name);
+        return next;
+      },
+      { replace: true },
+    );
+  const service = params.get('service') ?? '';
+  const workFrom = params.get('work-from') ?? '';
+  const workTo = params.get('work-to') ?? '';
+  const found = (lead: Lead) =>
+    matchesSearch(lead, search) &&
+    (!service ||
+      lead.service === service ||
+      addedServices(lead).some((added) => added.service === service));
+  const onDays = (lead: Lead) => {
+    const day = workDay(lead);
+    if (!workFrom && !workTo) return true;
+    return day !== null && (!workFrom || day >= workFrom) && (!workTo || day <= workTo);
+  };
   const lists = { due: unpaid, paid: bills.filter(isPaid), all: bills };
-  const rows = lists[show].filter(found);
+  const inList = (value: Show) => lists[value].filter((lead) => found(lead) && onDays(lead));
+  const rows = inList(show);
+  const filtered = Boolean(search || service || workFrom || workTo);
   const filter = (value: Show) =>
     setParams(
       (now) => {
@@ -157,6 +186,31 @@ export function BillingPage() {
             } else filter(text ? 'all' : 'due');
           }}
         />
+        <SelectField
+          label="Service"
+          options={SERVICES}
+          placeholder="All services"
+          value={service}
+          onChange={(event) => setParam('service', event.target.value)}
+        />
+        {current === 'bills' && (
+          <>
+            <TextField
+              label="Work date from"
+              type="date"
+              max={workTo || undefined}
+              value={workFrom}
+              onChange={(event) => setParam('work-from', event.target.value)}
+            />
+            <TextField
+              label="Work date to"
+              type="date"
+              min={workFrom || undefined}
+              value={workTo}
+              onChange={(event) => setParam('work-to', event.target.value)}
+            />
+          </>
+        )}
         {current === 'bills' && (
           <div className="segments billing-filter" role="group" aria-label="Show bills">
             {FILTERS.map((item) => (
@@ -166,7 +220,7 @@ export function BillingPage() {
                 aria-pressed={item.show === show}
                 onClick={() => filter(item.show)}
               >
-                {item.label} <span className="count">{lists[item.show].filter(found).length}</span>
+                {item.label} <span className="count">{inList(item.show).length}</span>
               </button>
             ))}
           </div>
@@ -236,7 +290,7 @@ export function BillingPage() {
             rowKey={(lead) => lead.leadId}
             isLate={isDueNow}
             emptyMessage={
-              search ? 'No bill matches.' : FILTERS.find((item) => item.show === show)?.empty ?? ''
+              filtered ? 'No bill matches.' : FILTERS.find((item) => item.show === show)?.empty ?? ''
             }
           />
         </Card>

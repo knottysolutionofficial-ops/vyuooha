@@ -1,6 +1,6 @@
 import { cleanup, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { choose, fillNewLead, logIn, open, openDashboard, openDashboardIn, openLeads, save } from '../test/app';
+import { choose, fillNewLead, logIn, open, openDashboard, openDashboardIn, openLeads, openStep, save } from '../test/app';
 import type { Branch } from '../types/lead';
 
 type User = Awaited<ReturnType<typeof openDashboard>>;
@@ -38,10 +38,12 @@ describe('clients', () => {
     expect(screen.getByLabelText('Mobile')).not.toHaveValue('');
     expect(screen.getByRole('heading', { name: 'Other enquiries' })).toBeInTheDocument();
     // What they want this time is asked again
+    await choose(user, 'Google');
+    await openStep(user, 'Service');
     expect(screen.getByRole('radio', { name: 'Tattoo' })).not.toBeChecked();
     expect(screen.getByLabelText('Budget (₹)')).toHaveValue('');
-    await choose(user, 'Walk-in');
     await choose(user, 'Academy');
+    await openStep(user, 'Booking and payment');
     await save(user);
     expect(screen.getByRole('heading', { level: 1, name: 'Clients' })).toBeInTheDocument();
     expect(screen.getByText(before ?? '')).toBeInTheDocument();
@@ -54,7 +56,9 @@ describe('clients', () => {
   it('moves a paid lead to Clients once the post is uploaded and shared', async () => {
     const user = await openLeads();
     await fillNewLead(user, 'Piercing');
+    await openStep(user, 'Service');
     await user.type(screen.getByLabelText('Budget (₹)'), '1000');
+    await openStep(user, 'Booking and payment');
     await user.click(screen.getByRole('radio', { name: 'Completed' }));
     await user.type(screen.getByLabelText('Full payment received (₹)'), '1000');
     await save(user);
@@ -84,7 +88,9 @@ describe('view and edit icons', () => {
   it('shows the details without the full Aadhaar number, then opens the form', async () => {
     const user = await openLeads();
     await fillNewLead(user, 'Piercing');
+    await openStep(user, 'Customer');
     await user.type(screen.getByLabelText('Aadhaar number'), '234567890123');
+    await openStep(user, 'Booking and payment');
     await save(user);
     await user.click(screen.getByRole('link', { name: 'View Test Customer' }));
     expect(screen.getByText('•••• •••• 0123')).toBeInTheDocument();
@@ -117,7 +123,10 @@ describe('removals', () => {
     // The same mobile on a new removal lead points back to that ID
     await go(user, 'Leads');
     await user.click(screen.getByRole('link', { name: 'Add lead' }));
+    await user.type(screen.getByLabelText('Customer name'), 'Praveen Raj');
     await user.type(screen.getByLabelText('Mobile'), '9000000005');
+    await choose(user, 'Google');
+    await openStep(user, 'Service');
     await choose(user, 'Removal');
     expect(screen.getByRole('link', { name: 'Add the next set there' })).toBeInTheDocument();
   });
@@ -139,7 +148,9 @@ describe('billing', () => {
   it('bills a lead, then adds a second tattoo with a bigger offer and a new revision', async () => {
     const user = await openLeads();
     await fillNewLead(user, 'Tattoo');
+    await openStep(user, 'Service');
     await user.type(screen.getByLabelText('Budget (₹)'), '5000');
+    await openStep(user, 'Booking and payment');
     await save(user);
     await user.click(screen.getByRole('link', { name: 'Bill for Test Customer' }));
     const sheet = () => screen.getByRole('region', { name: 'Bill' });

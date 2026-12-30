@@ -1,6 +1,6 @@
 import { fireEvent, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { fillNewLead, openLeads, save } from '../test/app';
+import { fillNewLead, openLeads, openStep, save } from '../test/app';
 import type { Lead } from '../types/lead';
 import { addDays, toIsoDate } from '../utils/dates';
 
@@ -8,16 +8,65 @@ describe('lead form', () => {
   it('explains what is missing and focuses the first problem', async () => {
     const user = await openLeads();
     await user.click(screen.getByRole('link', { name: 'Add lead' }));
-    await save(user);
+    const next = () => user.click(screen.getByRole('button', { name: 'Next' }));
+    // Only the last step of a new lead can save
+    expect(screen.queryByRole('button', { name: 'Save lead' })).not.toBeInTheDocument();
+    await next();
     expect(screen.getByLabelText('Customer name')).toHaveFocus();
     expect(screen.getByText('Enter a 10-digit mobile number')).toBeInTheDocument();
+    expect(screen.queryByText('Choose a service')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Customer/ })).toHaveTextContent('3 to fix');
+    // A tab does not skip what is missing either
+    await openStep(user, 'Booking and payment');
+    expect(screen.getByRole('button', { name: /^Customer/ })).toHaveAttribute('aria-current', 'step');
+
+    await user.type(screen.getByLabelText('Customer name'), 'Test Customer');
+    await user.type(screen.getByLabelText('Mobile'), '9000012345');
+    await user.click(screen.getByRole('radio', { name: 'Google' }));
+    await next();
+    await next();
     expect(screen.getByText('Choose a service')).toBeInTheDocument();
+    await user.click(screen.getByRole('radio', { name: 'Piercing' }));
+    // Enter goes on like Next
+    await user.type(screen.getByLabelText('Budget (₹)'), '900{Enter}');
+    expect(screen.getByRole('radio', { name: 'Open enquiry' })).toBeChecked();
+    await user.click(screen.getByRole('button', { name: 'Back' }));
+    expect(screen.getByLabelText('Budget (₹)')).toHaveValue('900');
+  });
+
+  it('suggests cities, and a customer who is already there from the first Aadhaar digits', async () => {
+    const user = await openLeads();
+    await fillNewLead(user, 'Piercing');
+    await openStep(user, 'Customer');
+    await user.type(screen.getByLabelText('City'), 'Madurai');
+    await user.type(screen.getByLabelText('Aadhaar number'), '234567890123');
+    await openStep(user, 'Booking and payment');
+    await save(user);
+
+    await user.click(screen.getByRole('link', { name: 'Add lead' }));
+    expect(document.querySelector('#cities option[value="Coimbatore"]')).not.toBeNull();
+    await user.type(screen.getByLabelText('Aadhaar number'), '234');
+    expect(screen.queryByRole('button', { name: /^Test Customer/ })).not.toBeInTheDocument();
+    await user.type(screen.getByLabelText('Aadhaar number'), '5');
+    const suggestion = screen.getByRole('button', { name: /^Test Customer/ });
+    expect(suggestion).toHaveTextContent('•••• •••• 0123');
+    expect(suggestion).not.toHaveTextContent(/2345 ?6789/);
+    await user.click(suggestion);
+    expect(screen.getByLabelText('Aadhaar number')).toHaveValue('2345 6789 0123');
+    expect(screen.getByLabelText('Customer name')).toHaveValue('Test Customer');
+    expect(screen.getByLabelText('City')).toHaveValue('Madurai');
+
+    // The same mobile is enough
+    await user.clear(screen.getByLabelText('Aadhaar number'));
+    expect(screen.getByRole('button', { name: /^Test Customer/ })).toBeInTheDocument();
   });
 
   it('has no post fields, and an edit keeps what the Posts page saved', async () => {
     const user = await openLeads();
     await fillNewLead(user, 'Piercing');
+    await openStep(user, 'Service');
     await user.type(screen.getByLabelText('Budget (₹)'), '1000');
+    await openStep(user, 'Booking and payment');
     await user.click(screen.getByRole('radio', { name: 'Completed' }));
     await user.type(screen.getByLabelText('Full payment received (₹)'), '1000');
     expect(screen.queryByText(/post date/i)).not.toBeInTheDocument();
@@ -47,8 +96,7 @@ describe('lead form', () => {
     await fillNewLead(user, 'Tattoo');
     const fields = [
       'Date', 'Executive', 'Customer name', 'Mobile', 'City', 'Occupation', 'Aadhaar number', 'Meta', 'Tattoo', 'Tattoo size', 'Body placement',
-      'Budget (₹)', 'Preferred appointment date', 'Preferred artist', 'Follow-up date', 'Remarks',
-      'Open enquiry',
+      'Budget (₹)', 'Preferred artist', 'Remarks', 'Open enquiry', 'Follow-up date',
     ].map((label) => screen.getByLabelText(label));
     fields.slice(1).forEach((field, index) => {
       const before = fields[index] as HTMLElement;
@@ -82,11 +130,21 @@ describe('lead form', () => {
   it('asks a direct visitor for the source, but not for a budget, a wished day or a follow-up', async () => {
     const user = await openLeads();
     await fillNewLead(user, 'Piercing');
-    const wishes = ['Budget (₹)', 'Preferred appointment date', 'Follow-up date'];
+    const wishes = ['Budget (₹)', 'Follow-up date'];
+    await openStep(user, 'Service');
     await user.type(screen.getByLabelText('Budget (₹)'), '900');
+    await openStep(user, 'Customer');
     await user.click(screen.getByLabelText('Customer came directly to the studio'));
     for (const label of wishes) expect(screen.queryByLabelText(label)).not.toBeInTheDocument();
     expect(screen.getByRole('radio', { name: 'Google' })).toBeChecked();
+    await openStep(user, 'Booking and payment');
+    // They are at the studio, so this is not an open enquiry
+    expect(screen.queryByRole('radio', { name: 'Open enquiry' })).not.toBeInTheDocument();
+    await save(user);
+    expect(screen.getByText('Choose Booked, Completed or Cancelled')).toBeInTheDocument();
+    await user.click(screen.getByRole('radio', { name: 'Booked' }));
+    await user.type(screen.getByLabelText('Total amount (₹)'), '900');
+    await user.type(screen.getByLabelText('Advance received (₹)'), '300');
     await save(user);
     const saved = (JSON.parse(localStorage.getItem('vyuooha-crm-leads-v11') ?? '[]') as Lead[]).find(
       (lead) => lead.customerName === 'Test Customer',
@@ -94,9 +152,6 @@ describe('lead form', () => {
     expect(saved).toMatchObject({
       source: 'Google', directVisit: true, budget: 0, preferredDate: null, followUpDate: null,
     });
-    // Nobody is reminded to give them a follow-up date
-    const row = screen.getByRole('link', { name: 'Test Customer' }).closest('tr');
-    expect(row).toHaveTextContent('Came to the studio');
 
     // Walk-in says the same
     await user.click(screen.getByRole('link', { name: 'Add lead' }));
@@ -106,25 +161,27 @@ describe('lead form', () => {
     expect(screen.queryByLabelText('Budget (₹)')).not.toBeInTheDocument();
   });
 
-  it('asks a direct visitor for no booking, appointment or tattoo date', async () => {
+  it('asks a direct visitor for no booking or appointment date', async () => {
     const user = await openLeads();
     await fillNewLead(user, 'Tattoo');
-    await user.click(screen.getByLabelText('Customer came directly to the studio'));
+    const visit = async () => {
+      await openStep(user, 'Customer');
+      await user.click(screen.getByLabelText('Customer came directly to the studio'));
+      await openStep(user, 'Booking and payment');
+    };
+    await visit();
     await user.click(screen.getByRole('radio', { name: 'Completed' }));
     expect(screen.queryByLabelText('Appointment date')).not.toBeInTheDocument();
     await user.click(screen.getByRole('radio', { name: 'Booked' }));
     expect(screen.queryByRole('heading', { name: 'Appointment' })).not.toBeInTheDocument();
-    expect(screen.queryByLabelText('Tattoo date')).not.toBeInTheDocument();
     expect(screen.queryByLabelText('Booked on')).not.toBeInTheDocument();
     expect(screen.getByRole('complementary', { name: 'Lead summary' })).not.toHaveTextContent(/Appointment(?! Booked)/);
-    expect(screen.getByLabelText('Tattoo artist')).toBeInTheDocument();
 
     // Everyone else still has both
-    await user.click(screen.getByLabelText('Customer came directly to the studio'));
+    await visit();
     expect(screen.getByLabelText('Appointment date')).toHaveValue('');
     expect(screen.getByLabelText('Booked on')).toBeInTheDocument();
-    expect(screen.getByLabelText('Tattoo date')).toBeInTheDocument();
-    await user.click(screen.getByLabelText('Customer came directly to the studio'));
+    await visit();
 
     // Entered a day later, all three dates are still the day of the visit
     const yesterday = toIsoDate(addDays(new Date(), -1));
@@ -145,11 +202,13 @@ describe('lead form', () => {
     const user = await openLeads();
     await fillNewLead(user, 'Tattoo');
     const tomorrow = toIsoDate(addDays(new Date(), 1));
+    await openStep(user, 'Customer');
     await user.type(screen.getByLabelText('City'), 'Madurai');
+    await openStep(user, 'Service');
     await user.selectOptions(screen.getByLabelText('Tattoo size'), '6 inches');
     await user.type(screen.getByLabelText('Body placement'), 'Hand');
-    fireEvent.change(screen.getByLabelText('Preferred appointment date'), { target: { value: tomorrow } });
     await user.selectOptions(screen.getByLabelText('Preferred artist'), 'Artist Pranav');
+    await openStep(user, 'Booking and payment');
     await save(user);
     const saved = () =>
       (JSON.parse(localStorage.getItem('vyuooha-crm-leads-v11') ?? '[]') as Lead[]).find(
@@ -157,7 +216,6 @@ describe('lead form', () => {
       );
     expect(saved()).toMatchObject({
       city: 'Madurai',
-      preferredDate: tomorrow,
       artist: 'Artist Pranav',
       appointmentDate: null,
       bookingStatus: 'Pending',
@@ -165,9 +223,11 @@ describe('lead form', () => {
     });
 
     await user.click(screen.getByRole('link', { name: 'Test Customer' }));
-    await user.click(screen.getByRole('radio', { name: 'Booked' }));
-    expect(screen.getByLabelText('Appointment date')).toHaveValue(tomorrow);
+    await openStep(user, 'Service');
     await user.selectOptions(screen.getByLabelText('Preferred artist'), 'Dinesh Sir');
+    await openStep(user, 'Booking and payment');
+    await user.click(screen.getByRole('radio', { name: 'Booked' }));
+    fireEvent.change(screen.getByLabelText('Appointment date'), { target: { value: tomorrow } });
     await user.type(screen.getByLabelText('Total amount (₹)'), '3000');
     await user.type(screen.getByLabelText('Advance received (₹)'), '500');
     await save(user);
@@ -197,11 +257,14 @@ describe('lead form', () => {
     await user.type(screen.getByLabelText('Mobile'), '9000000001');
     expect(screen.getByText('3 of 6 required fields done')).toBeInTheDocument();
     expect(screen.getByText(/Also on CBE-TAT-\d{4} \(Arun Kumar\)/)).toBeInTheDocument();
+    await user.type(screen.getByLabelText('Customer name'), 'Test Customer');
+    await user.click(screen.getByRole('radio', { name: 'Google' }));
+    await openStep(user, 'Service');
+    await user.click(screen.getByRole('radio', { name: 'Piercing' }));
+    await openStep(user, 'Booking and payment');
     await user.click(screen.getByRole('button', { name: 'Tomorrow' }));
     expect(screen.getByLabelText('Follow-up date')).not.toHaveValue('');
     expect(screen.queryByRole('radiogroup', { name: 'Interest level' })).not.toBeInTheDocument();
-    await save(user);
-    expect(screen.getByRole('link', { name: /Enquiry/ })).toHaveTextContent('3 to fix');
   });
 
   it('searches and filters the list', async () => {

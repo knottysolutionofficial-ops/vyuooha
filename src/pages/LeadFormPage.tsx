@@ -1,5 +1,6 @@
-import { useState, type FormEvent } from 'react';
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useRef, useState, type FormEvent } from 'react';
+import { flushSync } from 'react-dom';
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useSignedInUser } from '../auth/AuthContext';
 import { adminsIn, artistChoices, artistsIn, useUsers } from '../auth/UsersContext';
 import { AppointmentField } from '../calendar/AppointmentField';
@@ -23,8 +24,8 @@ import {
   returningCustomer,
   mobileDigits,
   paymentNeeded,
-  STAGES,
   stageOf,
+  stagesFor,
   validateLeadForm,
   visibleSections,
   type LeadFormValues,
@@ -33,12 +34,15 @@ import {
 import { personOf, type Person } from '../clients/people';
 import { LeadLink } from '../leads/LeadCells';
 import { LeadNotFound, useBackPath } from '../leads/LeadRoute';
-import { LeadSummary, type FormSection } from '../leads/LeadSummary';
+import { AadhaarSuggestions, aadhaarMatches } from '../leads/AadhaarSuggestions';
+import { FollowUpDates } from '../leads/FollowUpDates';
+import { LeadSummary } from '../leads/LeadSummary';
 import { useLeads } from '../leads/LeadsContext';
-import { CALL_STATUSES, isCallStatus } from '../leads/workflow';
+import { CALL_STATUSES, followUpDatesOf, isCallStatus } from '../leads/workflow';
+import { CITIES } from '../data/cities';
 import { EXECUTIVE_IN } from '../data/staff';
 import { PriceCalculator } from '../pricing/PriceCalculator';
-import { PRICE_LISTS, PRICED_SERVICES, priceOf, TATTOO_SIZES, TATTOO_STYLES, withSaved } from '../pricing/prices';
+import { PRICE_LISTS, PRICED_SERVICES, priceOf, TATTOO_SIZES, withSaved } from '../pricing/prices';
 import { isRemoval } from '../removals/sittings';
 import {
   BRANCHES,
@@ -51,7 +55,7 @@ import {
   type Lead,
 } from '../types/lead';
 import { formatDate, toIsoDate } from '../utils/dates';
-import { filterByBranch, formatServiceNumber, lastActualId } from '../utils/leads';
+import { filterByBranch, formatServiceNumber } from '../utils/leads';
 import { formatRupees } from '../utils/money';
 
 type TextName = {
@@ -59,30 +63,20 @@ type TextName = {
 }[keyof LeadFormValues];
 type CheckName = Exclude<keyof LeadFormValues, TextName>;
 
-const SECTIONS = {
-  enquiry: {
-    id: 'enquiry',
-    title: 'Enquiry',
-    fields: [
-      'date',
-      'executive',
-      'customerName',
-      'mobile',
-      'whatsapp',
-      'aadhaarNumber',
-      'source',
-      'service',
-      'set',
-      'budget',
-      'preferredDate',
-      'followUpDate',
-    ],
+/** The form is filled in one step at a time. Each step lists the fields that can be wrong in it. */
+const STEPS = [
+  {
+    id: 'customer',
+    title: 'Customer',
+    fields: ['date', 'executive', 'customerName', 'mobile', 'whatsapp', 'aadhaarNumber', 'source'],
   },
-  booking: {
+  { id: 'service', title: 'Service', fields: ['service', 'set', 'budget'] },
+  {
     id: 'booking',
     title: 'Booking and payment',
     fields: [
       'bookingStatus',
+      'followUpDate',
       'actualBudget',
       'paymentAmount',
       'bookingConfirmedDate',
@@ -90,8 +84,12 @@ const SECTIONS = {
       'bookingCompletedDate',
     ],
   },
-  tattoo: { id: 'tattoo-details', title: 'Tattoo details', fields: [] },
-} as const satisfies Record<string, FormSection>;
+] as const satisfies readonly {
+  id: string;
+  title: string;
+  fields: readonly (keyof LeadFormValues)[];
+}[];
+const LAST = STEPS.length - 1;
 
 const STAGE_NOTES: Record<string, string> = {
   'Open enquiry': 'Nothing paid yet',
@@ -124,7 +122,7 @@ export function LeadFormPage() {
 
 function LeadForm({ lead, client }: { lead: Lead | undefined; client: Person | undefined }) {
   const { branch } = useLayout();
-  const { leads, saveLead, oldNumbers } = useLeads();
+  const { leads, saveLead } = useLeads();
   const { users } = useUsers();
   const me = useSignedInUser();
   const notify = useNotify();
@@ -159,30 +157,29 @@ function LeadForm({ lead, client }: { lead: Lead | undefined; client: Person | u
     const saved = leadToForm(lead);
     return params.has('complete') ? changeField(saved, 'bookingStatus', 'Completed', today) : saved;
   });
-  const [submitted, setSubmitted] = useState(false);
+  const linkState = useLocation().state as { section?: string } | null;
+  // Links such as Complete open the booking at once
+  const [step, setStep] = useState(() =>
+    linkState?.section === 'booking' || params.has('complete') ? LAST : 0,
+  );
+  /** Steps someone has tried to leave. Their errors show, and then update while typing. */
+  const [tried, setTried] = useState<readonly number[]>([]);
+  const form = useRef<HTMLFormElement>(null);
   /** The calculator's choice for services other than tattoos, which keep theirs in the tattoo details. */
   const [priceChoice, setPriceChoice] = useState({ kind: '', size: '' });
   // A saved number stays hidden until someone asks for it
   const [showAadhaar, setShowAadhaar] = useState(!values.aadhaarNumber);
 
-  // Errors wait for the first save, then update while typing.
   const problems = validateLeadForm(values, today, lead?.bill);
-  const errors = submitted ? problems : {};
+  const wrongIn = (index: number) => STEPS[index]?.fields.filter((name) => problems[name]) ?? [];
+  const errors = Object.fromEntries(
+    tried.flatMap(wrongIn).map((name) => [name, problems[name]]),
+  ) as typeof problems;
   const show = visibleSections(values);
   const due = paymentNeeded(values, lead?.bill ?? null);
-  const sections = [
-    SECTIONS.enquiry,
-    SECTIONS.booking,
-    ...(show.tattooDetails ? [SECTIONS.tattoo] : []),
-  ];
 
   const service = SERVICES.find((item) => item === values.service);
   const formBranch = BRANCHES.find((item) => item === values.branch) ?? 'Coimbatore';
-  const oldNumber = oldNumbers[formBranch];
-  const tattooNumber =
-    lead?.actualId && lead.service === 'Tattoo' && lead.branch === formBranch
-      ? `Tattoo number ${formatServiceNumber(formBranch, lead.actualId)}`
-      : `Will be ${formatServiceNumber(formBranch, lastActualId(leads, { branch: formBranch, service: 'Tattoo' }, oldNumber) + 1)}`;
 
   // The same person often enquires again, so this is a note and not an error.
   const digits = mobileDigits(values.mobile);
@@ -192,6 +189,9 @@ function LeadForm({ lead, client }: { lead: Lead | undefined; client: Person | u
   const sameAadhaar = others.filter(
     (item) => aadhaar.length === 12 && item.aadhaarNumber === aadhaar,
   );
+  const cities = [...new Set([...others.map(({ city }) => city ?? ''), ...CITIES])].filter(Boolean).sort();
+  /** Only a logged call moves a date that was already set. The MD and managers can correct it. */
+  const dateLocked = Boolean(lead?.followUpDate) && me.branch !== 'All';
   const history = others.filter((item) => sameMobile.includes(item) || sameAadhaar.includes(item));
   const alsoOn = (items: readonly Lead[]) =>
     items.length > 0
@@ -249,17 +249,54 @@ function LeadForm({ lead, client }: { lead: Lead | undefined; client: Person | u
     onChange: (event: { target: { checked: boolean } }) => change(name, event.target.checked),
   });
 
+  /** Fills in the rest of a customer who is already in the CRM. What was typed stays. */
+  const pickCustomer = (known: Lead) =>
+    setValues((current) => {
+      const saved = returningCustomer([known]);
+      return {
+        ...current,
+        aadhaarNumber: saved.aadhaarNumber ?? current.aadhaarNumber,
+        customerName: current.customerName || known.customerName,
+        ...(current.mobile
+          ? {}
+          : {
+              mobile: known.mobile,
+              whatsappSame: saved.whatsappSame ?? true,
+              whatsapp: saved.whatsapp ?? '',
+            }),
+        city: current.city || (saved.city ?? ''),
+        occupation: current.occupation || (saved.occupation ?? ''),
+      };
+    });
+
+  /** Opens a step, but stops at the first one before it that still has something wrong. */
+  const goTo = (target: number) => {
+    const passed = STEPS.map((_, index) => index).filter((index) => index < target);
+    const wrong = passed.find((index) => wrongIn(index).length > 0);
+    const next = wrong ?? target;
+    // The step has to be on screen before anything in it can be focused
+    flushSync(() => {
+      setTried((now) => [...new Set([...now, ...passed.filter((index) => index <= next)])]);
+      setStep(next);
+    });
+    const [firstError] = wrong === undefined ? [] : wrongIn(wrong);
+    const control = firstError ? form.current?.elements.namedItem(firstError) : null;
+    // A group of radio buttons comes back as a list
+    const field = control instanceof RadioNodeList ? control[0] : control;
+    if (field instanceof HTMLElement) field.focus();
+    else document.getElementById(STEPS[next]?.id ?? '')?.focus();
+    return wrong === undefined;
+  };
+
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    setSubmitted(true);
-    const [firstError] = Object.keys(problems);
-    if (firstError) {
-      const control = event.currentTarget.elements.namedItem(firstError);
-      // A group of radio buttons comes back as a list
-      const target = control instanceof RadioNodeList ? control[0] : control;
-      if (target instanceof HTMLElement) {
-        target.focus();
-      }
+    // Enter in a new lead goes on to the next step, like the Next button
+    if (!lead && step < LAST) {
+      goTo(step + 1);
+      return;
+    }
+    if (STEPS.some((_, index) => wrongIn(index).length > 0)) {
+      goTo(STEPS.length);
       return;
     }
     const saved = saveLead(values, lead);
@@ -291,354 +328,379 @@ function LeadForm({ lead, client }: { lead: Lead | undefined; client: Person | u
       <div className="lead-layout">
         <LeadSummary
           values={values}
-          sections={sections}
           problems={problems}
-          showProblems={submitted}
           history={history}
           bill={lead?.bill ?? null}
         />
-        <form className="lead-form" onSubmit={handleSubmit} noValidate autoComplete="off">
-          {/* The order of the Google Form the studio used before */}
-          <Card id={SECTIONS.enquiry.id} title={SECTIONS.enquiry.title}>
-            <div className="form-grid">
-              <TextField label="Date" type="date" max={today} required {...text('date')} />
-              {me.branch === 'All' ? (
-                <SelectField label="Branch" options={BRANCHES} required {...text('branch')} />
-              ) : (
-                <TextField label="Branch" readOnly {...text('branch')} />
-              )}
-              <TextField label="Executive" readOnly {...text('executive')} />
-              <TextField label="Customer name" required {...text('customerName')} />
-              <TextField
-                label="Mobile"
-                type="tel"
-                required
-                hint={alsoOn(sameMobile)}
-                {...text('mobile')}
-              />
-              <CheckboxField label="WhatsApp is the same number" {...check('whatsappSame')} />
-              {!values.whatsappSame && (
-                <TextField label="WhatsApp" type="tel" required {...text('whatsapp')} />
-              )}
-              <TextField label="City" {...text('city')} />
-              <SelectField
-                label="Occupation"
-                options={OCCUPATIONS}
-                placeholder="Not set"
-                {...text('occupation')}
-              />
-              <TextField
-                label="Aadhaar number"
-                inputMode="numeric"
-                maxLength={14}
-                hint={alsoOn(sameAadhaar) ?? '12 digits'}
-                autoComplete="off"
-                className={showAadhaar ? undefined : 'concealed'}
-                {...text('aadhaarNumber')}
-                action={
-                  <ShowHideButton
-                    what="Aadhaar number"
-                    shown={showAadhaar}
-                    onToggle={() => setShowAadhaar(!showAadhaar)}
-                  />
-                }
-              />
-              <CheckboxField label="Customer came directly to the studio" {...check('directVisit')} />
-              <div className="span-all">
-                <ChoiceField
-                  label="Source"
-                  hint={values.directVisit ? 'Ask where they heard about the studio' : undefined}
-                  options={SOURCES}
-                  required
-                  renderOption={sourceName}
-                  {...text('source')}
-                />
-              </div>
-              <div className="span-all">
-                <ChoiceField
-                  label="Service"
-                  options={SERVICES}
-                  required
-                  {...text('service')}
-                  onChange={(event) => chooseService(event.target.value)}
-                />
-              </div>
-              {earlierRemoval && (
-                <p className="span-all callout">
-                  This customer already has a removal on {earlierRemoval.leadId}.{' '}
-                  <LeadLink lead={earlierRemoval} page="view">
-                    Add the next set there
-                  </LeadLink>
-                </p>
-              )}
-              {show.set && (
-                <SelectField
-                  label="Set"
-                  options={SETS}
-                  placeholder="Not started"
-                  hint="Which removal sitting this is"
-                  required={show.finished}
-                  {...text('set')}
-                />
-              )}
-              {/* Once booked, the calculator below asks for the size and the total replaces the budget */}
-              {show.tattoo && !show.booked && (
-                <SelectField
-                  label="Tattoo size"
-                  options={withSaved(TATTOO_SIZES, values.size)}
-                  placeholder="Not set"
-                  {...text('size')}
-                />
-              )}
-              {show.tattoo && (
-                <TextField label="Body placement" {...text('bodyPlacement')} />
-              )}
-              {show.wishes && !show.booked && (
-                <TextField label="Budget (₹)" inputMode="decimal" {...text('budget')} />
-              )}
-              {show.wishes && (
+        <form ref={form} className="lead-form" onSubmit={handleSubmit} noValidate autoComplete="off">
+          <nav aria-label="Form steps">
+            <ol className="steps">
+              {STEPS.map(({ id, title }, index) => {
+                const wrong = wrongIn(index).length;
+                const toFix = tried.includes(index) && wrong > 0;
+                const done = wrong === 0 && (lead !== undefined || index < step || tried.includes(index));
+                return (
+                  <li key={id} className={done ? 'step-done' : undefined}>
+                    <button
+                      type="button"
+                      aria-current={index === step ? 'step' : undefined}
+                      onClick={() => goTo(index)}
+                    >
+                      <span className="step-number" aria-hidden="true">
+                        {done && index !== step ? '✓' : index + 1}
+                      </span>
+                      {title}
+                      {toFix && <span className="to-fix">{wrong} to fix</span>}
+                    </button>
+                  </li>
+                );
+              })}
+            </ol>
+          </nav>
+
+          <div id="customer" tabIndex={-1} hidden={step !== 0}>
+            <Card title="Customer">
+              <div className="form-grid">
+                <TextField label="Date" type="date" max={today} required {...text('date')} />
+                {/* An admin's branch and name come from the login and are already at the top */}
+                {me.branch === 'All' ? (
+                  <>
+                    <SelectField label="Branch" options={BRANCHES} required {...text('branch')} />
+                    <TextField label="Executive" readOnly {...text('executive')} />
+                  </>
+                ) : (
+                  errors.executive && <p className="span-all field-error">{errors.executive}</p>
+                )}
+                <TextField label="Customer name" required {...text('customerName')} />
                 <TextField
-                  label="Preferred appointment date"
-                  hint="Only a wish. The advance books the appointment"
-                  type="date"
-                  min={values.date}
-                  {...text('preferredDate')}
+                  label="Mobile"
+                  type="tel"
+                  required
+                  hint={alsoOn(sameMobile)}
+                  {...text('mobile')}
                 />
-              )}
-              <SelectField
-                label="Preferred artist"
-                hint="They see this customer in their login once the advance is paid"
-                options={artistChoices(users, formBranch, values.artist)}
-                placeholder="Not set"
-                {...text('artist')}
-              />
-              {show.wishes && !show.booked && (
+                <CheckboxField label="WhatsApp is the same number" {...check('whatsappSame')} />
+                {!values.whatsappSame && (
+                  <TextField label="WhatsApp" type="tel" required {...text('whatsapp')} />
+                )}
+                <TextField label="City" list="cities" {...text('city')} />
+                <datalist id="cities">
+                  {cities.map((city) => (
+                    <option key={city} value={city} />
+                  ))}
+                </datalist>
+                <SelectField
+                  label="Occupation"
+                  options={OCCUPATIONS}
+                  placeholder="Not set"
+                  {...text('occupation')}
+                />
                 <div>
                   <TextField
-                    label="Follow-up date"
-                    type="date"
-                    min={values.date}
-                    {...text('followUpDate')}
-                  />
-                  <QuickDates onPick={(date) => change('followUpDate', date)} />
-                </div>
-              )}
-              <div className="span-all">
-                <TextAreaField label="Remarks" {...text('remarks')} />
-              </div>
-            </div>
-          </Card>
-
-          <Card id={SECTIONS.booking.id} title={SECTIONS.booking.title}>
-            <div className="form-grid">
-              <div className="span-all stages">
-                <ChoiceField
-                  label="Booking status"
-                  hint={
-                    stage === 'Booked' && show.finished
-                      ? 'The work is done but a balance is left. Choose Completed once it is paid'
-                      : undefined
-                  }
-                  options={STAGES}
-                  required
-                  name="bookingStatus"
-                  value={stage}
-                  error={errors.bookingStatus}
-                  onChange={(event) => chooseStage(event.target.value)}
-                  className="choice stage"
-                  renderOption={(option) => (
-                    <>
-                      {option}
-                      <small>{STAGE_NOTES[option]}</small>
-                    </>
-                  )}
-                />
-              </div>
-              {/* A new lead starts as New, and Log call moves it on */}
-              {lead && stage === 'Open enquiry' && (
-                <SelectField label="Call status" options={CALL_STATUSES} {...text('leadStatus')} />
-              )}
-            </div>
-            {show.booked && (
-              <section className="form-section" aria-labelledby="payment-title">
-                <h3 id="payment-title">Price and payment</h3>
-                <div className="form-grid">
-                  {/* The bill has its own calculator, so here the price is only shown after that */}
-                  {withCalculator && (
-                    <PriceCalculator
-                      service={service}
-                      choice={choice}
-                      onChange={(next) => {
-                        if (service !== 'Tattoo') return setPriceChoice(next);
-                        change('tattooType', next.kind);
-                        change('size', next.size);
-                      }}
-                      onPrice={(amount) => change('actualBudget', String(amount))}
-                    />
-                  )}
-                  {/* Never an empty space: it says what is missing, or why there is no price */}
-                  {!withCalculator && !lead?.bill && (
-                    <fieldset className="calculator">
-                      <legend>Price calculator</legend>
-                      {service ? (
-                        <p className="muted">
-                          {service} is not on the price list. Type the total amount below.
-                        </p>
-                      ) : (
-                        <>
-                          <p className="muted">Choose the service to work out the price.</p>
-                          <div className="choice-list">
-                            {PRICED_SERVICES.map((item) => (
-                              <Button
-                                key={item}
-                                className="button-secondary button-small"
-                                onClick={() => chooseService(item)}
-                              >
-                                {item}
-                              </Button>
-                            ))}
-                          </div>
-                        </>
-                      )}
-                    </fieldset>
-                  )}
-                  <TextField
-                    label="Total amount (₹)"
-                    hint={lead?.bill ? 'Change it on the bill' : 'Final amount told to the customer'}
-                    inputMode="decimal"
-                    required
-                    readOnly={Boolean(lead?.bill)}
-                    {...text('actualBudget')}
-                  />
-                  {due && (
-                    <>
-                      <TextField
-                        label={due.kind === 'advance' ? 'Advance received (₹)' : 'Full payment received (₹)'}
-                        hint={
-                          due.kind === 'advance'
-                            ? 'Added to the bill'
-                            : `Balance ${formatRupees(due.balance)}. Added to the bill`
-                        }
-                        inputMode="decimal"
-                        required
-                        {...text('paymentAmount')}
+                    label="Aadhaar number"
+                    inputMode="numeric"
+                    maxLength={14}
+                    hint={alsoOn(sameAadhaar) ?? '12 digits'}
+                    autoComplete="off"
+                    className={showAadhaar ? undefined : 'concealed'}
+                    {...text('aadhaarNumber')}
+                    action={
+                      <ShowHideButton
+                        what="Aadhaar number"
+                        shown={showAadhaar}
+                        onToggle={() => setShowAadhaar(!showAadhaar)}
                       />
-                      <SelectField label="Paid by" options={PAYMENT_METHODS} {...text('paymentMethod')} />
-                    </>
-                  )}
-                  {(needsDay || values.bookingConfirmedDate !== values.date) && (
+                    }
+                  />
+                  <AadhaarSuggestions
+                    matches={aadhaarMatches(others, values.aadhaarNumber, values.mobile)}
+                    onPick={pickCustomer}
+                  />
+                </div>
+                <CheckboxField label="Customer came directly to the studio" {...check('directVisit')} />
+                <div className="span-all">
+                  <ChoiceField
+                    label="Source"
+                    hint={values.directVisit ? 'Ask where they heard about the studio' : undefined}
+                    options={SOURCES}
+                    required
+                    renderOption={sourceName}
+                    {...text('source')}
+                  />
+                </div>
+              </div>
+            </Card>
+          </div>
+
+          <div id="service" tabIndex={-1} hidden={step !== 1}>
+            <Card title="Service">
+              <div className="form-grid">
+                <div className="span-all">
+                  <ChoiceField
+                    label="Service"
+                    options={SERVICES}
+                    required
+                    {...text('service')}
+                    onChange={(event) => chooseService(event.target.value)}
+                  />
+                </div>
+                {earlierRemoval && (
+                  <p className="span-all callout">
+                    This customer already has a removal on {earlierRemoval.leadId}.{' '}
+                    <LeadLink lead={earlierRemoval} page="view">
+                      Add the next set there
+                    </LeadLink>
+                  </p>
+                )}
+                {show.set && (
+                  <SelectField
+                    label="Set"
+                    options={SETS}
+                    placeholder="Not started"
+                    hint="Which removal sitting this is"
+                    required={show.finished}
+                    {...text('set')}
+                  />
+                )}
+                {/* While booking, the calculator below asks for the size and the total replaces the budget */}
+                {show.tattoo && (!show.booked || lead?.bill) && (
+                  <SelectField
+                    label="Tattoo size"
+                    options={withSaved(TATTOO_SIZES, values.size)}
+                    placeholder="Not set"
+                    {...text('size')}
+                  />
+                )}
+                {show.tattoo && (
+                  <TextField label="Body placement" {...text('bodyPlacement')} />
+                )}
+                {show.wishes && !show.booked && (
+                  <TextField label="Budget (₹)" inputMode="decimal" {...text('budget')} />
+                )}
+                <SelectField
+                  label="Preferred artist"
+                  hint="They see this customer in their login once the advance is paid"
+                  options={artistChoices(users, formBranch, values.tattooArtist || values.artist)}
+                  placeholder="Not set"
+                  {...text('artist')}
+                  value={values.tattooArtist || values.artist}
+                />
+                <div className="span-all">
+                  <TextAreaField label="Remarks" {...text('remarks')} />
+                </div>
+              </div>
+            </Card>
+          </div>
+
+          <div id="booking" tabIndex={-1} hidden={step !== LAST}>
+            <Card title="Booking and payment">
+              <div className="form-grid">
+                <div className="span-all stages">
+                  <ChoiceField
+                    label="Booking status"
+                    hint={
+                      stage === 'Booked' && show.finished
+                        ? 'The work is done but a balance is left. Choose Completed once it is paid'
+                        : undefined
+                    }
+                    options={stagesFor(values)}
+                    required
+                    name="bookingStatus"
+                    value={stage}
+                    error={errors.bookingStatus}
+                    onChange={(event) => chooseStage(event.target.value)}
+                    className="choice stage"
+                    renderOption={(option) => (
+                      <>
+                        {option}
+                        <small>{STAGE_NOTES[option]}</small>
+                      </>
+                    )}
+                  />
+                </div>
+                {/* A new lead starts as New, and Log call moves it on */}
+                {lead && !values.directVisit && stage === 'Open enquiry' && me.branch === 'All' && (
+                  <SelectField label="Call status" options={CALL_STATUSES} {...text('leadStatus')} />
+                )}
+                {show.wishes &&
+                  !show.booked &&
+                  (dateLocked ? (
                     <TextField
-                      label="Booked on"
-                      hint="The day the advance was paid"
+                      label="Follow-up date"
+                      type="date"
+                      readOnly
+                      hint="Use Log call to change this date"
+                      {...text('followUpDate')}
+                    />
+                  ) : (
+                    <div>
+                      <TextField
+                        label="Follow-up date"
+                        type="date"
+                        min={values.date}
+                        hint={
+                          lead?.followUpDate ? 'A new date is added to the list. Earlier dates stay' : undefined
+                        }
+                        {...text('followUpDate')}
+                      />
+                      <QuickDates onPick={(date) => change('followUpDate', date)} />
+                    </div>
+                  ))}
+                {show.wishes && !show.booked && lead && followUpDatesOf(lead).length > 0 && (
+                  <dl className="facts">
+                    <div>
+                      <dt>All follow-up dates</dt>
+                      <dd>
+                        <FollowUpDates lead={lead} />
+                      </dd>
+                    </div>
+                  </dl>
+                )}
+              </div>
+              {show.booked && (
+                <section className="form-section" aria-labelledby="payment-title">
+                  <h3 id="payment-title">Price and payment</h3>
+                  <div className="form-grid">
+                    {/* The bill has its own calculator, so here the price is only shown after that */}
+                    {withCalculator && (
+                      <PriceCalculator
+                        service={service}
+                        choice={choice}
+                        onChange={(next) => {
+                          if (service !== 'Tattoo') return setPriceChoice(next);
+                          change('tattooType', next.kind);
+                          change('size', next.size);
+                        }}
+                        onPrice={(amount) => change('actualBudget', String(amount))}
+                      />
+                    )}
+                    {/* Never an empty space: it says what is missing, or why there is no price */}
+                    {!withCalculator && !lead?.bill && (
+                      <fieldset className="calculator">
+                        <legend>Price calculator</legend>
+                        {service ? (
+                          <p className="muted">
+                            {service} is not on the price list. Type the total amount below.
+                          </p>
+                        ) : (
+                          <>
+                            <p className="muted">Choose the service to work out the price.</p>
+                            <div className="choice-list">
+                              {PRICED_SERVICES.map((item) => (
+                                <Button
+                                  key={item}
+                                  className="button-secondary button-small"
+                                  onClick={() => chooseService(item)}
+                                >
+                                  {item}
+                                </Button>
+                              ))}
+                            </div>
+                          </>
+                        )}
+                      </fieldset>
+                    )}
+                    <TextField
+                      label="Total amount (₹)"
+                      hint={lead?.bill ? 'Change it on the bill' : 'Final amount told to the customer'}
+                      inputMode="decimal"
+                      required
+                      readOnly={Boolean(lead?.bill)}
+                      {...text('actualBudget')}
+                    />
+                    {due && (
+                      <>
+                        <TextField
+                          label={due.kind === 'advance' ? 'Advance received (₹)' : 'Full payment received (₹)'}
+                          hint={
+                            due.kind === 'advance'
+                              ? 'Added to the bill'
+                              : `Balance ${formatRupees(due.balance)}. Added to the bill`
+                          }
+                          inputMode="decimal"
+                          required
+                          {...text('paymentAmount')}
+                        />
+                        <SelectField label="Paid by" options={PAYMENT_METHODS} {...text('paymentMethod')} />
+                      </>
+                    )}
+                    {(needsDay || values.bookingConfirmedDate !== values.date) && (
+                      <TextField
+                        label="Booked on"
+                        hint="The day the advance was paid"
+                        type="date"
+                        min={values.date}
+                        max={today}
+                        required
+                        {...text('bookingConfirmedDate')}
+                      />
+                    )}
+                  </div>
+                </section>
+              )}
+              {show.booked && !show.finished && needsDay && (
+                <section className="form-section" aria-labelledby="appointment-title">
+                  <h3 id="appointment-title">Appointment</h3>
+                  <AppointmentField
+                    hint="The day the customer will come"
+                    branch={formBranch}
+                    leadId={lead?.leadId}
+                    min={values.date}
+                    onPick={(date) => change('appointmentDate', date)}
+                    time={values.appointmentTime}
+                    onTime={(time) => change('appointmentTime', time)}
+                    {...text('appointmentDate')}
+                  />
+                </section>
+              )}
+              {show.finished && (
+                <section className="form-section" aria-labelledby="completion-title">
+                  <h3 id="completion-title">Completion</h3>
+                  <div className="form-grid">
+                    <TextField
+                      label="Work completed"
                       type="date"
                       min={values.date}
                       max={today}
                       required
-                      {...text('bookingConfirmedDate')}
+                      {...text('bookingCompletedDate')}
                     />
-                  )}
-                </div>
-              </section>
-            )}
-            {show.booked && !show.finished && needsDay && (
-              <section className="form-section" aria-labelledby="appointment-title">
-                <h3 id="appointment-title">Appointment</h3>
-                <AppointmentField
-                  hint="The day the customer will come"
-                  branch={formBranch}
-                  leadId={lead?.leadId}
-                  min={values.date}
-                  onPick={(date) => change('appointmentDate', date)}
-                  time={values.appointmentTime}
-                  onTime={(time) => change('appointmentTime', time)}
-                  {...text('appointmentDate')}
-                />
-              </section>
-            )}
-            {show.finished && (
-              <section className="form-section" aria-labelledby="completion-title">
-                <h3 id="completion-title">Completion</h3>
-                <div className="form-grid">
-                  {needsDay && (
-                    <>
-                      <TextField
-                        label="Appointment date"
-                        type="date"
-                        min={values.date}
-                        {...text('appointmentDate')}
-                      />
-                      <TextField
-                        label="Appointment time"
-                        type="time"
-                        step={900}
-                        {...text('appointmentTime')}
-                      />
-                    </>
-                  )}
-                  <TextField
-                    label="Work completed"
-                    type="date"
-                    min={values.date}
-                    max={today}
-                    required
-                    {...text('bookingCompletedDate')}
-                  />
-                  <RatingField label="Star rating" {...text('starRating')} />
-                </div>
-              </section>
-            )}
-          </Card>
-
-          {show.tattooDetails && (
-            <Card
-              id={SECTIONS.tattoo.id}
-              title={SECTIONS.tattoo.title}
-              description={tattooNumber}
-            >
-              <div className="form-grid">
-                {lead?.bill && (
-                  <>
-                    <SelectField
-                      label="Tattoo style"
-                      options={withSaved(TATTOO_STYLES, values.tattooType)}
-                      placeholder="Not set"
-                      {...text('tattooType')}
-                    />
-                    <SelectField
-                      label="Tattoo size"
-                      options={withSaved(TATTOO_SIZES, values.size)}
-                      placeholder="Not set"
-                      {...text('size')}
-                    />
-                  </>
-                )}
-                <SelectField
-                  label="Tattoo artist"
-                  options={artistChoices(users, formBranch, values.tattooArtist || values.artist)}
-                  placeholder="Not set"
-                  {...text('tattooArtist')}
-                  value={values.tattooArtist || values.artist}
-                />
-                {(needsDay || values.tattooDate) && (
-                  <TextField
-                    label="Tattoo date"
-                    type="date"
-                    {...text('tattooDate')}
-                    value={values.tattooDate || values.bookingCompletedDate}
-                  />
-                )}
-                <div className="span-all">
-                  <TextAreaField label="Design description" {...text('designDescription')} />
-                </div>
-              </div>
+                    <RatingField label="Star rating" {...text('starRating')} />
+                  </div>
+                </section>
+              )}
             </Card>
-          )}
+          </div>
 
           <div className="form-actions">
             <Link to={back} className="button button-secondary">
               Cancel
             </Link>
-            <Button type="submit">Save lead</Button>
+            {step > 0 && (
+              <Button className="button-secondary" onClick={() => goTo(step - 1)}>
+                Back
+              </Button>
+            )}
+            {step < LAST && (
+              <Button
+                key="next"
+                className={lead ? 'button-secondary' : ''}
+                type={lead ? 'button' : 'submit'}
+                onClick={lead ? () => goTo(step + 1) : undefined}
+              >
+                Next
+              </Button>
+            )}
+            {(lead || step === LAST) && (
+              <Button
+                key="save"
+                type="submit"
+                // The second half of a double click on Next must not save
+                onClick={(event) => event.detail > 1 && event.preventDefault()}
+              >
+                Save lead
+              </Button>
+            )}
           </div>
         </form>
       </div>

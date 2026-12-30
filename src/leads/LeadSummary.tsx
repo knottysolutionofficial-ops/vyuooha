@@ -4,30 +4,19 @@ import { LEAD_STATUSES, type Bill, type Lead } from '../types/lead';
 import { formatDate } from '../utils/dates';
 import { requiredFields, visibleSections, type LeadFormErrors, type LeadFormValues } from './leadForm';
 
-export interface FormSection {
-  id: string;
-  title: string;
-  fields: readonly (keyof LeadFormValues)[];
-}
-
 interface LeadSummaryProps {
   values: LeadFormValues;
-  sections: readonly FormSection[];
   /** Everything still wrong, whether or not the form shows it yet. */
   problems: LeadFormErrors;
-  /** True once someone has tried to save. */
-  showProblems: boolean;
   /** Other leads with the same mobile number. */
   history: readonly Lead[];
   bill: Bill | null;
 }
 
-/** Follows the form as it is filled in: who the lead is, what is left, and links to each section. */
+/** Follows the form as it is filled in: who the lead is, what is left. */
 export function LeadSummary({
   values,
-  sections,
   problems,
-  showProblems,
   history,
   bill,
 }: LeadSummaryProps) {
@@ -85,22 +74,6 @@ export function LeadSummary({
         </p>
         <progress aria-labelledby="lead-progress" value={done} max={required.length} />
       </div>
-
-      <nav aria-label="Form sections">
-        <ul>
-          {sections.map((section) => {
-            const wrong = section.fields.filter((field) => problems[field]).length;
-            return (
-              <li key={section.id}>
-                <a href={`#${section.id}`}>
-                  {section.title}
-                  {showProblems && wrong > 0 && <span className="to-fix">{wrong} to fix</span>}
-                </a>
-              </li>
-            );
-          })}
-        </ul>
-      </nav>
 
       {history.length > 0 && (
         <div className="summary-history">

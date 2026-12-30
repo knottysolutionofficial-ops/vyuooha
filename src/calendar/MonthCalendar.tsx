@@ -27,7 +27,9 @@ interface MonthCalendarProps {
   /** Empty while no day is chosen. */
   selected: IsoDate;
   onSelect: (date: IsoDate) => void;
-  /** How many appointments a day has. */
+  /** What is counted, such as "follow-up". */
+  noun?: string;
+  /** How many a day has. */
   countOn: (date: IsoDate) => number;
   /** Shown inside the day. Leave out for the small calendar, which shows only the count. */
   renderDay?: (date: IsoDate) => ReactNode;
@@ -41,6 +43,7 @@ export function MonthCalendar({
   label,
   selected,
   onSelect,
+  noun = 'appointment',
   countOn,
   renderDay,
   onDrop,
@@ -124,7 +127,7 @@ export function MonthCalendar({
                       type="button"
                       className="calendar-day"
                       aria-label={`${formatDate(date)}, ${
-                        count === 1 ? '1 appointment' : `${count} appointments`
+                        count === 1 ? `1 ${noun}` : `${count} ${noun}s`
                       }`}
                       aria-pressed={date === selected}
                       aria-current={date === today ? 'date' : undefined}

@@ -1,10 +1,12 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useAuth } from '../auth/AuthContext';
 import { createMockLeads } from '../data/mockLeads';
 import { EXECUTIVE_IN, OLD_EXECUTIVES } from '../data/staff';
 import { BRANCHES, SERVICES, type Branch, type Lead } from '../types/lead';
 import { toIsoDate } from '../utils/dates';
 import { assignActualIds, nextLeadId, shiftActualIds, withBranchIds, type OldNumbers } from '../utils/leads';
 import { isRemoval } from '../removals/sittings';
+import { recordOf, type CallMade } from './callLog';
 import { formToLead, type LeadFormValues } from './leadForm';
 import { keepFollowUps, settle, type LeadPatch } from './workflow';
 
@@ -17,8 +19,9 @@ interface LeadsValue {
   /** Adds a lead, or replaces `existing`. Returns it as saved, with its IDs. A changed service or
       branch gives a new lead ID, unless there is a bill, because the customer may hold it already. */
   saveLead: (values: LeadFormValues, existing?: Lead) => Lead;
-  /** Changes a few fields. Returns a function that puts the lead back as it was. */
-  updateLead: (lead: Lead, patch: LeadPatch) => () => void;
+  /** Changes a few fields. Returns a function that puts the lead back as it was. `call` is given
+      when the change comes from a logged call. */
+  updateLead: (lead: Lead, patch: LeadPatch, call?: CallMade) => () => void;
   /** Replaces a whole lead, for changes that touch service fields. Returns an undo function. */
   replaceLead: (lead: Lead) => () => void;
   /** The last tattoo number each branch reached on paper. */
@@ -61,6 +64,14 @@ function loadStore(): Store {
   return { leads: assignActualIds(withBranchIds(leads), oldNumbers), oldNumbers };
 }
 
+/** Takes the record from what was saved before, whatever the caller sends, and adds this change to it. */
+function withRecord(lead: Lead, before: Lead | undefined, by: string, call?: CallMade) {
+  const { callLog: _, ...rest } = lead;
+  const record = recordOf(lead, before, by, new Date(), call);
+  const callLog = [...(before?.callLog ?? []), ...(record ? [record] : [])];
+  return { lead: { ...rest, ...(callLog.length > 0 ? { callLog } : {}) } as Lead, record };
+}
+
 const replace = (leads: readonly Lead[], lead: Lead) =>
   leads.map((item) => (item.leadId === lead.leadId ? lead : item));
 
@@ -69,6 +80,7 @@ const replace = (leads: readonly Lead[], lead: Lead) =>
 export function LeadsProvider({ children }: { children: ReactNode }) {
   const [store, setStore] = useState(loadStore);
   const { leads, oldNumbers } = store;
+  const by = useAuth().user?.name ?? '';
 
   useEffect(() => {
     if (localStorage.getItem(STORAGE_KEY) === null) writeStore(store);
@@ -89,19 +101,27 @@ export function LeadsProvider({ children }: { children: ReactNode }) {
       setStore(next);
       return next;
     };
-    const replaceLead = (lead: Lead) => {
+    const replaceLead = (lead: Lead, call?: CallMade) => {
       const before = leads.find((item) => item.leadId === lead.leadId) ?? lead;
       const put = (item: Lead) =>
         change((current) => ({
           ...current,
           leads: assignActualIds(replace(current.leads, item), current.oldNumbers),
         }));
-      put(keepFollowUps(settle({ ...lead, lastUpdated: toIsoDate(new Date()) }), before));
-      return () => put(before);
+      const settled = keepFollowUps(settle({ ...lead, lastUpdated: toIsoDate(new Date()) }), before);
+      const { lead: saved, record } = withRecord(settled, before, by, call);
+      put(saved);
+      // Undo brings the lead back, but the record keeps the line and says it was undone
+      return () =>
+        put(
+          record
+            ? { ...before, callLog: [...(before.callLog ?? []), { ...record, undone: true as const }] }
+            : before,
+        );
     };
     return {
       leads,
-      replaceLead,
+      replaceLead: (lead) => replaceLead(lead),
       saveLead: (values, existing) => {
         const today = toIsoDate(new Date());
         const service = SERVICES.find((item) => item === values.service) ?? 'Tattoo';
@@ -112,7 +132,11 @@ export function LeadsProvider({ children }: { children: ReactNode }) {
         const leadId = keepsId
           ? existing.leadId
           : nextLeadId(loadStore().leads, { branch, service });
-        const lead = keepFollowUps(formToLead(values, leadId, existing, today), existing);
+        const { lead } = withRecord(
+          keepFollowUps(formToLead(values, leadId, existing, today), existing),
+          existing,
+          by,
+        );
         const next = change((current) => ({
           ...current,
           leads: assignActualIds(
@@ -124,7 +148,7 @@ export function LeadsProvider({ children }: { children: ReactNode }) {
         }));
         return next.leads.find((item) => item.leadId === leadId) ?? lead;
       },
-      updateLead: (lead, patch) => replaceLead({ ...lead, ...patch }),
+      updateLead: (lead, patch, call) => replaceLead({ ...lead, ...patch }, call),
       oldNumbers,
       setOldNumber: (branch, number) => {
         const saved = loadStore();
@@ -140,6 +164,9 @@ export function LeadsProvider({ children }: { children: ReactNode }) {
           leads: current.leads.map((lead) => {
             const name = (current: string) => (current === from ? to : current);
             const renamed = { ...lead, executive: name(lead.executive), artist: name(lead.artist) };
+            if (renamed.callLog) {
+              renamed.callLog = renamed.callLog.map((item) => ({ ...item, by: name(item.by) }));
+            }
             if (renamed.tattooDetails) {
               const { artist } = renamed.tattooDetails;
               renamed.tattooDetails = { ...renamed.tattooDetails, artist: name(artist) };
@@ -154,7 +181,7 @@ export function LeadsProvider({ children }: { children: ReactNode }) {
           }),
         })),
     };
-  }, [leads, oldNumbers]);
+  }, [leads, oldNumbers, by]);
 
   return <LeadsContext.Provider value={value}>{children}</LeadsContext.Provider>;
 }

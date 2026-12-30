@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import type { Lead } from '../types/lead';
-import { fillNewLead, open, openDashboard, openLeads, save } from '../test/app';
+import { fillNewLead, open, openDashboard, openLeads, openStep, save } from '../test/app';
 import { addDays, toIsoDate } from '../utils/dates';
 
 const stored = (name: string) =>
@@ -72,7 +72,9 @@ describe('booking an appointment', () => {
   it('completes in the form only after full payment, then waits for the post', async () => {
     const user = await openLeads();
     await fillNewLead(user, 'Piercing');
+    await openStep(user, 'Service');
     await user.type(screen.getByLabelText('Budget (₹)'), '3000');
+    await openStep(user, 'Booking and payment');
     await user.click(screen.getByRole('radio', { name: 'Booked' }));
     await save(user);
     expect(screen.getByText(/booked only after an advance/)).toBeInTheDocument();
@@ -81,6 +83,7 @@ describe('booking an appointment', () => {
     expect(stored('Test Customer')).toMatchObject({ bookingStatus: 'Advance Received' });
 
     await user.click(screen.getByRole('link', { name: 'Test Customer' }));
+    await openStep(user, 'Booking and payment');
     await user.click(screen.getByRole('radio', { name: 'Completed' }));
     await user.type(screen.getByLabelText('Full payment received (₹)'), '500');
     await save(user);

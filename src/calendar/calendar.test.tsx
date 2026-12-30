@@ -1,6 +1,6 @@
 import { fireEvent, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { choose, logIn, openDashboard, save } from '../test/app';
+import { choose, logIn, openDashboard, openStep, save } from '../test/app';
 import type { Lead } from '../types/lead';
 import { addDays, formatDate, toIsoDate } from '../utils/dates';
 import { weeksOf } from './MonthCalendar';
@@ -126,7 +126,9 @@ describe('the appointment calendar', () => {
     await user.type(screen.getByLabelText('Customer name'), 'Test Customer');
     await user.type(screen.getByLabelText('Mobile'), '9000012345');
     await choose(user, 'Walk-in');
+    await openStep(user, 'Service');
     await choose(user, 'Piercing');
+    await openStep(user, 'Booking and payment');
     await user.type(screen.getByLabelText('Total amount (₹)'), '1500');
     await user.type(screen.getByLabelText('Advance received (₹)'), '500');
     await save(user);

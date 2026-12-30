@@ -1,7 +1,7 @@
 import { cleanup, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import type { Lead } from '../types/lead';
-import { enter, logIn, open } from '../test/app';
+import { enter, logIn, open, openStep } from '../test/app';
 
 const menu = () =>
   within(screen.getByRole('navigation', { name: 'Main' }))
@@ -66,7 +66,9 @@ describe('an artist', () => {
     await user.click(await screen.findByRole('link', { name: 'Leads' }));
     await user.type(screen.getByLabelText('Search'), tattoo.leadId);
     await user.click(screen.getByRole('link', { name: tattoo.customerName }));
-    await user.selectOptions(screen.getByLabelText('Tattoo style'), 'Design Tattoo');
+    await openStep(user, 'Service');
+    await user.clear(screen.getByLabelText('Body placement'));
+    await user.type(screen.getByLabelText('Body placement'), 'Forearm');
     await user.selectOptions(screen.getByLabelText('Tattoo size'), '4 inches');
     await user.click(screen.getByRole('button', { name: 'Save lead' }));
     cleanup();
@@ -75,7 +77,7 @@ describe('an artist', () => {
     await artist.click(screen.getByRole('link', { name: 'My bookings' }));
     await artist.click(screen.getByRole('link', { name: /^Booked/ }));
     const row = screen.getByText(tattoo.customerName).closest('tr');
-    expect(row).toHaveTextContent('Design Tattoo');
+    expect(row).toHaveTextContent('Forearm');
     expect(row).toHaveTextContent('4 inches');
   });
 });
