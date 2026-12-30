@@ -41,7 +41,7 @@ Users page, they work with any password of 6 or more characters:
 
 The MD or a manager adds each user with a role, a branch, a username and a password. Admins and artists belong to
 one branch and see only its entries; a welcome screen after the login names it. The MD and manager choose a branch on
-that screen and can switch at the top of every page. The executive of a lead comes from the login. Leads the MD or
+that screen, and log out to choose the other one. The executive of a lead comes from the login. Leads the MD or
 manager adds go to the first executive of the branch.
 
 Roles and branches only change what the screens show: the backend must enforce them. The same goes for attendance: the

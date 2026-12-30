@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { App } from '../App';
 import { FIRST_USERS } from '../auth/UsersContext';
-import type { Branch, BranchFilter } from '../types/lead';
+import type { Branch } from '../types/lead';
 
 /** The real MD and manager passwords are not in the code, so tests log in as md and manager without one. */
 export const TEST_USERS = FIRST_USERS.map((user) => ({
@@ -24,18 +24,18 @@ export function open(path = '/') {
 }
 
 /** Waits for the login, then goes past the welcome screen. Stays on the login page when it failed. */
-export async function enter(user: ReturnType<typeof userEvent.setup>, branch: BranchFilter = 'All') {
+export async function enter(user: ReturnType<typeof userEvent.setup>, branch: Branch = 'Coimbatore') {
   await waitFor(() => {
     const failed = screen.queryByText(/^(Wrong password|No active user has this username)$/);
     if (!failed) screen.getByRole('heading', { name: /^Welcome, / });
   });
   const button = screen.queryByRole('button', {
-    name: (name) => name === 'Open dashboard' || name === (branch === 'All' ? 'Both branches' : branch),
+    name: (name) => name === 'Open dashboard' || name === branch,
   });
   if (button) await user.click(button);
 }
 
-export async function logIn(username: string, branch?: BranchFilter) {
+export async function logIn(username: string, branch?: Branch) {
   const user = open();
   await user.type(screen.getByLabelText('Username'), username);
   await user.type(screen.getByLabelText('Password'), 'secret1');

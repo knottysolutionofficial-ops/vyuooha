@@ -48,14 +48,14 @@ describe('counting work', () => {
 });
 
 describe('star ratings', () => {
-  it('are separate for each branch, and the switch at the top shows one branch', async () => {
-    const user = await logIn('manager');
-    await user.click(screen.getByRole('button', { name: 'Rate Executive Ramnad, Ramanathapuram' }));
-    await user.click(screen.getByRole('radio', { name: '2' }));
-    await user.click(screen.getByRole('button', { name: 'Save rating' }));
+  it('are separate for each branch, and the manager sees the branch chosen after the login', async () => {
+    const first = await logIn('manager', 'Ramanathapuram');
+    await first.click(screen.getByRole('button', { name: 'Rate Executive Ramnad, Ramanathapuram' }));
+    await first.click(screen.getByRole('radio', { name: '2' }));
+    await first.click(screen.getByRole('button', { name: 'Save rating' }));
+
+    const user = await switchTo('manager');
     expect(screen.getByRole('button', { name: 'Rate Executive Coimbatore, Coimbatore' })).toBeInTheDocument();
-    const show = within(screen.getByRole('group', { name: 'Show branch' }));
-    await user.click(show.getByRole('button', { name: 'Coimbatore' }));
     expect(screen.getByRole('region', { name: 'Staff performance, Coimbatore' })).toBeInTheDocument();
     expect(
       screen.queryByRole('region', { name: 'Staff performance, Ramanathapuram' }),
@@ -97,7 +97,7 @@ describe('star ratings', () => {
   });
 
   it('can be undone, and an admin cannot give them', async () => {
-    const user = await logIn('md');
+    const user = await logIn('md', 'Ramanathapuram');
     await user.click(screen.getByRole('button', { name: 'Rate Executive Ramnad, Ramanathapuram' }));
     await user.click(screen.getByRole('radio', { name: '5' }));
     await user.click(screen.getByRole('button', { name: 'Save rating' }));

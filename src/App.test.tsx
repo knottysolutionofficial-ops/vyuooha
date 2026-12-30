@@ -1,6 +1,6 @@
 import { cleanup, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { logIn, open, openDashboard, openDashboardIn } from './test/app';
+import { open, openDashboard, openDashboardIn } from './test/app';
 
 describe('login', () => {
   it('sends signed-out visitors to the login page', () => {
@@ -23,15 +23,29 @@ describe('login', () => {
     expect(screen.queryByRole('group', { name: 'Choose a branch' })).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Open dashboard' }));
     expect(screen.getByText(branch)).toBeInTheDocument();
-    expect(screen.queryByRole('group', { name: 'Show branch' })).not.toBeInTheDocument();
   });
 
-  it('lets the MD choose a branch on the welcome screen and switch later', async () => {
-    const user = await logIn('md', 'Ramanathapuram');
-    const shown = within(screen.getByRole('group', { name: 'Show branch' }));
-    expect(shown.getByRole('button', { name: 'Ramanathapuram' })).toHaveAttribute('aria-pressed', 'true');
-    await user.click(shown.getByRole('button', { name: 'Coimbatore' }));
-    expect(shown.getByRole('button', { name: 'Coimbatore' })).toHaveAttribute('aria-pressed', 'true');
+  it.each(['md', 'manager'])('lets %s choose one branch after the login, and the other only there', async (username) => {
+    const user = open('/leads');
+    await user.type(screen.getByLabelText('Username'), username);
+    await user.type(screen.getByLabelText('Password'), 'secret1');
+    await user.click(screen.getByRole('button', { name: 'Log in' }));
+    const choices = within(await screen.findByRole('group', { name: 'Choose a branch' }));
+    expect(choices.getAllByRole('button').map((button) => button.textContent)).toEqual(['Coimbatore', 'Ramanathapuram']);
+    await user.click(choices.getByRole('button', { name: 'Ramanathapuram' }));
+    expect(screen.getByText('Ramanathapuram branch')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^(Coimbatore|Both branches)$/ })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('link', { name: 'Leads' }));
+    expect(screen.getByText('18 shown')).toBeInTheDocument();
+
+    // Loading the page again keeps the branch, and without a choice the CRM asks for it
+    cleanup();
+    open('/leads');
+    expect(screen.getByText('18 shown')).toBeInTheDocument();
+    cleanup();
+    sessionStorage.removeItem('vyuooha-crm-branch');
+    open('/leads');
+    expect(screen.getByRole('group', { name: 'Choose a branch' })).toBeInTheDocument();
   });
 
   it('explains what is missing and focuses the first problem', async () => {
@@ -64,13 +78,13 @@ describe('dashboard', () => {
     expect(screen.getByRole('heading', { name: 'Dashboard' })).toBeInTheDocument();
     const nav = within(screen.getByRole('navigation', { name: 'Main' }));
     expect(nav.getAllByRole('link')).toHaveLength(11);
-    expect(nav.getByRole('link', { name: 'Follow-ups, 12 waiting, 5 missed' })).toBeInTheDocument();
+    expect(nav.getByRole('link', { name: 'Follow-ups, 5 waiting, 2 missed' })).toBeInTheDocument();
   });
 
   it('shows only the entries of the branch the login belongs to', async () => {
     const user = await openDashboard();
     await user.click(screen.getByRole('link', { name: 'Leads' }));
-    expect(screen.getByText('46 shown')).toBeInTheDocument();
+    expect(screen.getByText('28 shown')).toBeInTheDocument();
     expect(screen.queryByLabelText('Branch')).not.toBeInTheDocument();
     expect(screen.getByText('Welcome to Vyuooha Tattoo Studio')).toBeInTheDocument();
 

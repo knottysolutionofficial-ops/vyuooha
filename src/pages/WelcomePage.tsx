@@ -5,18 +5,16 @@ import { Button } from '../components/Button';
 import { Icon } from '../components/Icon';
 import { Logo } from '../components/Logo';
 import { rememberBranch } from '../layout/chosenBranch';
-import { BRANCHES, type BranchFilter } from '../types/lead';
-
-const CHOICES: readonly BranchFilter[] = [...BRANCHES, 'All'];
+import { BRANCHES, type Branch } from '../types/lead';
 
 /** The first screen after a login. Admins and artists see which branch they are in. The MD and
-    managers choose the branch to look at, and can switch later at the top of every page. */
+    managers choose the branch to look at. To see the other one they log out and choose again. */
 export function WelcomePage() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   if (!user) return <Navigate to="/login" replace />;
 
-  const open = (branch?: BranchFilter) => {
+  const open = (branch?: Branch) => {
     if (branch) rememberBranch(user.userId, branch);
     navigate('/dashboard', { replace: true });
   };
@@ -31,9 +29,9 @@ export function WelcomePage() {
       {seesBothBranches(user.role) ? (
         <div className="welcome-choices" role="group" aria-label="Choose a branch">
           <p>Which branch do you want to see?</p>
-          {CHOICES.map((item) => (
+          {BRANCHES.map((item) => (
             <Button key={item} onClick={() => open(item)}>
-              {item === 'All' ? 'Both branches' : item}
+              {item}
             </Button>
           ))}
         </div>

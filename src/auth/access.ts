@@ -28,7 +28,7 @@ export const ROLE_HINTS: Record<Role, string> = {
 
 export const can = (user: { role: Role }, area: Area) => AREAS[user.role].includes(area);
 
-/** The MD and managers look at both branches. Admins and artists belong to one and see only that. */
+/** The MD and managers can look at either branch, and choose one after the login. Admins and artists belong to one and see only that. */
 export const seesBothBranches = (role: Role) => role === 'MD' || role === 'Manager';
 
 /** False for an admin or artist saved before everyone had one branch, until someone chooses it. */

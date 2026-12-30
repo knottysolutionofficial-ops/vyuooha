@@ -21,6 +21,6 @@ describe('pages of a list', () => {
     const [view] = table().getAllByTitle('View');
     await user.click(view as HTMLElement);
     await user.click(screen.getByRole('link', { name: 'Back' }));
-    expect(screen.getByText('21–40 of 46')).toBeInTheDocument();
+    expect(screen.getByText('21–28 of 28')).toBeInTheDocument();
   });
 });

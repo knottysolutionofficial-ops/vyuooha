@@ -83,7 +83,7 @@ describe('saving leads', () => {
     expect(row).toHaveTextContent('Removal, Set 02');
 
     await user.click(screen.getByRole('link', { name: 'Dashboard' }));
-    expect(screen.getAllByText('89 leads')).toHaveLength(2);
+    expect(screen.getAllByText('55 leads')).toHaveLength(2);
   });
 
   it('numbers a tattoo when it is completed and keeps the number on later edits', async () => {

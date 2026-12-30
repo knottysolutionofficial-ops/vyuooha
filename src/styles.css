@@ -742,15 +742,6 @@ a.nav-item:not(.active):hover {
   border-radius: 3px;
 }
 
-.segments.branch-switch {
-  flex: none;
-  margin: 0;
-}
-.segments.branch-switch [aria-pressed='true'],
-.segments.branch-switch [aria-pressed='true']:hover {
-  background: var(--color-ink);
-  color: var(--color-on-dark);
-}
 .my-branch + .my-branch {
   margin-top: 20px;
 }
@@ -2784,10 +2775,6 @@ a.nav-item:not(.active):hover {
   }
   .topbar {
     flex-wrap: wrap;
-  }
-  .segments.branch-switch {
-    flex: 1 0 100%;
-    order: 1;
   }
   .stats {
     grid-template-columns: repeat(2, minmax(0, 1fr));

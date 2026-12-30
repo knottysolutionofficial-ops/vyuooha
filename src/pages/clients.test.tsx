@@ -1,6 +1,7 @@
 import { cleanup, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { choose, fillNewLead, open, openDashboard, openDashboardIn, openLeads, save } from '../test/app';
+import { choose, fillNewLead, logIn, open, openDashboard, openDashboardIn, openLeads, save } from '../test/app';
+import type { Branch } from '../types/lead';
 
 type User = Awaited<ReturnType<typeof openDashboard>>;
 // Some links also say how many are on the page
@@ -96,7 +97,7 @@ describe('view and edit icons', () => {
 
 describe('removals', () => {
   it('finds a customer by mobile and adds the next set to the same ID', async () => {
-    const user = await openDashboard();
+    const user = await logIn('md', 'Ramanathapuram');
     await go(user, 'Leads');
     await user.selectOptions(screen.getByLabelText('Service'), 'Removal');
     await user.type(screen.getByLabelText('Search'), '90000 00005');
@@ -122,7 +123,7 @@ describe('removals', () => {
   });
 
   it('opens the old page as a filter in Leads, finished customers included', async () => {
-    await openDashboard();
+    await logIn('md', 'Ramanathapuram');
     cleanup();
     const user = open('/removals');
     expect(screen.getByLabelText('Service')).toHaveValue('Removal');
@@ -190,23 +191,22 @@ describe('billing', () => {
 
 describe('sales target', () => {
   it('is set for each branch on its own, and changing one leaves the other alone', async () => {
-    const user = await openDashboard();
+    let user = await openDashboard();
     const setTarget = async (button: string, amount: string) => {
       await user.click(screen.getByRole('button', { name: button }));
       await user.clear(screen.getByLabelText('Annual target (₹)'));
       await user.type(screen.getByLabelText('Annual target (₹)'), amount);
       await user.click(screen.getByRole('button', { name: 'Save target' }));
     };
-    const switchTo = (branch: string) =>
-      user.click(
-        within(screen.getByRole('group', { name: 'Show branch' })).getByRole('button', { name: branch }),
-      );
+    const switchTo = async (branch: Branch) => {
+      cleanup();
+      sessionStorage.clear();
+      user = await logIn('md', branch);
+    };
     const year = () => screen.getByRole('region', { name: /^This year/ });
     const achieved = () => within(year()).getByText('Achieved').nextElementSibling?.textContent;
 
-    // Both branches show a card each, one branch only its own
-    expect(screen.getAllByRole('button', { name: 'Set target' })).toHaveLength(2);
-    await switchTo('Coimbatore');
+    expect(screen.getAllByRole('button', { name: 'Set target' })).toHaveLength(1);
     await setTarget('Set target', '30,00,000');
     expect(year()).toHaveTextContent('₹30,00,000');
     const inCoimbatore = achieved();

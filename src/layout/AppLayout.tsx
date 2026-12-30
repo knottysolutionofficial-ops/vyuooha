@@ -1,10 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { Navigate, Outlet, useLocation, useOutletContext, useSearchParams } from 'react-router-dom';
+import { Navigate, Outlet, useLocation, useOutletContext } from 'react-router-dom';
 import { can, hasBranch, seesBothBranches } from '../auth/access';
 import { useAuth } from '../auth/AuthContext';
-import { withoutPages } from '../components/Paged';
 import type { BranchFilter } from '../types/lead';
-import { lastBranch, rememberBranch } from './chosenBranch';
+import { lastBranch } from './chosenBranch';
 import { Sidebar } from './Sidebar';
 import { TopBar } from './TopBar';
 
@@ -21,8 +20,6 @@ export function useLayout(): LayoutContext {
 /** The signed-in frame. Anyone not signed in goes to the login page. */
 export function AppLayout() {
   const { user } = useAuth();
-  const [chosenBranch, setChosenBranch] = useState(() => lastBranch(user?.userId));
-  const [, setParams] = useSearchParams();
   const [menuOpen, setMenuOpen] = useState(false);
   const menuButton = useRef<HTMLButtonElement>(null);
   const { pathname, state }: { pathname: string; state: unknown } = useLocation();
@@ -63,14 +60,9 @@ export function AppLayout() {
   if (!user) return <Navigate to="/login" replace />;
   if (!hasBranch(user)) return <Navigate to="/welcome" replace />;
 
-  // Admins and artists see only the entries of their branch
-  const canChoose = seesBothBranches(user.role);
-  const branch = canChoose ? chosenBranch : user.branch;
-  const changeBranch = (next: BranchFilter) => {
-    rememberBranch(user.userId, next);
-    setChosenBranch(next);
-    setParams(withoutPages, { replace: true });
-  };
+  // The MD and managers see the branch they chose after the login, admins and artists their own
+  const branch = seesBothBranches(user.role) ? lastBranch(user.userId) : user.branch;
+  if (!branch) return <Navigate to="/welcome" replace />;
 
   return (
     <div className="app">
@@ -79,7 +71,6 @@ export function AppLayout() {
       <div className="app-body" inert={menuOpen}>
         <TopBar
           branch={branch}
-          onBranchChange={canChoose ? changeBranch : undefined}
           showReminders={can(user, 'work')}
           menuOpen={menuOpen}
           onMenuOpen={() => setMenuOpen(true)}

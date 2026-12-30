@@ -51,14 +51,14 @@ describe('the Billing page', () => {
     await user.click(
       within(screen.getByRole('navigation', { name: 'Main' })).getByRole('link', { name: /^Billing and payments/ }),
     );
-    expect(screen.getByRole('button', { name: 'Balance due 6' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'Balance due 5' })).toHaveAttribute('aria-pressed', 'true');
     const take = screen.getAllByRole('link', { name: /^Take payment/ })[0] as HTMLElement;
     const name = (take.getAttribute('aria-label') ?? '').replace('Take payment: ', '');
     await user.click(take);
     await user.click(screen.getByRole('button', { name: 'Add payment' }));
     await user.click(screen.getByRole('button', { name: 'Save bill' }));
     await user.click(screen.getByRole('link', { name: 'Back' }));
-    expect(screen.getByRole('button', { name: 'Balance due 5' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Balance due 4' })).toBeInTheDocument();
 
     await user.click(screen.getByRole('link', { name: 'Payments received' }));
     await user.click(screen.getByRole('button', { name: 'Today' }));
@@ -75,6 +75,6 @@ describe('the Billing page', () => {
     await user.click(screen.getByRole('button', { name: /^Paid / }));
     expect(bills().getByRole('link', { name })).toBeInTheDocument();
     await user.clear(screen.getByLabelText('Search'));
-    expect(screen.getByRole('button', { name: 'Balance due 5' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'Balance due 4' })).toHaveAttribute('aria-pressed', 'true');
   });
 });

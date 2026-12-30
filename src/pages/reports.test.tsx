@@ -24,11 +24,11 @@ describe('reports', () => {
     await user.click(screen.getByRole('link', { name: 'Branch report' }));
     expect(
       within(screen.getByRole('table', { name: 'Enquiry value by source' })).getAllByText('Earlier'),
-    ).toHaveLength(4); // three executives and the total
+    ).toHaveLength(3); // the two executives of the branch and the total
 
     await user.click(screen.getByRole('link', { name: 'OTD delivery' }));
     const rows = within(screen.getByRole('table', { name: 'Days to convert by executive' })).getAllByRole('row');
-    expect(rows).toHaveLength(4); // the header and three executives
+    expect(rows).toHaveLength(3); // the header and two executives
     expect(screen.getByLabelText('Planned days')).toHaveValue(3);
     expect(screen.getByRole('table', { name: 'OTD delivery' })).toBeInTheDocument();
   });
