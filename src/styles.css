@@ -3179,6 +3179,15 @@ a.nav-item:not(.active):hover {
   background: var(--color-warm-soft);
   box-shadow: inset 0 0 0 1px var(--color-brand);
 }
+.clear-times {
+  justify-self: start;
+  margin-top: 27px; /* level with the inputs, below their labels */
+}
+@media (max-width: 640px) {
+  .clear-times {
+    margin-top: 0;
+  }
+}
 .clear-filters {
   align-self: end;
   justify-self: start;

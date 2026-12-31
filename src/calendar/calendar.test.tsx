@@ -98,6 +98,40 @@ describe('the appointment calendar', () => {
     }
   });
 
+  it('shows only the appointments between two times', async () => {
+    const user = await openDashboard();
+    await user.click(screen.getByRole('link', { name: /^Appointments(,|$)/ }));
+    await user.click(screen.getByRole('button', { name: 'Change the day: Manoj Prabhu' }));
+    const dialog = within(screen.getByRole('dialog'));
+    fireEvent.change(dialog.getByLabelText('Appointment time'), { target: { value: '16:00' } });
+    await user.click(dialog.getByRole('button', { name: 'Save day' }));
+
+    const set = (label: string, value: string) =>
+      fireEvent.change(screen.getByLabelText(label), { target: { value } });
+    const name = () => screen.queryByRole('link', { name: /^Manoj Prabhu/ });
+    set('From time', '16:00');
+    expect(name()).toBeInTheDocument();
+    set('To time', '15:00');
+    expect(screen.getByText('This is before the From time')).toBeInTheDocument();
+    set('From time', '10:00');
+    expect(name()).not.toBeInTheDocument();
+    expect(screen.getByText('No appointments at these times.')).toBeInTheDocument();
+
+    // Booking still offers customers who have no appointment yet
+    await user.click(screen.getByRole('button', { name: 'Book on this day' }));
+    expect(screen.getByRole('option', { name: /^Vimal N,/ })).toBeInTheDocument();
+    expect(screen.getByText(/Already booked on this day: .*Manoj Prabhu/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Go back' }));
+
+    await user.click(screen.getByRole('link', { name: /^Booked \d/ }));
+    expect(name()).not.toBeInTheDocument();
+    set('To time', '16:00');
+    expect(name()).toBeInTheDocument();
+    set('To time', '15:00');
+    await user.click(screen.getByRole('button', { name: 'Clear times' }));
+    expect(name()).toBeInTheDocument();
+  });
+
   it('does not book on a day that is over, and says so', async () => {
     const user = await openDashboard();
     await user.click(screen.getByRole('link', { name: /^Appointments(,|$)/ }));

@@ -1,6 +1,7 @@
 import { useSearchParams } from 'react-router-dom';
 import { BookingCalendar } from '../calendar/BookingCalendar';
 import { appointmentText } from '../calendar/appointments';
+import { TimeFilter, useTimeFilter } from '../calendar/TimeFilter';
 import { Card } from '../components/Card';
 import { DataTable, type Column } from '../components/DataTable';
 import { Paged } from '../components/Paged';
@@ -91,6 +92,7 @@ export function AppointmentsPage() {
   const { leads } = useLeads();
   const [params] = useSearchParams();
   const today = useToday();
+  const { matches } = useTimeFilter();
   const view = params.get('view');
   const current =
     view === 'booked' || view === 'completed' || view === 'cancelled' ? view : 'calendar';
@@ -122,13 +124,14 @@ export function AppointmentsPage() {
         current={current}
       />
 
+      {(current === 'calendar' || current === 'booked') && <TimeFilter />}
       {current === 'calendar' && <BookingCalendar leads={inBranch} />}
       {current === 'booked' && (
         <div className="board">
           {BOOKING_STAGES.map(({ stage, title }) => {
             // Nearest appointment first, then those without one
             const items = booked
-              .filter((lead) => bookingStage(lead, today) === stage)
+              .filter((lead) => bookingStage(lead, today) === stage && matches(lead))
               .sort((a, b) =>
                 (a.appointmentDate ?? '9999').localeCompare(b.appointmentDate ?? '9999'),
               );

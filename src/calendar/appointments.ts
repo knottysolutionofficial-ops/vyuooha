@@ -22,6 +22,14 @@ export function appointmentsByDay(leads: readonly Lead[]): Map<IsoDate, Lead[]> 
   return days;
 }
 
+/** Whether the appointment is between two times, both included. An empty end is open. Without a time
+    on the appointment, it only matches when no time is asked for. */
+export function isWithinTimes({ appointmentTime }: Lead, from: string, to: string): boolean {
+  if (!from && !to) return true;
+  if (!appointmentTime) return false;
+  return (!from || appointmentTime >= from) && (!to || appointmentTime <= to);
+}
+
 /** Advance paid, but nobody has fixed the day. */
 export const withoutDay = (leads: readonly Lead[]) =>
   leads.filter(

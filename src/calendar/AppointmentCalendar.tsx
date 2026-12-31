@@ -17,6 +17,8 @@ const NAMES = 3;
 
 interface AppointmentCalendarProps {
   leads: readonly Lead[];
+  /** Shown when the chosen day has no one. */
+  emptyMessage?: string | undefined;
   /** The customer's name, linked for those who may open the lead. */
   renderName: (lead: Lead) => ReactNode;
   /** Buttons for one appointment. */
@@ -30,6 +32,7 @@ interface AppointmentCalendarProps {
 /** The month with everyone's appointments, and the chosen day's customers beside it. */
 export function AppointmentCalendar({
   leads,
+  emptyMessage = 'No appointments on this day.',
   renderName,
   renderActions,
   dayAction,
@@ -170,7 +173,7 @@ export function AppointmentCalendar({
               This day is over. To book, click today or a later date.
             </p>
           )}
-          {chosen.length === 0 ? <p className="empty">No appointments on this day.</p> : list(chosen)}
+          {chosen.length === 0 ? <p className="empty">{emptyMessage}</p> : list(chosen)}
         </Card>
         {missed.length > 0 && (
           <Card title="Missed appointments" description={`${missed.length} waiting`}>
