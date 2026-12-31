@@ -80,6 +80,11 @@ export const FIRST_RULES: AttendanceRules = {
   staffSeeSalary: true,
 };
 
+/** Temporary: a second place where login works, for testing away from the studio. Remove it after. */
+export const EXTRA_PLACES: Partial<Record<Branch, Point>> = {
+  Coimbatore: { lat: 11.056847, lng: 76.959961 },
+};
+
 /** Only the MD has no attendance. */
 export const hasAttendance = (role: Role) => role !== 'MD';
 /** Artists are paid for longer days. */

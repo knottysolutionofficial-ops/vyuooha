@@ -92,12 +92,12 @@ describe('salary', () => {
 
 /** Made-up places, 111 metres apart for each 0.001 of latitude. */
 const OFFICE = { lat: 11, lng: 77 };
-const standAt = (lat: number, accuracy = 20) =>
+const standAt = (lat: number, accuracy = 20, lng = 77) =>
   Object.defineProperty(navigator, 'geolocation', {
     configurable: true,
     value: {
       watchPosition: (ok: (at: unknown) => void) => {
-        ok({ coords: { latitude: lat, longitude: 77, accuracy } });
+        ok({ coords: { latitude: lat, longitude: lng, accuracy } });
         return 1;
       },
       clearWatch: () => undefined,
@@ -124,6 +124,15 @@ describe('the office check', () => {
     const vague = checkOffice(rules, 'Coimbatore');
     await vi.advanceTimersByTimeAsync(12_000);
     expect(await vague).toEqual({ problem: expect.stringContaining('not exact') });
+  });
+
+  it('also accepts the extra Coimbatore place, for that branch only', async () => {
+    standAt(11.056847, 20, 76.959961);
+    expect(await checkOffice(FIRST_RULES, 'Coimbatore')).toEqual({ branch: 'Coimbatore' });
+    const both = { ...FIRST_RULES, offices: { ...FIRST_RULES.offices, Ramanathapuram: { lat: 9.37, lng: 78.83 } } };
+    expect(await checkOffice(both, 'Ramanathapuram')).toEqual({ problem: expect.stringContaining('km') });
+    standAt(11.023047, 20, 76.978371);
+    expect(await checkOffice(FIRST_RULES, 'Coimbatore')).toEqual({ branch: 'Coimbatore' });
   });
 
   it('allows for how exact the position is, up to 100 metres', async () => {

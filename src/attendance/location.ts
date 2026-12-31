@@ -1,5 +1,5 @@
 import { BRANCHES, type Branch, type BranchFilter } from '../types/lead';
-import type { AttendanceRules, Point } from './attendance';
+import { EXTRA_PLACES, type AttendanceRules, type Point } from './attendance';
 
 /** A position vaguer than this could be anywhere in the area, so it proves nothing. In metres. */
 const VAGUEST = 200;
@@ -88,21 +88,26 @@ export async function checkOffice(
   if (known.length === 0) {
     return { problem: 'The office location is not set yet. Ask the manager to set it in Staff attendance, Settings.' };
   }
-  const nearestTo = (here: Point) =>
-    known
+  const extra = known.flatMap(({ branch: item }) => {
+    const point = EXTRA_PLACES[item];
+    return point ? [{ branch: item, point }] : [];
+  });
+  const nearestTo = (here: Point, places = known) =>
+    places
       .map((item) => ({ branch: item.branch, away: distance(here, item.point) }))
       .reduce((a, b) => (b.away < a.away ? b : a));
   /** The device is somewhere in a circle around its position, so that circle has to reach the radius. */
   const isInside = (here: Position) =>
     here.accuracy <= VAGUEST &&
-    nearestTo(here).away <= radius + Math.min(here.accuracy, MOST_MARGIN);
+    nearestTo(here, [...known, ...extra]).away <= radius + Math.min(here.accuracy, MOST_MARGIN);
   const here = await currentPosition(isInside);
   if (typeof here === 'string') return { problem: PROBLEMS[here] };
   if (here.accuracy > VAGUEST) {
     return { problem: 'Your location is not exact enough. Turn on GPS or use your phone, then try again.' };
   }
+  if (isInside(here)) return { branch: nearestTo(here, [...known, ...extra]).branch };
+  // The message is about the office, not the extra place
   const nearest = nearestTo(here);
-  if (isInside(here)) return { branch: nearest.branch };
   const away =
     nearest.away < 1000
       ? `${Math.round(nearest.away)} metres`
