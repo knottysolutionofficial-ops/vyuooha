@@ -62,6 +62,7 @@ export interface AttendanceRules {
   /** Metres from the office where a login still counts */
   radius: number;
   offices: Record<Branch, Point | null>;
+  /** Only their own, on My attendance */
   staffSeeSalary: boolean;
 }
 
@@ -73,7 +74,7 @@ export const FIRST_RULES: AttendanceRules = {
   radius: 150,
   // Built in, so every browser knows it without anyone typing it on the Settings page
   offices: { Coimbatore: { lat: 11.0231, lng: 76.9776 }, Ramanathapuram: null },
-  staffSeeSalary: false,
+  staffSeeSalary: true,
 };
 
 /** Only the MD has no attendance. */

@@ -3194,3 +3194,9 @@ a.nav-item:not(.active):hover {
     display: none;
   }
 }
+
+/* Under the salary on My attendance */
+.salary-note {
+  margin-top: 16px;
+  font-size: 13px;
+}

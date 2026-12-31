@@ -38,8 +38,8 @@ const TABS = [
   { view: 'settings', label: 'Settings' },
 ] as const;
 
-/** For the manager and MD: who is at work, the month with the salaries, and the rules. A manager does
-    not see their own salary or another manager's: the MD looks after those. */
+/** For the manager and MD: who is at work, the month with the salaries, and the rules. A manager is
+    not listed here and cannot change their own salary or another manager's: the MD looks after those. */
 export function AttendancePage() {
   const me = useSignedInUser();
   const { branch, place } = useLayout();

@@ -1,4 +1,5 @@
 import { Button } from '../components/Button';
+import { Card } from '../components/Card';
 import { ReportTable, type ReportColumn } from '../reports/ReportTable';
 import type { User } from '../types/user';
 import { formatDate, formatTime } from '../utils/dates';
@@ -54,8 +55,10 @@ export function MonthReport({ person, month, today, showSalary, onEdit }: MonthR
     { label: 'Week off', value: totals.weekOffs },
     { label: 'Leave', value: totals.leave },
     ...(overtime ? [{ label: 'Overtime', value: formatMinutes(totals.overtime) }] : []),
-    ...(pay ? [{ label: 'Salary so far', value: formatRupees(pay.payable) }] : []),
+    // Their own page has a card with every part of it
+    ...(pay && onEdit ? [{ label: 'Salary so far', value: formatRupees(pay.payable) }] : []),
   ];
+  const soFar = month.key === today.slice(0, 7);
   const columns: ReportColumn<DayResult>[] = [
     { header: 'Date', value: (day) => day.date, render: (day) => formatDate(day.date) },
     { header: 'Day', value: (day) => day.weekday },
@@ -114,6 +117,42 @@ export function MonthReport({ person, month, today, showSalary, onEdit }: MonthR
           </div>
         ))}
       </dl>
+      {showSalary && !onEdit && (
+        <Card title={`My salary, ${month.name}`} description="Only you and the management see this">
+          {pay ? (
+            <>
+              <dl className="facts">
+                <div>
+                  <dt>Salary a month</dt>
+                  <dd>{formatRupees(pay.salary)}</dd>
+                </div>
+                <div>
+                  <dt>Cut for leave</dt>
+                  <dd>{formatRupees(pay.leaveCut)}</dd>
+                </div>
+                {overtime && (
+                  <div>
+                    <dt>Overtime pay</dt>
+                    <dd>{formatRupees(pay.overtimePay)}</dd>
+                  </div>
+                )}
+                <div>
+                  <dt>{soFar ? 'Earned so far' : 'Salary for the month'}</dt>
+                  <dd>
+                    <strong>{formatRupees(pay.payable)}</strong>
+                  </dd>
+                </div>
+              </dl>
+              <p className="muted salary-note">
+                {soFar ? 'Counted up to today. ' : ''}One day is the salary divided by the days in the
+                month. Days present and week offs are paid, leave is not.
+              </p>
+            </>
+          ) : (
+            <p className="empty">Your salary is not set yet. Ask the manager.</p>
+          )}
+        </Card>
+      )}
       {!mine && (
         <p className="muted">
           Leave and week offs are counted once the manager sets the week off in Staff attendance, Settings.

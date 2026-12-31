@@ -140,7 +140,7 @@ describe('marking attendance', () => {
     expect(screen.getByLabelText(/^Allowed distance/)).toHaveValue('200');
   });
 
-  it('is set up by the manager, works only at the office, and shows staff no salary until allowed', async () => {
+  it('is set up by the manager, works only at the office, and shows staff only their own salary', async () => {
     const user = await logIn('manager');
     await user.click(screen.getByRole('link', { name: 'Staff attendance' }));
     await user.click(screen.getByRole('link', { name: 'Settings' }));
@@ -165,7 +165,9 @@ describe('marking attendance', () => {
     expect(await screen.findByText(/^Working since/)).toBeInTheDocument();
     await artistUser.click(screen.getByRole('link', { name: 'My attendance' }));
     expect(screen.getByText('Present')).toBeInTheDocument();
-    expect(document.querySelector('main')).not.toHaveTextContent('₹');
+    const salary = within(screen.getByRole('region', { name: /^My salary, / }));
+    expect(salary.getByText('₹31,000')).toBeInTheDocument();
+    expect(salary.getByText('Overtime pay')).toBeInTheDocument();
     // Another tab or a new visit finds the login again, and the logout needs the office too
     standAt(11.05);
     await artistUser.click(screen.getByRole('button', { name: 'Mark logout' }));
@@ -174,6 +176,30 @@ describe('marking attendance', () => {
     await artistUser.click(screen.getByRole('button', { name: 'Mark logout' }));
     expect(await screen.findByText(/at the studio\. If a time is wrong/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Mark/ })).not.toBeInTheDocument();
+
+    // Someone else sees nothing of it
+    cleanup();
+    sessionStorage.clear();
+    const other = await logIn('pranav');
+    await other.click(screen.getByRole('link', { name: 'My attendance' }));
+    expect(screen.getByText('Your salary is not set yet. Ask the manager.')).toBeInTheDocument();
+    expect(document.querySelector('main')).not.toHaveTextContent('₹');
+  });
+
+  it('hides the salary from staff when the manager switches it off', async () => {
+    const user = await logIn('manager');
+    await user.click(screen.getByRole('link', { name: 'Staff attendance' }));
+    await user.click(screen.getByRole('link', { name: 'Settings' }));
+    const allowed = screen.getByLabelText('Staff can see their own salary');
+    expect(allowed).toBeChecked();
+    await user.click(allowed);
+    await user.type(screen.getByLabelText('Ramanathapuram office location'), '9, 78');
+    await user.click(screen.getByRole('button', { name: 'Save settings' }));
+    cleanup();
+    sessionStorage.clear();
+    const artistUser = await logIn('vetri');
+    await artistUser.click(screen.getByRole('link', { name: 'My attendance' }));
+    expect(screen.queryByRole('region', { name: /^My salary/ })).not.toBeInTheDocument();
   });
 
   it('lets the manager correct a day, and the MD see the manager too', async () => {
