@@ -1,5 +1,5 @@
 import { cleanup, screen, within } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { logIn } from '../test/app';
 import { toIsoDate } from '../utils/dates';
 import {
@@ -96,11 +96,15 @@ const standAt = (lat: number, accuracy = 20) =>
   Object.defineProperty(navigator, 'geolocation', {
     configurable: true,
     value: {
-      getCurrentPosition: (ok: (at: unknown) => void) =>
-        ok({ coords: { latitude: lat, longitude: 77, accuracy } }),
+      watchPosition: (ok: (at: unknown) => void) => {
+        ok({ coords: { latitude: lat, longitude: 77, accuracy } });
+        return 1;
+      },
+      clearWatch: () => undefined,
     },
   });
 afterEach(() => {
+  vi.useRealTimers();
   Reflect.deleteProperty(navigator, 'geolocation');
 });
 
@@ -115,8 +119,46 @@ describe('the office check', () => {
     expect(await checkOffice(rules, 'Ramanathapuram')).toEqual({ problem: expect.stringContaining('not set') });
     standAt(11.02);
     expect(await checkOffice(rules, 'Coimbatore')).toEqual({ problem: expect.stringContaining('2.2 km') });
+    vi.useFakeTimers();
     standAt(11, 900);
-    expect(await checkOffice(rules, 'Coimbatore')).toEqual({ problem: expect.stringContaining('not exact') });
+    const vague = checkOffice(rules, 'Coimbatore');
+    await vi.advanceTimersByTimeAsync(12_000);
+    expect(await vague).toEqual({ problem: expect.stringContaining('not exact') });
+  });
+
+  it('allows for how exact the position is, up to 100 metres', async () => {
+    vi.useFakeTimers();
+    const check = async (lat: number, accuracy: number) => {
+      standAt(lat, accuracy);
+      const result = checkOffice(rules, 'Coimbatore');
+      await vi.advanceTimersByTimeAsync(12_000);
+      return result;
+    };
+    // 200 metres away, with a radius of 150
+    expect(await check(11.0018, 60)).toEqual({ branch: 'Coimbatore' });
+    expect(await check(11.0018, 20)).toEqual({ problem: expect.stringContaining('200 metres') });
+    // 289 metres away: the circle reaches, but it is too vague to count in full
+    expect(await check(11.0026, 180)).toEqual({ problem: expect.stringContaining('within 150 metres') });
+  });
+
+  it('waits for a better position when the first one is far off', async () => {
+    let send: (lat: number, accuracy: number) => void = () => undefined;
+    const clearWatch = vi.fn();
+    Object.defineProperty(navigator, 'geolocation', {
+      configurable: true,
+      value: {
+        watchPosition: (ok: (at: unknown) => void) => {
+          send = (latitude, accuracy) => ok({ coords: { latitude, longitude: 77, accuracy } });
+          return 7;
+        },
+        clearWatch,
+      },
+    });
+    const result = checkOffice(rules, 'Coimbatore');
+    send(11.02, 1500);
+    send(11.0005, 40);
+    expect(await result).toEqual({ branch: 'Coimbatore' });
+    expect(clearWatch).toHaveBeenCalledWith(7);
   });
 
   it('reads a place copied from Google Maps', () => {
@@ -127,17 +169,20 @@ describe('the office check', () => {
 });
 
 describe('marking attendance', () => {
-  it('knows the Coimbatore office in every browser, also where it was saved as blank', async () => {
+  it.each([
+    ['blank', null],
+    ['the place built in before', { lat: 11.0231, lng: 76.9776 }],
+  ])('knows the Coimbatore office in every browser, also where it was saved as %s', async (_, saved) => {
     localStorage.setItem(
       'vyuooha-crm-attendance-v1',
-      JSON.stringify({ rules: { ...FIRST_RULES, radius: 200, offices: { Coimbatore: null, Ramanathapuram: OFFICE } } }),
+      JSON.stringify({ rules: { ...FIRST_RULES, radius: 200, offices: { Coimbatore: saved, Ramanathapuram: OFFICE } } }),
     );
     const user = await logIn('manager');
     await user.click(screen.getByRole('link', { name: 'Staff attendance' }));
     await user.click(screen.getByRole('link', { name: 'Settings' }));
-    expect(screen.getByLabelText('Coimbatore office location')).toHaveValue('11.0231, 76.9776');
+    expect(screen.getByLabelText('Coimbatore office location')).toHaveValue('11.023047, 76.978371');
     expect(screen.getByLabelText('Ramanathapuram office location')).toHaveValue('11, 77');
-    expect(screen.getByLabelText(/^Allowed distance/)).toHaveValue('200');
+    expect(screen.getByLabelText(/^Radius around the office/)).toHaveValue('200');
   });
 
   it('is set up by the manager, works only at the office, and shows staff only their own salary', async () => {

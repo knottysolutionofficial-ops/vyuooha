@@ -1,7 +1,8 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { BRANCHES, type IsoDate } from '../types/lead';
+import { BRANCHES, type Branch, type IsoDate } from '../types/lead';
 import {
   FIRST_RULES,
+  OLD_COIMBATORE,
   type AttendanceDay,
   type AttendanceRules,
   type StaffTerms,
@@ -28,9 +29,14 @@ const AttendanceContext = createContext<AttendanceValue | null>(null);
 function readSaved(): Saved {
   const saved = localStorage.getItem(STORAGE_KEY);
   const data = saved ? (JSON.parse(saved) as Partial<Saved>) : {};
-  // An office saved as blank uses the built-in place
+  // An office saved as blank, or with the place built in before, uses the built-in place
+  const savedOffice = (branch: Branch) => {
+    const point = data.rules?.offices?.[branch];
+    const isOld = point?.lat === OLD_COIMBATORE.lat && point.lng === OLD_COIMBATORE.lng;
+    return isOld ? null : point;
+  };
   const offices = Object.fromEntries(
-    BRANCHES.map((branch) => [branch, data.rules?.offices?.[branch] ?? FIRST_RULES.offices[branch]]),
+    BRANCHES.map((branch) => [branch, savedOffice(branch) ?? FIRST_RULES.offices[branch]]),
   ) as AttendanceRules['offices'];
   return {
     days: data.days ?? [],

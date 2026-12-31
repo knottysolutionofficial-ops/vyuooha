@@ -66,6 +66,9 @@ export interface AttendanceRules {
   staffSeeSalary: boolean;
 }
 
+/** Built in before, but it is the hospital opposite the studio. */
+export const OLD_COIMBATORE: Point = { lat: 11.0231, lng: 76.9776 };
+
 export const FIRST_RULES: AttendanceRules = {
   hours: 9,
   breakHours: 1,
@@ -73,7 +76,7 @@ export const FIRST_RULES: AttendanceRules = {
   overtimeRate: 1,
   radius: 150,
   // Built in, so every browser knows it without anyone typing it on the Settings page
-  offices: { Coimbatore: { lat: 11.0231, lng: 76.9776 }, Ramanathapuram: null },
+  offices: { Coimbatore: { lat: 11.023047, lng: 76.978371 }, Ramanathapuram: null },
   staffSeeSalary: true,
 };
 

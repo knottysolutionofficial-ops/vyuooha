@@ -14,7 +14,7 @@ const NUMBERS = [
   { key: 'breakHours', label: 'Break (hours)', min: 0, max: 5 },
   { key: 'weekOffs', label: 'Week offs in a month', min: 0, max: 10 },
   { key: 'overtimeRate', label: 'Overtime pay (times normal)', min: 0, max: 5 },
-  { key: 'radius', label: 'Allowed distance (metres)', min: 20, max: 1000 },
+  { key: 'radius', label: 'Radius around the office (metres)', min: 20, max: 1000 },
 ] as const satisfies readonly { key: keyof AttendanceRules; label: string; min: number; max: number }[];
 
 /** The working hours, and where the offices are. */

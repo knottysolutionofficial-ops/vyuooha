@@ -3,21 +3,51 @@ import type { AttendanceRules, Point } from './attendance';
 
 /** A position vaguer than this could be anywhere in the area, so it proves nothing. In metres. */
 const VAGUEST = 200;
+/** As exact as a phone gets. Waiting longer would not change the answer. In metres. */
+const EXACT = 20;
+/** The most a vague position may add to the radius, so nobody can log in from far away. In metres. */
+const MOST_MARGIN = 100;
+/** How long to wait for a better position after the first one. */
+const IMPROVE_MS = 12_000;
 
 export type Position = Point & { accuracy: number };
 export type LocationProblem = 'unsupported' | 'denied' | 'unavailable';
 
-/** Asks the device where it is, now and not from memory. */
-export function currentPosition(): Promise<Position | LocationProblem> {
+/** Asks the device where it is, now and not from memory. The first answer of a phone is often far off
+    and gets better within seconds, so this waits for one that is enough, or takes the best it got. */
+export function currentPosition(
+  enough: (here: Position) => boolean = () => false,
+): Promise<Position | LocationProblem> {
   if (!('geolocation' in navigator)) return Promise.resolve('unsupported');
-  return new Promise((resolve) =>
-    navigator.geolocation.getCurrentPosition(
-      ({ coords }) =>
-        resolve({ lat: coords.latitude, lng: coords.longitude, accuracy: coords.accuracy }),
-      ({ code }) => resolve(code === 1 ? 'denied' : 'unavailable'),
+  return new Promise((resolve) => {
+    let best: Position | null = null;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let watch: number | undefined;
+    let finished = false;
+    const finish = (result: Position | LocationProblem) => {
+      finished = true;
+      clearTimeout(timer);
+      if (watch !== undefined) navigator.geolocation.clearWatch(watch);
+      resolve(result);
+    };
+    watch = navigator.geolocation.watchPosition(
+      ({ coords }) => {
+        if (finished) return;
+        const here = { lat: coords.latitude, lng: coords.longitude, accuracy: coords.accuracy };
+        if (!best || here.accuracy < best.accuracy) best = here;
+        if (here.accuracy <= EXACT || enough(here)) finish(here);
+        // Starts with the first position, so the time to allow location does not count
+        else timer ??= setTimeout(() => best && finish(best), IMPROVE_MS);
+      },
+      ({ code }) => {
+        if (finished) return;
+        if (code === 1) finish('denied');
+        else if (!best) finish('unavailable');
+      },
       { enableHighAccuracy: true, timeout: 20_000, maximumAge: 0 },
-    ),
-  );
+    );
+    if (finished) navigator.geolocation.clearWatch(watch);
+  });
 }
 
 /** Metres between two places. */
@@ -58,18 +88,24 @@ export async function checkOffice(
   if (known.length === 0) {
     return { problem: 'The office location is not set yet. Ask the manager to set it in Staff attendance, Settings.' };
   }
-  const here = await currentPosition();
+  const nearestTo = (here: Point) =>
+    known
+      .map((item) => ({ branch: item.branch, away: distance(here, item.point) }))
+      .reduce((a, b) => (b.away < a.away ? b : a));
+  /** The device is somewhere in a circle around its position, so that circle has to reach the radius. */
+  const isInside = (here: Position) =>
+    here.accuracy <= VAGUEST &&
+    nearestTo(here).away <= radius + Math.min(here.accuracy, MOST_MARGIN);
+  const here = await currentPosition(isInside);
   if (typeof here === 'string') return { problem: PROBLEMS[here] };
   if (here.accuracy > VAGUEST) {
     return { problem: 'Your location is not exact enough. Turn on GPS or use your phone, then try again.' };
   }
-  const nearest = known
-    .map((item) => ({ branch: item.branch, away: distance(here, item.point) }))
-    .reduce((a, b) => (b.away < a.away ? b : a));
-  if (nearest.away <= radius) return { branch: nearest.branch };
+  const nearest = nearestTo(here);
+  if (isInside(here)) return { branch: nearest.branch };
   const away =
     nearest.away < 1000
       ? `${Math.round(nearest.away)} metres`
       : `${Number((nearest.away / 1000).toFixed(1))} km`;
-  return { problem: `You are ${away} from the ${nearest.branch} office. This works only at the office.` };
+  return { problem: `You are ${away} from the ${nearest.branch} office. This works only within ${radius} metres of it.` };
 }
