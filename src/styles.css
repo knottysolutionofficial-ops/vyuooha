@@ -3154,7 +3154,7 @@ a.nav-item:not(.active):hover {
 /* When to call: the filter buttons above the list */
 .when-filter {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
 }
 .when-filter a {
@@ -3184,8 +3184,9 @@ a.nav-item:not(.active):hover {
   justify-self: start;
 }
 @media (max-width: 640px) {
-  .when-filter {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  .when-filter a {
+    gap: 4px;
+    padding: 0 10px;
   }
 }
 @media print {

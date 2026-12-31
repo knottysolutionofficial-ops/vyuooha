@@ -43,6 +43,7 @@ describe('admins and the follow-up record', () => {
     const user = await logIn('admin1');
     await user.click(screen.getByRole('link', { name: /^Follow-ups,/ }));
     expect(screen.queryByLabelText('Executive')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('link', { name: /^Today \d/ }));
     await user.click(screen.getByRole('button', { name: 'Log call with Vimal N' }));
     await user.click(screen.getByRole('radio', { name: 'No answer' }));
     await user.type(screen.getByLabelText('Note'), 'Rang twice');
@@ -90,6 +91,7 @@ describe('the follow-up lists and calendar', () => {
     expect(screen.getByRole('link', { name: 'Today 0' })).toBeInTheDocument();
     await user.selectOptions(screen.getByLabelText('Service'), '');
 
+    await user.click(screen.getByRole('link', { name: /^Today \d/ }));
     await user.click(screen.getByRole('button', { name: 'Log call with Vimal N' }));
     await user.click(screen.getByRole('radio', { name: 'Call again' }));
     await user.click(screen.getByRole('button', { name: 'Save call' }));
@@ -115,7 +117,7 @@ describe('who sees what on Follow-ups', () => {
     const user = await logIn('md');
     await user.click(screen.getByRole('link', { name: /^Follow-ups,/ }));
     const team = within(screen.getByRole('table', { name: 'Follow-ups by executive' }));
-    const count = () => screen.getByRole('link', { name: /^Call now/ }).textContent;
+    const count = () => screen.getByRole('link', { name: /^Overdue/ }).textContent;
     const before = count();
     await user.click(team.getByRole('button', { name: 'Show only Executive Coimbatore SPL' }));
     expect(screen.getByLabelText('Executive')).toHaveValue('Executive Coimbatore SPL');
@@ -127,7 +129,7 @@ describe('who sees what on Follow-ups', () => {
     expect(screen.queryByRole('button', { name: 'Clear filters' })).not.toBeInTheDocument();
   });
 
-  it('gives an admin only the calls, also from an old No date or All address', async () => {
+  it('gives an admin only the calls, starting with the late ones, also from an old No date or All address', async () => {
     const user = await logIn('admin1');
     await user.click(screen.getByRole('link', { name: /^Follow-ups,/ }));
     expect(screen.queryByRole('table', { name: 'Follow-ups by executive' })).not.toBeInTheDocument();
@@ -135,7 +137,7 @@ describe('who sees what on Follow-ups', () => {
     for (const view of ['all', 'no-date']) {
       cleanup();
       open(`/follow-ups?view=${view}`);
-      expect(screen.getByRole('link', { name: /^Call now/ })).toHaveAttribute('aria-current', 'page');
+      expect(screen.getByRole('link', { name: /^Overdue/ })).toHaveAttribute('aria-current', 'page');
     }
   });
 });

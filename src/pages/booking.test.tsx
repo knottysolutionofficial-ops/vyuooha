@@ -14,6 +14,7 @@ describe('booking an appointment', () => {
   it('needs an advance when a call ends in a booking', async () => {
     const user = await openDashboard();
     await user.click(screen.getByRole('link', { name: /^Follow-ups,/ }));
+    await user.click(screen.getByRole('link', { name: /^Today \d/ }));
     await user.click(screen.getByRole('button', { name: 'Log call with Vimal N' }));
     await user.click(screen.getByRole('radio', { name: 'Booked' }));
     await user.type(screen.getByLabelText('Note'), 'Wants a mandala');

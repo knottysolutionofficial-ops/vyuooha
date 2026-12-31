@@ -31,11 +31,8 @@ import { daysBetween, formatDate } from '../utils/dates';
 import { filterByBranch } from '../utils/leads';
 import { useToday } from '../utils/useToday';
 
-/** due is everything to call now: overdue and today together. */
-type CallList = 'due' | FollowUpView;
-
-const CALL_LISTS: readonly { view: CallList; label: string; empty: string }[] = [
-  { view: 'due', label: 'Call now', empty: 'All done. Nobody is left to call today.' },
+/** Every open lead is in exactly one of these. */
+const CALL_LISTS: readonly { view: FollowUpView; label: string; empty: string }[] = [
   { view: 'overdue', label: 'Overdue', empty: 'Nothing is overdue.' },
   { view: 'today', label: 'Today', empty: 'No follow-ups left for today.' },
   { view: 'upcoming', label: 'Upcoming', empty: 'No upcoming follow-ups.' },
@@ -115,18 +112,17 @@ export function FollowUpsPage() {
     .filter(Boolean)
     .sort();
   const filtered = Boolean(search || service.value || executive.value);
-  const isIn = (view: CallList, lead: Lead) => {
-    const found = followUpView(lead, today);
-    return view === 'due' ? found === 'overdue' || found === 'today' : found === view;
-  };
-  const inView = (view: CallList) => inBranch.filter((lead) => isIn(view, lead));
-  const current = CALL_LISTS.find(({ view }) => view === asked) ?? CALL_LISTS[0]!;
+  const isIn = (view: FollowUpView, lead: Lead) => followUpView(lead, today) === view;
+  const inView = (view: FollowUpView) => inBranch.filter((lead) => isIn(view, lead));
+  // Late calls come first. Filters do not count here, so typing in one never switches the list
+  const anyLate = allInBranch.some((lead) => isIn('overdue', lead));
+  const current = CALL_LISTS.find(({ view }) => view === asked) ?? CALL_LISTS[anyLate ? 0 : 1]!;
   const clearFilters = () => {
     setSearch('');
     setMany({ service: '', executive: '', date: '' });
   };
   const team = [...new Set([...admins, ...allInBranch.map((lead) => lead.executive)])].filter(Boolean).sort();
-  const countFor = (name: string, view: CallList) =>
+  const countFor = (name: string, view: FollowUpView) =>
     matching.filter((lead) => lead.executive === name && isIn(view, lead)).length;
   const callsToday = recordLines(matching).filter(
     ({ record }) => record.call && !record.undone && recordDay(record) === today,
@@ -213,14 +209,14 @@ export function FollowUpsPage() {
       <ViewTabs
         label="Follow-up lists"
         tabs={[
-          { view: 'due', label: 'To call' },
+          { view: 'to-call', label: 'To call' },
           { view: 'calendar', label: 'Calendar' },
           ...(oversees
             ? [{ view: 'all' as const, label: 'All follow-ups', count: items.length }]
             : []),
           { view: 'record', label: 'Call record' },
         ]}
-        current={history ?? 'due'}
+        current={history ?? 'to-call'}
       />
       <div className="form-grid filters follow-up-filters">
         <TextField

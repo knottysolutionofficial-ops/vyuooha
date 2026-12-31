@@ -11,10 +11,11 @@ describe('follow-ups', () => {
   it('logs a call, moves the lead on, and can undo it', async () => {
     const user = await openDashboard();
     await go(user, /Follow-ups/);
-    expect(screen.getByRole('link', { name: 'Call now 5' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('link', { name: 'Overdue 2' })).toHaveAttribute('aria-current', 'page');
     expect(screen.getByRole('link', { name: 'Today 3' })).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: /^No date/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /^(No date|Call now)/ })).not.toBeInTheDocument();
 
+    await user.click(screen.getByRole('link', { name: /^Today \d/ }));
     await user.click(screen.getByRole('button', { name: 'Log call with Vimal N' }));
     await user.click(screen.getByRole('button', { name: 'Save call' }));
     expect(screen.getByText('Choose what happened')).toBeInTheDocument();
@@ -31,6 +32,7 @@ describe('follow-ups', () => {
   it('drops a lead that is not interested from every list and cancels its booking', async () => {
     const user = await openDashboard();
     await go(user, /Follow-ups/);
+    await user.click(screen.getByRole('link', { name: /^Today \d/ }));
     await user.click(screen.getByRole('button', { name: 'Log call with Vimal N' }));
     await user.click(screen.getByRole('radio', { name: 'Not interested' }));
     expect(screen.queryByLabelText('Next follow-up date')).not.toBeInTheDocument();
