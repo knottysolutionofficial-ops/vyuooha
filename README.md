@@ -84,3 +84,11 @@ the file and `src/backup/schedule.ts` decides when.
 Cloudflare builds and publishes every push to `main`. Build command `npm run build`, deploy command
 `npx wrangler deploy`; `wrangler.jsonc` holds the rest. Until there is a backend the site is a demo:
 anyone with the address can log in, so enter no real customer details.
+
+## Installing on a phone
+
+`public/manifest.webmanifest` lets phones install the site as an app. It needs the https address and an internet
+connection to open.
+
+- Android: open the address in Chrome, then the menu, Add to Home screen, Install
+- iPhone: open the address in Safari, then Share, Add to Home Screen
