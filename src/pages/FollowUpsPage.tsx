@@ -9,9 +9,10 @@ import { TextField } from '../components/TextField';
 import { ViewTabs } from '../components/ViewTabs';
 import { seesBothBranches } from '../auth/access';
 import { useSignedInUser } from '../auth/AuthContext';
+import { adminsIn, useUsers } from '../auth/UsersContext';
 import { matchesSearch } from '../clients/people';
 import { useLayout } from '../layout/AppLayout';
-import { followUpItems, recordLines, type FollowUpItem } from '../leads/callLog';
+import { followUpItems, recordDay, recordLines, type FollowUpItem } from '../leads/callLog';
 import { CallRecordList } from '../leads/CallRecordList';
 import { FollowUpCalendar, TONES } from '../leads/FollowUpCalendar';
 import { ContactCell, CustomerCell, serviceText, StatusCell } from '../leads/LeadCells';
@@ -25,16 +26,19 @@ import {
   lastRemark,
   type FollowUpView,
 } from '../leads/workflow';
-import { SERVICES, type Lead } from '../types/lead';
+import { BRANCHES, SERVICES, type Lead } from '../types/lead';
 import { daysBetween, formatDate } from '../utils/dates';
 import { filterByBranch } from '../utils/leads';
 import { useToday } from '../utils/useToday';
 
-const VIEWS: readonly { view: FollowUpView; label: string; empty: string }[] = [
+/** due is everything to call now: overdue and today together. */
+type CallList = 'due' | FollowUpView;
+
+const CALL_LISTS: readonly { view: CallList; label: string; empty: string }[] = [
+  { view: 'due', label: 'Call now', empty: 'All done. Nobody is left to call today.' },
   { view: 'overdue', label: 'Overdue', empty: 'Nothing is overdue.' },
   { view: 'today', label: 'Today', empty: 'No follow-ups left for today.' },
   { view: 'upcoming', label: 'Upcoming', empty: 'No upcoming follow-ups.' },
-  { view: 'no-date', label: 'No date', empty: 'Every open lead has a follow-up date.' },
 ];
 
 /** One row for each follow-up date, also the ones already called. */
@@ -58,7 +62,10 @@ const ALL_COLUMNS: readonly Column<FollowUpItem>[] = [
 export function FollowUpsPage() {
   const { branch, place } = useLayout();
   const { leads } = useLeads();
+  const { users } = useUsers();
   const me = useSignedInUser();
+  /** The MD and managers follow the whole team. An admin gets only what is needed to make the calls. */
+  const oversees = seesBothBranches(me.role);
   const [params, setParams] = useSearchParams();
   // Not kept in the address, because it can be an Aadhaar number
   const [search, setSearch] = useState('');
@@ -87,7 +94,7 @@ export function FollowUpsPage() {
     (lead) => !executive.value || lead.executive === executive.value,
   );
   const asked = params.get('view');
-  const history = asked === 'all' || asked === 'calendar' || asked === 'record' ? asked : null;
+  const history = (asked === 'all' && oversees) || asked === 'calendar' || asked === 'record' ? asked : null;
   const items = followUpItems(inBranch, today);
   const date = filter('date');
   const allItems = items
@@ -96,8 +103,11 @@ export function FollowUpsPage() {
   const lines = history
     ? recordLines(matching).filter(({ record }) => !executive.value || record.by === executive.value)
     : [];
+  /** Also the admins who have no lead yet, so the MD sees that too */
+  const admins = (branch === 'All' ? BRANCHES : [branch]).flatMap((item) => adminsIn(users, item));
   const executives = [
     ...new Set([
+      ...admins,
       ...allInBranch.map((lead) => lead.executive),
       ...allInBranch.flatMap((lead) => (lead.callLog ?? []).map(({ by }) => by)),
     ]),
@@ -105,29 +115,68 @@ export function FollowUpsPage() {
     .filter(Boolean)
     .sort();
   const filtered = Boolean(search || service.value || executive.value);
-  const inView = (view: FollowUpView) =>
-    inBranch.filter((lead) => followUpView(lead, today) === view);
-  const current = VIEWS.find(({ view }) => view === params.get('view')) ?? {
-    view: 'today' as const,
-    label: 'Today',
-    empty: 'No follow-ups left for today.',
+  const isIn = (view: CallList, lead: Lead) => {
+    const found = followUpView(lead, today);
+    return view === 'due' ? found === 'overdue' || found === 'today' : found === view;
   };
+  const inView = (view: CallList) => inBranch.filter((lead) => isIn(view, lead));
+  const current = CALL_LISTS.find(({ view }) => view === asked) ?? CALL_LISTS[0]!;
+  const clearFilters = () => {
+    setSearch('');
+    setMany({ service: '', executive: '', date: '' });
+  };
+  const team = [...new Set([...admins, ...allInBranch.map((lead) => lead.executive)])].filter(Boolean).sort();
+  const countFor = (name: string, view: CallList) =>
+    matching.filter((lead) => lead.executive === name && isIn(view, lead)).length;
+  const callsToday = recordLines(matching).filter(
+    ({ record }) => record.call && !record.undone && recordDay(record) === today,
+  );
+  const teamColumns: readonly Column<string>[] = [
+    {
+      header: 'Executive',
+      render: (name) => (
+        <button
+          type="button"
+          className="text-button"
+          aria-pressed={executive.value === name}
+          aria-label={`Show only ${name}`}
+          onClick={() => setMany({ executive: executive.value === name ? '' : name })}
+        >
+          {name}
+        </button>
+      ),
+    },
+    {
+      header: 'Overdue',
+      render: (name) => {
+        const count = countFor(name, 'overdue');
+        return <strong className={count > 0 ? 'late' : undefined}>{count}</strong>;
+      },
+    },
+    { header: 'Left today', render: (name) => countFor(name, 'today') },
+    {
+      header: 'Calls made today',
+      render: (name) => callsToday.filter(({ record }) => record.by === name).length,
+    },
+    { header: 'Upcoming', render: (name) => countFor(name, 'upcoming') },
+  ];
   const rows = inView(current.view).sort(byFollowUpPriority);
 
   const columns: readonly Column<Lead>[] = [
     { header: 'Customer', render: (lead) => <CustomerCell lead={lead} /> },
     { header: 'Contact', render: (lead) => <ContactCell lead={lead} /> },
     { header: 'Service', render: serviceText },
+    ...(oversees ? [{ header: 'Executive', render: (lead: Lead) => lead.executive }] : []),
     { header: 'Status', render: (lead) => <StatusCell lead={lead} /> },
     {
-      header: 'Follow-up',
+      header: 'Follow-up date',
       render: (lead) => {
-        if (!lead.followUpDate) return 'Not set';
+        if (!lead.followUpDate) return 'Today';
         const late = daysBetween(lead.followUpDate, today);
         const earlier = followUpDatesOf(lead).slice(0, -1);
         return (
           <div>
-            {formatDate(lead.followUpDate)}
+            {late === 0 ? 'Today' : formatDate(lead.followUpDate)}
             {late > 0 && (
               <span className="cell-note late">{late === 1 ? '1 day late' : `${late} days late`}</span>
             )}
@@ -164,17 +213,14 @@ export function FollowUpsPage() {
       <ViewTabs
         label="Follow-up lists"
         tabs={[
-          ...VIEWS.map(({ view, label }) => ({
-            view,
-            label,
-            count: inView(view).length,
-            alert: view === 'overdue' || view === 'no-date',
-          })),
-          { view: 'all' as const, label: 'All', count: items.length },
-          { view: 'calendar' as const, label: 'Calendar' },
-          { view: 'record' as const, label: 'Call record' },
+          { view: 'due', label: 'To call' },
+          { view: 'calendar', label: 'Calendar' },
+          ...(oversees
+            ? [{ view: 'all' as const, label: 'All follow-ups', count: items.length }]
+            : []),
+          { view: 'record', label: 'Call record' },
         ]}
-        current={history ?? current.view}
+        current={history ?? 'due'}
       />
       <div className="form-grid filters follow-up-filters">
         <TextField
@@ -189,11 +235,40 @@ export function FollowUpsPage() {
           }}
         />
         <SelectField label="Service" options={SERVICES} placeholder="All services" {...service} />
-        {seesBothBranches(me.role) && executives.length > 1 && (
+        {oversees && executives.length > 1 && (
           <SelectField label="Executive" options={executives} placeholder="Everyone" {...executive} />
         )}
         {history === 'all' && <TextField label="Date" type="date" {...date} />}
+        {(filtered || date.value) && (
+          <Button className="button-secondary clear-filters" onClick={clearFilters}>
+            Clear filters
+          </Button>
+        )}
       </div>
+      {!history && (
+        <ViewTabs
+          label="When to call"
+          className="when-filter"
+          tabs={CALL_LISTS.map(({ view, label }) => ({
+            view,
+            label,
+            count: inView(view).length,
+            alert: view === 'overdue',
+          }))}
+          current={current.view}
+        />
+      )}
+      {!history && oversees && team.length > 0 && (
+        <Card title="By executive" description="Choose a name to see only their follow-ups">
+          <DataTable
+            label="Follow-ups by executive"
+            columns={teamColumns}
+            rows={team}
+            rowKey={(name) => name}
+            emptyMessage="No follow-ups."
+          />
+        </Card>
+      )}
       {history === 'all' ? (
         <Card
           title="All follow-ups"
@@ -229,6 +304,7 @@ export function FollowUpsPage() {
             columns={columns}
             rows={rows}
             rowKey={(lead) => lead.leadId}
+            isLate={(lead) => followUpView(lead, today) === 'overdue'}
             emptyMessage={filtered ? 'No follow-ups match these filters.' : current.empty}
           />
         </Card>

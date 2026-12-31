@@ -56,6 +56,7 @@ const LEAD_COLUMNS: readonly [string, (lead: Lead) => Cell][] = [
   ['Uploaded', (lead) => yesNo(lead.postUploaded)],
   ['Last changed', (lead) => day(lead.lastUpdated)],
   ['Branch', (lead) => lead.branch],
+  ['Client type', (lead) => lead.clientType ?? null],
 ];
 
 function leadSheet(name: string, leads: readonly Lead[]): Sheet {

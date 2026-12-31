@@ -144,7 +144,7 @@ export function BillingPage() {
   return (
     <>
       <div className="page-title">
-        <h1>Billing and payments</h1>
+        <h1>Billing and Payments</h1>
         <p>
           {place}. {formatRupees(dueNow)} due now for finished work, {formatRupees(later)} to come from
           booked work.

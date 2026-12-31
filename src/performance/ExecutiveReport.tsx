@@ -1,6 +1,5 @@
 import { sourceName } from '../components/SourceLogo';
 import { LeadLink } from '../leads/LeadCells';
-import { reminderFor } from '../reminders/reminders';
 import { Metric } from '../reports/Metric';
 import { performanceColumns, performanceRows } from '../reports/outcomes';
 import {
@@ -65,15 +64,9 @@ export function ExecutiveReport({ leads, name, month, previous, previousLabel, t
         items={[
           {
             count: lateCalls(mine, name, today),
-            text: 'missed calls',
+            text: 'overdue follow-ups',
             advice: 'Call these customers first.',
-            link: { to: '/follow-ups?view=overdue', label: 'Open missed calls' },
-          },
-          {
-            count: mine.filter((lead) => reminderFor(lead, today) === 'no-follow-up-date').length,
-            text: 'leads without a follow-up date',
-            advice: 'Set a day for the next call, so that no one is forgotten.',
-            link: { to: '/follow-ups?view=no-date', label: 'Set dates' },
+            link: { to: '/follow-ups?view=overdue', label: 'Open overdue follow-ups' },
           },
           {
             count: waiting.length,

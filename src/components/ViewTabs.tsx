@@ -13,10 +13,12 @@ interface ViewTabsProps<View extends string> {
   label: string;
   tabs: readonly ViewTab<View>[];
   current: View;
+  /** Filters inside a page look like buttons, so they are not taken for its tabs. */
+  className?: string;
 }
 
 /** Links that switch the list on a page. The choice lives in the address, as ?view=today. */
-export function ViewTabs<View extends string>({ label, tabs, current }: ViewTabsProps<View>) {
+export function ViewTabs<View extends string>({ label, tabs, current, className = 'tabs' }: ViewTabsProps<View>) {
   const [params] = useSearchParams();
   const search = (view: View) => {
     const next = withoutPages(params);
@@ -25,7 +27,7 @@ export function ViewTabs<View extends string>({ label, tabs, current }: ViewTabs
   };
 
   return (
-    <nav aria-label={label} className="tabs">
+    <nav aria-label={label} className={className}>
       {tabs.map(({ view, label: text, count, alert }) => (
         <Link key={view} to={search(view)} aria-current={view === current ? 'page' : undefined}>
           {text}

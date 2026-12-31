@@ -44,11 +44,16 @@ describe('lead form', () => {
     await save(user);
 
     await user.click(screen.getByRole('link', { name: 'Add lead' }));
-    expect(document.querySelector('#cities option[value="Coimbatore"]')).not.toBeNull();
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+    await user.type(screen.getByLabelText('City'), 'coi');
+    expect(within(screen.getByRole('listbox')).getAllByRole('option')).toHaveLength(1);
+    await user.keyboard('{ArrowDown}{Enter}');
+    expect(screen.getByLabelText('City')).toHaveValue('Coimbatore');
+    await user.clear(screen.getByLabelText('City'));
     await user.type(screen.getByLabelText('Aadhaar number'), '234');
-    expect(screen.queryByRole('button', { name: /^Test Customer/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: /^Test Customer/ })).not.toBeInTheDocument();
     await user.type(screen.getByLabelText('Aadhaar number'), '5');
-    const suggestion = screen.getByRole('button', { name: /^Test Customer/ });
+    const suggestion = screen.getByRole('option', { name: /^Test Customer/ });
     expect(suggestion).toHaveTextContent('•••• •••• 0123');
     expect(suggestion).not.toHaveTextContent(/2345 ?6789/);
     await user.click(suggestion);
@@ -56,9 +61,32 @@ describe('lead form', () => {
     expect(screen.getByLabelText('Customer name')).toHaveValue('Test Customer');
     expect(screen.getByLabelText('City')).toHaveValue('Madurai');
 
-    // The same mobile is enough
-    await user.clear(screen.getByLabelText('Aadhaar number'));
-    expect(screen.getByRole('button', { name: /^Test Customer/ })).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: 'Existing client' })).toBeChecked();
+  });
+
+  it('asks for a new or existing client, and finds an existing one by name or mobile', async () => {
+    const user = await openLeads();
+    await user.click(screen.getByRole('link', { name: 'Add lead' }));
+    expect(screen.getByRole('radio', { name: 'New client' })).toBeChecked();
+    expect(screen.queryByLabelText('Find existing client')).not.toBeInTheDocument();
+    // A new client on a known mobile is pointed out, and can be a family member
+    await user.type(screen.getByLabelText('Mobile'), '9000000001');
+    expect(screen.getByText(/This mobile belongs to Arun Kumar/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Use their details' }));
+    expect(screen.getByLabelText('Customer name')).toHaveValue('Arun Kumar');
+    expect(screen.queryByText(/This mobile belongs to/)).not.toBeInTheDocument();
+
+    expect(screen.getByRole('radio', { name: 'Existing client' })).toBeChecked();
+    await user.type(screen.getByLabelText('Find existing client'), 'vimal');
+    await user.click(screen.getByRole('option', { name: /^Vimal N/ }));
+    expect(screen.getByLabelText('Customer name')).toHaveValue('Vimal N');
+    await user.click(screen.getByRole('radio', { name: 'Google' }));
+    await openStep(user, 'Service');
+    await user.click(screen.getByRole('radio', { name: 'Academy' }));
+    await openStep(user, 'Booking and payment');
+    await save(user);
+    const leads = JSON.parse(localStorage.getItem('vyuooha-crm-leads-v11') ?? '[]') as Lead[];
+    expect(leads.filter(({ clientType }) => clientType === 'Existing client')).toHaveLength(1);
   });
 
   it('has no post fields, and an edit keeps what the Posts page saved', async () => {

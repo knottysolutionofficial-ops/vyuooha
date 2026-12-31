@@ -26,14 +26,14 @@ describe('clients', () => {
     expect(screen.getByText(`${count()} shown`)).toBeInTheDocument();
   });
 
-  it('starts a new visit with the details of the client, and keeps them one client', async () => {
+  it('books a client again with the details of the client, and keeps them one client', async () => {
     const user = await openDashboard();
     await go(user, 'Clients');
     const before = screen.getByText(/ shown$/).textContent;
-    const link = screen.getAllByRole('link', { name: /^New visit for / })[0] as HTMLElement;
-    const name = link.getAttribute('aria-label')?.replace('New visit for ', '') ?? '';
+    const link = screen.getAllByRole('link', { name: /^Book again for / })[0] as HTMLElement;
+    const name = link.getAttribute('aria-label')?.replace('Book again for ', '') ?? '';
     await user.click(link);
-    expect(screen.getByRole('heading', { level: 1, name: `New visit for ${name}` })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: `Book again for ${name}` })).toBeInTheDocument();
     expect(screen.getByLabelText('Customer name')).toHaveValue(name);
     expect(screen.getByLabelText('Mobile')).not.toHaveValue('');
     expect(screen.getByRole('heading', { name: 'Other enquiries' })).toBeInTheDocument();
@@ -49,7 +49,7 @@ describe('clients', () => {
     expect(screen.getByText(before ?? '')).toBeInTheDocument();
     await user.click(screen.getByRole('link', { name: `View ${name}` }));
     expect(screen.getByText(/Academy, New/)).toBeInTheDocument();
-    await user.click(screen.getByRole('link', { name: `New visit for ${name}` }));
+    await user.click(screen.getByRole('link', { name: `Book again for ${name}` }));
     expect(screen.getByLabelText('Customer name')).toHaveValue(name);
   });
 

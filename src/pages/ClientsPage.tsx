@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { clientsIn, matchesSearch, visitDates, type Person } from '../clients/people';
-import { NewVisitLink } from '../clients/NewVisitLink';
+import { BookAgainLink } from '../clients/BookAgainLink';
 import { can } from '../auth/access';
 import { useSignedInUser } from '../auth/AuthContext';
 import { Card } from '../components/Card';
@@ -45,9 +45,9 @@ const CLIENT_COLUMNS: readonly Column<Person>[] = [
     header: 'Actions',
     render: (person) => (
       <div className="row-actions">
-        <NewVisitLink lead={clientLead(person)} className="row-action">
-          <Icon name="bookings" size={18} /> New visit
-        </NewVisitLink>
+        <BookAgainLink lead={clientLead(person)} className="row-action">
+          <Icon name="bookings" size={18} /> Book again
+        </BookAgainLink>
         <LeadActions lead={clientLead(person)} />
       </div>
     ),

@@ -36,7 +36,7 @@ export function LeadSummary({
           {name.charAt(0).toUpperCase() || '?'}
         </span>
         <div>
-          <strong>{name || 'New customer'}</strong>
+          <strong>{name || 'No name yet'}</strong>
           <p>{values.mobile || 'No mobile yet'}</p>
         </div>
       </div>

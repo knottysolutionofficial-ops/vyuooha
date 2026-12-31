@@ -94,7 +94,7 @@ describe('the follow-up lists and calendar', () => {
     await user.click(screen.getByRole('radio', { name: 'Call again' }));
     await user.click(screen.getByRole('button', { name: 'Save call' }));
     // The call just made and the next one are two dates of the same customer
-    await user.click(screen.getByRole('link', { name: /^All \d/ }));
+    await user.click(screen.getByRole('link', { name: /^All follow-ups \d/ }));
     const all = () => within(screen.getByRole('table', { name: 'All follow-ups' }));
     expect(all().getAllByRole('link', { name: 'Vimal N' })).toHaveLength(2);
     await user.type(screen.getByLabelText('Date'), day(0));
@@ -107,6 +107,36 @@ describe('the follow-up lists and calendar', () => {
     cleanup();
     open('/follow-ups?view=calendar&service=Academy');
     expect(screen.getByLabelText('Service')).toHaveValue('Academy');
+  });
+});
+
+describe('who sees what on Follow-ups', () => {
+  it('gives the MD the team by executive and one button to clear the filters', async () => {
+    const user = await logIn('md');
+    await user.click(screen.getByRole('link', { name: /^Follow-ups,/ }));
+    const team = within(screen.getByRole('table', { name: 'Follow-ups by executive' }));
+    const count = () => screen.getByRole('link', { name: /^Call now/ }).textContent;
+    const before = count();
+    await user.click(team.getByRole('button', { name: 'Show only Executive Coimbatore SPL' }));
+    expect(screen.getByLabelText('Executive')).toHaveValue('Executive Coimbatore SPL');
+    expect(count()).not.toBe(before);
+    await user.type(screen.getByLabelText('Search'), 'zzz');
+    await user.click(screen.getByRole('button', { name: 'Clear filters' }));
+    expect(screen.getByLabelText('Search')).toHaveValue('');
+    expect(count()).toBe(before);
+    expect(screen.queryByRole('button', { name: 'Clear filters' })).not.toBeInTheDocument();
+  });
+
+  it('gives an admin only the calls, also from an old No date or All address', async () => {
+    const user = await logIn('admin1');
+    await user.click(screen.getByRole('link', { name: /^Follow-ups,/ }));
+    expect(screen.queryByRole('table', { name: 'Follow-ups by executive' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /^All follow-ups/ })).not.toBeInTheDocument();
+    for (const view of ['all', 'no-date']) {
+      cleanup();
+      open(`/follow-ups?view=${view}`);
+      expect(screen.getByRole('link', { name: /^Call now/ })).toHaveAttribute('aria-current', 'page');
+    }
   });
 });
 

@@ -116,7 +116,7 @@ describe('the My performance page', () => {
     const user = await logIn('admin1');
     await user.click(screen.getByRole('link', { name: 'My performance' }));
     expect(screen.getByRole('heading', { level: 1, name: 'My performance' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Open missed calls' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Open overdue follow-ups' })).toHaveAttribute(
       'href',
       '/follow-ups?view=overdue',
     );

@@ -53,8 +53,14 @@ export function needsFollowUp(lead: Lead): boolean {
   );
 }
 
-export function followUpsDueOn(leads: readonly Lead[], day: IsoDate): Lead[] {
-  return leads.filter((lead) => needsFollowUp(lead) && lead.followUpDate === day);
+/** Calls for today. A lead without a date is one too, unless they came to the studio: the same rule as
+    followUpView in leads/workflow.ts. */
+export function followUpsDueToday(leads: readonly Lead[], today: IsoDate): Lead[] {
+  return leads.filter(
+    (lead) =>
+      needsFollowUp(lead) &&
+      (lead.followUpDate ? lead.followUpDate === today : !lead.directVisit),
+  );
 }
 
 export function overdueFollowUps(leads: readonly Lead[], today: IsoDate): Lead[] {
@@ -175,7 +181,7 @@ export function getDashboardStats(leads: readonly Lead[], today: IsoDate): Dashb
   const count = (test: (lead: Lead) => boolean) => leads.filter(test).length;
   return {
     newLeads: count((lead) => lead.leadStatus === 'New'),
-    dueToday: followUpsDueOn(leads, today).length,
+    dueToday: followUpsDueToday(leads, today).length,
     overdue: overdueFollowUps(leads, today).length,
     postsDueToday: count(
       (lead) => lead.leadStatus === 'Post Pending' && lead.igFbPostDate === today,

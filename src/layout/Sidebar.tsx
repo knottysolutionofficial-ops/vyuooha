@@ -44,7 +44,7 @@ const NAV_ITEMS: readonly NavItem[] = [
     missed: (stats) => stats.appointmentsMissed,
   },
   {
-    label: 'Billing and payments',
+    label: 'Billing and Payments',
     icon: 'bill',
     to: '/billing',
     area: 'work',

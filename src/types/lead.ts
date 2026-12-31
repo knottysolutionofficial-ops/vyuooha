@@ -180,6 +180,9 @@ export interface FollowUpRecord {
   undone?: true;
 }
 
+export const CLIENT_TYPES = ['New client', 'Existing client'] as const;
+export type ClientType = (typeof CLIENT_TYPES)[number];
+
 interface LeadBase {
   /** CBE-TAT-0001 for Coimbatore's first tattoo: BRANCH_CODES, then SERVICE_CODES */
   leadId: string;
@@ -187,6 +190,9 @@ interface LeadBase {
   executive: string;
   date: IsoDate;
   customerName: string;
+  /** What the executive was told. Someone from before the CRM is an existing client too. Missing on
+      leads saved before it was asked: clientTypeOf in clients/people.ts works those out. */
+  clientType?: ClientType;
   mobile: string;
   whatsapp: string;
   /** Missing on leads saved before it was asked. */

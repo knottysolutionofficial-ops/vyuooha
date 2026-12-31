@@ -1,6 +1,6 @@
 # Vyuooha Tattoo Studio CRM
 
-Login, Dashboard, Leads, Follow-ups, Appointments, Billing and payments, Posts, Clients and Reports with fake data. There is no backend yet:
+Login, Dashboard, Leads, Follow-ups, Appointments, Billing and Payments, Posts, Clients and Reports with fake data. There is no backend yet:
 leads, bills and users are saved in that browser only, so other devices do not see them. Clearing the
 browser's data deletes them.
 

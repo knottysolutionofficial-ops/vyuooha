@@ -11,7 +11,9 @@ describe('follow-ups', () => {
   it('logs a call, moves the lead on, and can undo it', async () => {
     const user = await openDashboard();
     await go(user, /Follow-ups/);
-    expect(screen.getByRole('link', { name: 'Today 3' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('link', { name: 'Call now 5' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('link', { name: 'Today 3' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /^No date/ })).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Log call with Vimal N' }));
     await user.click(screen.getByRole('button', { name: 'Save call' }));

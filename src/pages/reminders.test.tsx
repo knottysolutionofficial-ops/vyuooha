@@ -13,14 +13,14 @@ describe('reminders on screen', () => {
     const missed = () => Number(/(\d+) missed/.exec(screen.getByRole('button', { name: /^Reminders/ }).getAttribute('aria-label') ?? '')?.[1]);
     const before = missed();
     expect(before).toBeGreaterThan(0);
-    await user.click(card.getByRole('button', { name: /^Missed calls/ }));
+    await user.click(card.getByRole('button', { name: /^Overdue follow-ups/ }));
     await user.click(card.getAllByRole('button', { name: /^Log a call with/ })[0] as HTMLElement);
     await user.click(screen.getByRole('radio', { name: 'No answer' }));
     await user.click(screen.getByRole('button', { name: 'Save call' }));
     expect(missed()).toBe(before - 1);
 
     await user.click(screen.getByRole('button', { name: /^Reminders/ }));
-    await user.click(screen.getByRole('link', { name: /^Missed calls/ }));
+    await user.click(screen.getByRole('link', { name: /^Overdue follow-ups/ }));
     expect(screen.getByRole('heading', { level: 1, name: 'Follow-ups' })).toBeInTheDocument();
     expect(document.title).toMatch(/^\(\d+\) Vyuooha/);
   });

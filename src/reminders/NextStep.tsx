@@ -28,7 +28,7 @@ function stepText(lead: Lead, today: IsoDate): string {
     if (bookingStage(lead, today) && lead.appointmentDate) {
       return `Appointment on ${formatDate(lead.appointmentDate)}`;
     }
-    if (lead.followUpDate) return `Call on ${formatDate(lead.followUpDate)}`;
+    if (lead.followUpDate) return `Follow up on ${formatDate(lead.followUpDate)}`;
     return lead.directVisit ? 'Came to the studio' : 'Nothing to do';
   }
   const date = reminderDate(kind, lead);
@@ -37,21 +37,19 @@ function stepText(lead: Lead, today: IsoDate): string {
     case 'appointment-missed':
       return `Appointment missed ${count(days)} ago`;
     case 'call-missed':
-      return `Call is ${count(days)} late`;
+      return `Follow-up is ${count(days)} late`;
     case 'post-late':
       return `Post is ${count(days)} late`;
     case 'appointment-today':
       return 'Appointment today';
     case 'call-today':
-      return 'Call today';
+      return 'Follow up today';
     case 'balance':
       return `${formatRupees(amountsOf(lead).balance)} to collect`;
     case 'post-waiting':
       return lead.postStatus ? 'Post to finish' : 'Ask about the post';
     case 'no-appointment-date':
       return 'Advance paid, day not fixed';
-    case 'no-follow-up-date':
-      return 'No follow-up date';
   }
 }
 

@@ -13,6 +13,7 @@ import { SelectField } from '../components/SelectField';
 import { TextAreaField } from '../components/TextAreaField';
 import { ShowHideButton } from '../components/ShowHideButton';
 import { sourceName } from '../components/SourceLogo';
+import { SuggestField } from '../components/SuggestField';
 import { TextField } from '../components/TextField';
 import { useLayout } from '../layout/AppLayout';
 import { useNotify } from '../layout/NoticeContext';
@@ -31,10 +32,10 @@ import {
   type LeadFormValues,
   type Stage,
 } from '../leads/leadForm';
-import { personOf, type Person } from '../clients/people';
+import { byAadhaar, byCity, byNameOrMobile, knownAs, personSuggestion } from '../clients/findCustomer';
+import { clientTypeOf, groupPeople, personOf, type Person } from '../clients/people';
 import { LeadLink } from '../leads/LeadCells';
 import { LeadNotFound, useBackPath } from '../leads/LeadRoute';
-import { AadhaarSuggestions, aadhaarMatches } from '../leads/AadhaarSuggestions';
 import { FollowUpDates } from '../leads/FollowUpDates';
 import { LeadSummary } from '../leads/LeadSummary';
 import { useLeads } from '../leads/LeadsContext';
@@ -46,6 +47,7 @@ import { PRICE_LISTS, PRICED_SERVICES, priceOf, TATTOO_SIZES, withSaved } from '
 import { isRemoval } from '../removals/sittings';
 import {
   BRANCHES,
+  CLIENT_TYPES,
   OCCUPATIONS,
   PAYMENT_METHODS,
   SERVICES,
@@ -106,7 +108,7 @@ export function LeadFormPage() {
   const mine = filterByBranch(leads, branch);
   const lead = mine.find((item) => item.leadId === leadId);
 
-  // /leads/new?client=CBE-TAT-0001 is a new visit by the customer of that lead
+  // /leads/new?client=CBE-TAT-0001 books the customer of that lead again
   const clientId = useSearchParams()[0].get('client');
   const client = leadId ? undefined : mine.find((item) => item.leadId === clientId);
 
@@ -154,7 +156,7 @@ function LeadForm({ lead, client }: { lead: Lead | undefined; client: Person | u
           )
         : empty;
     }
-    const saved = leadToForm(lead);
+    const saved = { ...leadToForm(lead), clientType: clientTypeOf(leads, lead) };
     return params.has('complete') ? changeField(saved, 'bookingStatus', 'Completed', today) : saved;
   });
   const linkState = useLocation().state as { section?: string } | null;
@@ -167,6 +169,8 @@ function LeadForm({ lead, client }: { lead: Lead | undefined; client: Person | u
   const form = useRef<HTMLFormElement>(null);
   /** The calculator's choice for services other than tattoos, which keep theirs in the tattoo details. */
   const [priceChoice, setPriceChoice] = useState({ kind: '', size: '' });
+  /** Not part of the lead: only for finding an existing client. */
+  const [find, setFind] = useState('');
   // A saved number stays hidden until someone asks for it
   const [showAadhaar, setShowAadhaar] = useState(!values.aadhaarNumber);
 
@@ -193,6 +197,17 @@ function LeadForm({ lead, client }: { lead: Lead | undefined; client: Person | u
   /** Only a logged call moves a date that was already set. The MD and managers can correct it. */
   const dateLocked = Boolean(lead?.followUpDate) && me.branch !== 'All';
   const history = others.filter((item) => sameMobile.includes(item) || sameAadhaar.includes(item));
+  const people = groupPeople(others);
+  const personAt = (key: string) => people.find((person) => person.key === key);
+  const onMobile = lead
+    ? []
+    : people.filter(
+        (person) =>
+          person.leads.some((item) => sameMobile.includes(item)) &&
+          // Nothing to offer once their details are in
+          (values.clientType !== 'Existing client' ||
+            person.leads.every((item) => item.customerName !== values.customerName.trim())),
+      );
   const alsoOn = (items: readonly Lead[]) =>
     items.length > 0
       ? `Also on ${items.map((item) => `${item.leadId} (${item.customerName})`).join(', ')}`
@@ -250,11 +265,14 @@ function LeadForm({ lead, client }: { lead: Lead | undefined; client: Person | u
   });
 
   /** Fills in the rest of a customer who is already in the CRM. What was typed stays. */
-  const pickCustomer = (known: Lead) =>
+  const pickCustomer = (person: Person | undefined) =>
+    person &&
     setValues((current) => {
-      const saved = returningCustomer([known]);
+      const [known] = person.leads;
+      const saved = returningCustomer(person.leads);
       return {
         ...current,
+        clientType: 'Existing client',
         aadhaarNumber: saved.aadhaarNumber ?? current.aadhaarNumber,
         customerName: current.customerName || known.customerName,
         ...(current.mobile
@@ -268,6 +286,14 @@ function LeadForm({ lead, client }: { lead: Lead | undefined; client: Person | u
         occupation: current.occupation || (saved.occupation ?? ''),
       };
     });
+
+  /** Chosen by name, so all of their details replace what was there. */
+  const pickExisting = (key: string) => {
+    const person = personAt(key);
+    if (!person) return;
+    setValues((current) => ({ ...current, ...returningCustomer(person.leads) }));
+    setFind('');
+  };
 
   /** Opens a step, but stops at the first one before it that still has something wrong. */
   const goTo = (target: number) => {
@@ -313,7 +339,7 @@ function LeadForm({ lead, client }: { lead: Lead | undefined; client: Person | u
     <>
       <div className="page-title">
         <h1>
-          {lead ? lead.customerName : client ? `New visit for ${client.leads[0].customerName}` : 'Add lead'}
+          {lead ? lead.customerName : client ? `Book again for ${client.leads[0].customerName}` : 'Add lead'}
         </h1>
         <p>
           {lead
@@ -361,6 +387,28 @@ function LeadForm({ lead, client }: { lead: Lead | undefined; client: Person | u
           <div id="customer" tabIndex={-1} hidden={step !== 0}>
             <Card title="Customer">
               <div className="form-grid">
+                <div className="span-all">
+                  <ChoiceField
+                    label="Client type"
+                    options={CLIENT_TYPES}
+                    required
+                    {...text('clientType')}
+                  />
+                </div>
+                {!lead && values.clientType === 'Existing client' && (
+                  <div className="span-all">
+                    <SuggestField
+                      label="Find existing client"
+                      type="search"
+                      placeholder="Type a name or mobile number"
+                      hint="Choose them to fill in their details. Not listed? Type the details below"
+                      value={find}
+                      onChange={(event) => setFind(event.target.value)}
+                      suggestions={byNameOrMobile(others, find).map((person) => personSuggestion(person))}
+                      onPick={pickExisting}
+                    />
+                  </div>
+                )}
                 <TextField label="Date" type="date" max={today} required {...text('date')} />
                 {/* An admin's branch and name come from the login and are already at the top */}
                 {me.branch === 'All' ? (
@@ -379,44 +427,54 @@ function LeadForm({ lead, client }: { lead: Lead | undefined; client: Person | u
                   hint={alsoOn(sameMobile)}
                   {...text('mobile')}
                 />
+                {onMobile.map((person) => (
+                  <p key={person.key} className="span-all callout callout-action">
+                    <span>
+                      This mobile belongs to {person.leads[0].customerName}. {knownAs(person)}.
+                    </span>
+                    <Button
+                      className="button-secondary button-small"
+                      onClick={() => pickExisting(person.key)}
+                    >
+                      Use their details
+                    </Button>
+                  </p>
+                ))}
                 <CheckboxField label="WhatsApp is the same number" {...check('whatsappSame')} />
                 {!values.whatsappSame && (
                   <TextField label="WhatsApp" type="tel" required {...text('whatsapp')} />
                 )}
-                <TextField label="City" list="cities" {...text('city')} />
-                <datalist id="cities">
-                  {cities.map((city) => (
-                    <option key={city} value={city} />
-                  ))}
-                </datalist>
+                <SuggestField
+                  label="City"
+                  {...text('city')}
+                  suggestions={byCity(cities, values.city).map((city) => ({ key: city, content: city }))}
+                  onPick={(city) => change('city', city)}
+                />
                 <SelectField
                   label="Occupation"
                   options={OCCUPATIONS}
                   placeholder="Not set"
                   {...text('occupation')}
                 />
-                <div>
-                  <TextField
-                    label="Aadhaar number"
-                    inputMode="numeric"
-                    maxLength={14}
-                    hint={alsoOn(sameAadhaar) ?? '12 digits'}
-                    autoComplete="off"
-                    className={showAadhaar ? undefined : 'concealed'}
-                    {...text('aadhaarNumber')}
-                    action={
-                      <ShowHideButton
-                        what="Aadhaar number"
-                        shown={showAadhaar}
-                        onToggle={() => setShowAadhaar(!showAadhaar)}
-                      />
-                    }
-                  />
-                  <AadhaarSuggestions
-                    matches={aadhaarMatches(others, values.aadhaarNumber, values.mobile)}
-                    onPick={pickCustomer}
-                  />
-                </div>
+                <SuggestField
+                  label="Aadhaar number"
+                  inputMode="numeric"
+                  maxLength={14}
+                  hint={alsoOn(sameAadhaar) ?? '12 digits. Existing clients are listed after 4'}
+                  className={showAadhaar ? undefined : 'concealed'}
+                  {...text('aadhaarNumber')}
+                  action={
+                    <ShowHideButton
+                      what="Aadhaar number"
+                      shown={showAadhaar}
+                      onToggle={() => setShowAadhaar(!showAadhaar)}
+                    />
+                  }
+                  suggestions={byAadhaar(others, values.aadhaarNumber).map((person) =>
+                    personSuggestion(person, true),
+                  )}
+                  onPick={(key) => pickCustomer(personAt(key))}
+                />
                 <CheckboxField label="Customer came directly to the studio" {...check('directVisit')} />
                 <div className="span-all">
                   <ChoiceField
@@ -539,7 +597,9 @@ function LeadForm({ lead, client }: { lead: Lead | undefined; client: Person | u
                         type="date"
                         min={values.date}
                         hint={
-                          lead?.followUpDate ? 'A new date is added to the list. Earlier dates stay' : undefined
+                          lead?.followUpDate
+                            ? 'A new date is added to the list. Earlier dates stay'
+                            : 'Left empty, the lead is listed to call today'
                         }
                         {...text('followUpDate')}
                       />

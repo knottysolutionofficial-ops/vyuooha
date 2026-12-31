@@ -2,8 +2,8 @@ import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { addedNumbers } from '../billing/added';
 import { billTotals } from '../billing/bill';
-import { NewVisitLink } from '../clients/NewVisitLink';
-import { personOf, visitDates } from '../clients/people';
+import { BookAgainLink } from '../clients/BookAgainLink';
+import { clientTypeOf, personOf, visitDates } from '../clients/people';
 import { Button } from '../components/Button';
 import { Card } from '../components/Card';
 import { sourceName } from '../components/SourceLogo';
@@ -94,9 +94,9 @@ function LeadView({ lead }: { lead: Lead }) {
             </LeadLink>
           )}
           {lead.bookingStatus === 'Completed' && (
-            <NewVisitLink lead={lead} className="button button-secondary">
-              New visit
-            </NewVisitLink>
+            <BookAgainLink lead={lead} className="button button-secondary">
+              Book again
+            </BookAgainLink>
           )}
           {hasBill && (
             <LeadLink lead={lead} page="bill" className="button button-secondary">
@@ -115,6 +115,7 @@ function LeadView({ lead }: { lead: Lead }) {
         <Card title="Customer">
           <Facts
             rows={[
+              ['Client type', clientTypeOf(leads, lead)],
               ['Mobile', lead.mobile],
               ['WhatsApp', lead.whatsapp],
               ['City', lead.city],

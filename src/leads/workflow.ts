@@ -110,20 +110,21 @@ export function keepFollowUps(lead: Lead, before: Lead | undefined): Lead {
   return { ...lead, followUpDates: next && next !== dates.at(-1) ? [...dates, next] : [...dates] };
 }
 
-export type FollowUpView = 'overdue' | 'today' | 'upcoming' | 'no-date';
+export type FollowUpView = 'overdue' | 'today' | 'upcoming';
 
 /** Which follow-up list a lead belongs in, or null when it is booked, finished or lost. */
 export function followUpView(lead: Lead, today: IsoDate): FollowUpView | null {
   if (!needsFollowUp(lead)) return null;
-  // Someone who came to the studio needs a call only when one was set
-  if (!lead.followUpDate) return lead.directVisit ? null : 'no-date';
+  // Someone who came to the studio needs a call only when one was set. Anyone else without a date is
+  // called today, so that no lead is forgotten.
+  if (!lead.followUpDate) return lead.directVisit ? null : 'today';
   if (lead.followUpDate < today) return 'overdue';
   return lead.followUpDate === today ? 'today' : 'upcoming';
 }
 
-/** Oldest date first. */
+/** Oldest date first, and leads without a date after those. */
 export function byFollowUpPriority(a: Lead, b: Lead): number {
-  return (a.followUpDate ?? '').localeCompare(b.followUpDate ?? '');
+  return (a.followUpDate ?? '9999').localeCompare(b.followUpDate ?? '9999');
 }
 
 export const CALL_OUTCOMES = ['No answer', 'Call again', 'Booked', 'Not interested'] as const;

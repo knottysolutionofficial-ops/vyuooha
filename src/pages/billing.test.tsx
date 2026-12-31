@@ -49,7 +49,7 @@ describe('the Billing page', () => {
   it('takes a payment from the list, then shows it under Payments received', async () => {
     const user = await openDashboard();
     await user.click(
-      within(screen.getByRole('navigation', { name: 'Main' })).getByRole('link', { name: /^Billing and payments/ }),
+      within(screen.getByRole('navigation', { name: 'Main' })).getByRole('link', { name: /^Billing and Payments/ }),
     );
     expect(screen.getByRole('button', { name: 'Balance due 5' })).toHaveAttribute('aria-pressed', 'true');
     const take = screen.getAllByRole('link', { name: /^Take payment/ })[0] as HTMLElement;

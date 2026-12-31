@@ -1,7 +1,7 @@
 import { aadhaarDigits, mobileDigits } from '../leads/leadForm';
 import { isClient } from '../leads/workflow';
 import { isRemoval } from '../removals/sittings';
-import type { IsoDate, Lead } from '../types/lead';
+import type { ClientType, IsoDate, Lead } from '../types/lead';
 
 /** Everything one customer has had with the studio. */
 export interface Person {
@@ -42,6 +42,13 @@ export function personOf(leads: readonly Lead[], lead: Lead): Person {
     person.leads.some((item) => item.leadId === lead.leadId),
   );
   return found ?? { key: lead.leadId, leads: [lead] };
+}
+
+/** Whether they were new when this lead came in. Older leads go by whether an earlier one exists. */
+export function clientTypeOf(leads: readonly Lead[], lead: Lead): ClientType {
+  if (lead.clientType) return lead.clientType;
+  const oldest = personOf(leads, lead).leads.at(-1);
+  return oldest && oldest.leadId !== lead.leadId ? 'Existing client' : 'New client';
 }
 
 /** The days the customer came in for work, latest first. Two services on one day are one visit. */

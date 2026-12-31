@@ -1,6 +1,7 @@
 import {
   BOOKING_STATUSES,
   BRANCHES,
+  CLIENT_TYPES,
   LEAD_STATUSES,
   OCCUPATIONS,
   PAYMENT_METHODS,
@@ -22,6 +23,7 @@ import { isBooked, isCallStatus, settle } from './workflow';
 
 /** What the form holds while someone types. Text stays text until it is saved. */
 export interface LeadFormValues {
+  clientType: string;
   customerName: string;
   mobile: string;
   whatsappSame: boolean;
@@ -67,6 +69,7 @@ export type LeadFormErrors = Partial<Record<keyof LeadFormValues, string>>;
 
 export function emptyLeadForm(today: IsoDate, branch: Branch, executive: string): LeadFormValues {
   return {
+    clientType: 'New client',
     customerName: '',
     mobile: '',
     whatsappSame: true,
@@ -114,6 +117,7 @@ export function returningCustomer(leads: readonly [Lead, ...Lead[]]): Partial<Le
     leads.map((lead) => leadToForm(lead)[name]).find(Boolean) ?? '';
   const { customerName, mobile, whatsappSame, whatsapp } = latest;
   return {
+    clientType: 'Existing client',
     customerName,
     mobile,
     whatsappSame,
@@ -127,6 +131,7 @@ export function returningCustomer(leads: readonly [Lead, ...Lead[]]): Partial<Le
 export function leadToForm(lead: Lead): LeadFormValues {
   const details = lead.tattooDetails;
   return {
+    clientType: lead.clientType ?? '',
     customerName: lead.customerName,
     mobile: lead.mobile,
     whatsappSame: lead.whatsapp === lead.mobile,
@@ -457,6 +462,9 @@ function leadFrom(
     customerName: values.customerName.trim(),
     mobile,
     whatsapp: values.whatsappSame ? mobile : formatMobile(values.whatsapp),
+    ...(oneOf(CLIENT_TYPES, values.clientType)
+      ? { clientType: must(oneOf(CLIENT_TYPES, values.clientType), 'clientType') }
+      : {}),
     city: values.city.trim(),
     aadhaarNumber: aadhaarDigits(values.aadhaarNumber),
     source: must(oneOf(SOURCES, values.source), 'source'),

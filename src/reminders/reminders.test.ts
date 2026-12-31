@@ -31,7 +31,9 @@ describe('reminders', () => {
     expect(kind({ followUpDate: '2026-12-25' })).toBe('call-missed');
     expect(kind({ followUpDate: TODAY })).toBe('call-today');
     expect(kind({ followUpDate: '2026-12-27' })).toBeNull();
-    expect(kind({})).toBe('no-follow-up-date');
+    // Without a date nobody is forgotten: the call is for today
+    expect(kind({})).toBe('call-today');
+    expect(kind({ directVisit: true })).toBeNull();
     expect(kind({ leadStatus: 'Lost' })).toBeNull();
     expect(kind({ ...done })).toBe('post-waiting');
     expect(kind({ ...done, postStatus: 'With Face', igFbPostDate: '2026-12-25' })).toBe('post-late');
