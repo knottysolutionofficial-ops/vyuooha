@@ -6,12 +6,12 @@ import { useToday } from '../utils/useToday';
 import { AppointmentCalendar } from './AppointmentCalendar';
 import { BookDayDialog } from './BookDayDialog';
 import { SetDayDialog } from './SetDayDialog';
-import { useTimeFilter } from './TimeFilter';
+import { useServiceFilter } from './ServiceFilter';
 
 /** The calendar where appointments are booked, moved and completed. */
 export function BookingCalendar({ leads }: { leads: readonly Lead[] }) {
   const today = useToday();
-  const { active, matches } = useTimeFilter();
+  const { service, matches } = useServiceFilter();
   const [moving, setMoving] = useState<Lead | null>(null);
   const [bookingOn, setBookingOn] = useState<{ day: IsoDate; time: string | null } | null>(null);
 
@@ -20,7 +20,7 @@ export function BookingCalendar({ leads }: { leads: readonly Lead[] }) {
       <AppointmentCalendar
         // Only what is shown is filtered. Booking still needs every customer and appointment.
         leads={leads.filter(matches)}
-        emptyMessage={active ? 'No appointments at these times.' : undefined}
+        emptyMessage={service ? `No ${service} appointments on this day.` : undefined}
         renderName={(lead) => <CustomerCell lead={lead} />}
         renderActions={(lead) => (
           <>

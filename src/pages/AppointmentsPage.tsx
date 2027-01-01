@@ -1,7 +1,7 @@
 import { useSearchParams } from 'react-router-dom';
 import { BookingCalendar } from '../calendar/BookingCalendar';
 import { appointmentText } from '../calendar/appointments';
-import { TimeFilter, useTimeFilter } from '../calendar/TimeFilter';
+import { ServiceFilter, useServiceFilter } from '../calendar/ServiceFilter';
 import { Card } from '../components/Card';
 import { DataTable, type Column } from '../components/DataTable';
 import { Paged } from '../components/Paged';
@@ -92,14 +92,14 @@ export function AppointmentsPage() {
   const { leads } = useLeads();
   const [params] = useSearchParams();
   const today = useToday();
-  const { matches } = useTimeFilter();
+  const { service, matches } = useServiceFilter();
   const view = params.get('view');
   const current =
     view === 'booked' || view === 'completed' || view === 'cancelled' ? view : 'calendar';
 
   const inBranch = filterByBranch(leads, branch);
   const withStatus = (status: BookingStatus) =>
-    inBranch.filter((lead) => lead.bookingStatus === status);
+    inBranch.filter((lead) => lead.bookingStatus === status && matches(lead));
   const completed = withStatus('Completed').sort((a, b) =>
     (b.bookingCompletedDate ?? '').localeCompare(a.bookingCompletedDate ?? ''),
   );
@@ -124,14 +124,14 @@ export function AppointmentsPage() {
         current={current}
       />
 
-      {(current === 'calendar' || current === 'booked') && <TimeFilter />}
+      <ServiceFilter />
       {current === 'calendar' && <BookingCalendar leads={inBranch} />}
       {current === 'booked' && (
         <div className="board">
           {BOOKING_STAGES.map(({ stage, title }) => {
             // Nearest appointment first, then those without one
             const items = booked
-              .filter((lead) => bookingStage(lead, today) === stage && matches(lead))
+              .filter((lead) => bookingStage(lead, today) === stage)
               .sort((a, b) =>
                 (a.appointmentDate ?? '9999').localeCompare(b.appointmentDate ?? '9999'),
               );
@@ -183,7 +183,7 @@ export function AppointmentsPage() {
             columns={COMPLETED_COLUMNS}
             rows={completed}
             rowKey={(lead) => lead.leadId}
-            emptyMessage="No completed appointments yet."
+            emptyMessage={service ? `No completed ${service} appointments.` : 'No completed appointments yet.'}
           />
         </Card>
       )}
@@ -194,7 +194,7 @@ export function AppointmentsPage() {
             columns={CANCELLED_COLUMNS}
             rows={cancelled}
             rowKey={(lead) => lead.leadId}
-            emptyMessage="No cancelled appointments."
+            emptyMessage={service ? `No cancelled ${service} appointments.` : 'No cancelled appointments.'}
           />
         </Card>
       )}

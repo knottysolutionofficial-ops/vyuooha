@@ -98,38 +98,38 @@ describe('the appointment calendar', () => {
     }
   });
 
-  it('shows only the appointments between two times', async () => {
+  it('shows only the appointments for the chosen service, in every list', async () => {
     const user = await openDashboard();
     await user.click(screen.getByRole('link', { name: /^Appointments(,|$)/ }));
-    await user.click(screen.getByRole('button', { name: 'Change the day: Manoj Prabhu' }));
-    const dialog = within(screen.getByRole('dialog'));
-    fireEvent.change(dialog.getByLabelText('Appointment time'), { target: { value: '16:00' } });
-    await user.click(dialog.getByRole('button', { name: 'Save day' }));
-
-    const set = (label: string, value: string) =>
-      fireEvent.change(screen.getByLabelText(label), { target: { value } });
+    expect(screen.queryByLabelText('From time')).not.toBeInTheDocument();
+    const own = stored('Manoj Prabhu')?.service ?? '';
+    const other = own === 'Academy' ? 'Tattoo' : 'Academy';
+    const filter = (service: string) => user.selectOptions(screen.getByLabelText('Type of service'), service);
     const name = () => screen.queryByRole('link', { name: /^Manoj Prabhu/ });
-    set('From time', '16:00');
+    await filter(own);
     expect(name()).toBeInTheDocument();
-    set('To time', '15:00');
-    expect(screen.getByText('This is before the From time')).toBeInTheDocument();
-    set('From time', '10:00');
+    await filter(other);
     expect(name()).not.toBeInTheDocument();
-    expect(screen.getByText('No appointments at these times.')).toBeInTheDocument();
 
-    // Booking still offers customers who have no appointment yet
+    // Booking still offers every customer, and says who else comes that day
     await user.click(screen.getByRole('button', { name: 'Book on this day' }));
     expect(screen.getByRole('option', { name: /^Vimal N,/ })).toBeInTheDocument();
     expect(screen.getByText(/Already booked on this day: .*Manoj Prabhu/)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Go back' }));
 
+    // The choice stays when changing lists, and the counts follow it
     await user.click(screen.getByRole('link', { name: /^Booked \d/ }));
+    expect(screen.getByLabelText('Type of service')).toHaveValue(other);
     expect(name()).not.toBeInTheDocument();
-    set('To time', '16:00');
+    await filter('All services');
     expect(name()).toBeInTheDocument();
-    set('To time', '15:00');
-    await user.click(screen.getByRole('button', { name: 'Clear times' }));
-    expect(name()).toBeInTheDocument();
+
+    const count = () => Number(screen.getByRole('link', { name: /^Completed \d/ }).textContent?.replace(/\D/g, ''));
+    await user.click(screen.getByRole('link', { name: /^Completed \d/ }));
+    const all = count();
+    await filter('Piercing');
+    expect(count()).toBeGreaterThan(0);
+    expect(count()).toBeLessThan(all);
   });
 
   it('does not book on a day that is over, and says so', async () => {

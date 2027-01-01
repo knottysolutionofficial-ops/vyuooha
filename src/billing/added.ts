@@ -20,6 +20,10 @@ export function addedServices(lead: Pick<Lead, 'service' | 'bill'>): AddedServic
   });
 }
 
+/** Whether the lead is for this service, or has it added on its bill. */
+export const hasService = (lead: Pick<Lead, 'service' | 'bill'>, service: string) =>
+  lead.service === service || addedServices(lead).some((added) => added.service === service);
+
 /** The number of each added service, in the order of addedServices. Null until it is given. */
 export function addedNumbers(lead: Pick<Lead, 'service' | 'bill' | 'addedIds'>) {
   const left = [...(lead.addedIds ?? [])];

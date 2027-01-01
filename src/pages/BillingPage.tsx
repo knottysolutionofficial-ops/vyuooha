@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { amountsOf } from '../billing/bill';
 import { balanceOf, byMethod, isDueNow, isPaid, paymentsIn, toCollect } from '../billing/ledger';
-import { addedServices } from '../billing/added';
+import { hasService } from '../billing/added';
 import { matchesSearch } from '../clients/people';
 import { Card } from '../components/Card';
 import { DataTable, type Column } from '../components/DataTable';
@@ -113,9 +113,7 @@ export function BillingPage() {
   const workTo = params.get('work-to') ?? '';
   const found = (lead: Lead) =>
     matchesSearch(lead, search) &&
-    (!service ||
-      lead.service === service ||
-      addedServices(lead).some((added) => added.service === service));
+    (!service || hasService(lead, service));
   const onDays = (lead: Lead) => {
     const day = workDay(lead);
     if (!workFrom && !workTo) return true;
