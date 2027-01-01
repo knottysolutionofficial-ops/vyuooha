@@ -63,14 +63,19 @@ const STYLE_IDS: readonly RateId[] = ['name', 'design', 'coverUp'];
 const TATTOO_RATES = RATES.filter(({ id }) => STYLE_IDS.includes(id));
 const PIERCING_RATES = RATES.filter(({ service }) => service === 'Piercing');
 
+/** The last size in the dropdown. A larger one is typed as a custom size. */
 export const LARGEST = 30;
 const COLOUR = ', colour';
 
+const sizeText = (size: number) => (size === 1 ? '1 inch' : `${size} inches`);
 const inches = (from: number) =>
-  Array.from({ length: LARGEST - from + 1 }, (_, index) => {
-    const size = from + index;
-    return size === 1 ? '1 inch' : `${size} inches`;
-  });
+  Array.from({ length: LARGEST - from + 1 }, (_, index) => sizeText(from + index));
+
+/** A typed "45" as "45 inches". Empty when it is not a size from the smallest to 999. */
+export function sizeFrom(text: string, smallest: number): string {
+  const size = /^\d{1,3}(\.\d{0,2})?$/.test(text.trim()) ? Number(text) : 0;
+  return size > 0 && size >= smallest ? sizeText(size) : '';
+}
 
 export const TATTOO_STYLES: readonly string[] = TATTOO_RATES.flatMap(({ label }) => [
   label,
@@ -117,8 +122,8 @@ export interface Price {
   working: string;
 }
 
-/** "5 inches" as 5, or 0 when nothing from the list is chosen. */
-export const inchesOf = (size: string) => Number(/^(\d+) inch(es)?$/.exec(size)?.[1] ?? 0);
+/** "5 inches" as 5, or 0 when no size is chosen. */
+export const inchesOf = (size: string) => Number(/^(\d+(?:\.\d+)?) inch(es)?$/.exec(size)?.[1] ?? 0);
 
 /** The price from the current list, or null until enough is chosen. */
 export function priceOf(service: Service, { kind, size }: PriceChoice): Price | null {
@@ -134,7 +139,7 @@ export function priceOf(service: Service, { kind, size }: PriceChoice): Price | 
     const row = REMOVAL_ROWS.find(({ upTo }) => length <= upTo);
     if (!row || length < REMOVAL_SMALLEST) return null;
     const rate = prices[row.id];
-    return { amount: length * rate, working: `${size} × ${formatRupees(rate)}` };
+    return { amount: Math.round(length * rate), working: `${size} × ${formatRupees(rate)}` };
   }
   if (service === 'Tattoo') {
     const colour = kind.endsWith(COLOUR);
@@ -149,7 +154,7 @@ export function priceOf(service: Service, { kind, size }: PriceChoice): Price | 
         : `${size} × ${formatRupees(rate)}`,
       ...(colour ? [`colour ${size} × ${formatRupees(prices.colour)}`] : []),
     ];
-    return { amount: base + (colour ? length * prices.colour : 0), working: parts.join(' + ') };
+    return { amount: Math.round(base + (colour ? length * prices.colour : 0)), working: parts.join(' + ') };
   }
   return null;
 }

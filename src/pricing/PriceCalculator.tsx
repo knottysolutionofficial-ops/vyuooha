@@ -4,6 +4,7 @@ import { useCountUp } from '../motion/useCountUp';
 import type { Service } from '../types/lead';
 import { formatRupees } from '../utils/money';
 import { inchesOf, LARGEST, PRICE_LISTS, priceOf, withSaved, type PriceChoice } from './prices';
+import { SizeField } from './SizeField';
 
 interface PriceCalculatorProps {
   service: Service;
@@ -18,11 +19,14 @@ function Amount({ amount }: { amount: number }) {
   return <strong aria-hidden="true">{formatRupees(useCountUp(amount))}</strong>;
 }
 
-/** A ruler that fills up to the chosen size. It only illustrates the Size dropdown. */
+/** A ruler that fills up to the chosen size. It only illustrates the chosen size. */
 function Ruler({ size }: { size: string }) {
   const length = inchesOf(size);
-  const scale = length > 12 ? LARGEST : 12;
-  const style = { '--inches': length, '--scale': scale } as CSSProperties;
+  const long = length > LARGEST;
+  const scale = long ? Math.ceil(length / 10) * 10 : length > 12 ? LARGEST : 12;
+  // A long ruler has a line for every 10 inches, as one for each would fill it
+  const lines = long ? scale / 10 : scale;
+  const style = { '--inches': length, '--scale': scale, '--lines': lines } as CSSProperties;
   return (
     <div className="ruler" style={style} aria-hidden="true">
       <div className="ruler-fill" />
@@ -57,12 +61,13 @@ export function PriceCalculator({ service, choice, onChange, onPrice }: PriceCal
           />
         )}
         {list.sizes.length > 0 && (
-          <SelectField
+          <SizeField
+            key={service}
             label="Size"
-            options={withSaved(list.sizes, choice.size)}
+            sizes={list.sizes}
             placeholder="Choose"
             value={choice.size}
-            onChange={(event) => choose({ ...choice, size: event.target.value })}
+            onChange={(size) => choose({ ...choice, size })}
           />
         )}
       </div>

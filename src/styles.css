@@ -1321,8 +1321,8 @@ a.nav-item:not(.active):hover {
   inset: 0;
   background: repeating-linear-gradient(
     to right,
-    transparent 0 calc(100% / var(--scale) - 1px),
-    var(--color-control-line) calc(100% / var(--scale) - 1px) calc(100% / var(--scale))
+    transparent 0 calc(100% / var(--lines) - 1px),
+    var(--color-control-line) calc(100% / var(--lines) - 1px) calc(100% / var(--lines))
   );
   mask: linear-gradient(to top, black 55%, transparent 55%);
   content: '';

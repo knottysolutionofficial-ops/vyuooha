@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Service } from '../types/lead';
-import { priceOf, withSaved } from './prices';
+import { priceOf, sizeFrom, withSaved } from './prices';
 
 const amount = (service: Service, kind: string, size = '') =>
   priceOf(service, { kind, size })?.amount;
@@ -16,6 +16,8 @@ describe('the price list', () => {
     ['Cover-up Tattoo', '6 inches', 3000],
     ['Name Tattoo, colour', '2 inches', 1600],
     ['Design Tattoo, colour', '5 inches', 3000],
+    ['Name Tattoo', '45 inches', 15750],
+    ['Design Tattoo', '4.5 inches', 1800],
   ])('%s, %s', (style, size, expected) => {
     expect(amount('Tattoo', style, size)).toBe(expected);
   });
@@ -29,8 +31,16 @@ describe('the price list', () => {
     [9, 5400],
     [10, 6000],
     [11, 9350],
+    [40, 34000],
   ])('removal of %i inches', (size, expected) => {
     expect(amount('Removal', '', `${size} inches`)).toBe(expected);
+  });
+
+  it('reads a typed size', () => {
+    expect(['45', '4.50', '1', '0', '-3', 'abc', '1000', ''].map((text) => sizeFrom(text, 1))).toEqual([
+      '45 inches', '4.5 inches', '1 inch', '', '', '', '', '',
+    ]);
+    expect(sizeFrom('1', 2)).toBe('');
   });
 
   it('has fixed piercing prices', () => {

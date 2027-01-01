@@ -43,7 +43,8 @@ import { CALL_STATUSES, followUpDatesOf, isCallStatus } from '../leads/workflow'
 import { CITIES } from '../data/cities';
 import { EXECUTIVE_IN } from '../data/staff';
 import { PriceCalculator } from '../pricing/PriceCalculator';
-import { PRICE_LISTS, PRICED_SERVICES, priceOf, TATTOO_SIZES, withSaved } from '../pricing/prices';
+import { PRICE_LISTS, PRICED_SERVICES, priceOf, TATTOO_SIZES } from '../pricing/prices';
+import { SizeField } from '../pricing/SizeField';
 import { isRemoval } from '../removals/sittings';
 import {
   BRANCHES,
@@ -522,11 +523,13 @@ function LeadForm({ lead, client }: { lead: Lead | undefined; client: Person | u
                 )}
                 {/* While booking, the calculator below asks for the size and the total replaces the budget */}
                 {show.tattoo && (!show.booked || lead?.bill) && (
-                  <SelectField
+                  <SizeField
                     label="Tattoo size"
-                    options={withSaved(TATTOO_SIZES, values.size)}
+                    sizes={TATTOO_SIZES}
                     placeholder="Not set"
-                    {...text('size')}
+                    value={values.size}
+                    error={errors.size}
+                    onChange={(size) => change('size', size)}
                   />
                 )}
                 {show.tattoo && (

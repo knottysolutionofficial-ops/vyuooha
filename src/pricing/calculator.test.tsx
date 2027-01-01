@@ -109,6 +109,26 @@ describe('the price calculator', () => {
     expect(screen.getByLabelText('Total amount (₹)')).toHaveValue('1400');
   });
 
+  it('takes a custom size above 30 inches, and keeps it with the lead', async () => {
+    const user = await openLeads();
+    await fillNewLead(user, 'Tattoo');
+    await user.click(screen.getByRole('radio', { name: 'Booked' }));
+    await user.selectOptions(screen.getByLabelText('Style'), 'Name Tattoo');
+    await user.selectOptions(screen.getByLabelText('Size'), 'Custom size');
+    await user.type(screen.getByLabelText('Size in inches'), '45');
+    expect(screen.getByLabelText('Total amount (₹)')).toHaveValue('15750');
+    await user.type(screen.getByLabelText('Advance received (₹)'), '1000');
+    await save(user);
+    expect(stored('Test Customer')).toMatchObject({ actualBudget: 15750, tattooDetails: { size: '45 inches' } });
+
+    await user.click(screen.getByRole('link', { name: 'Test Customer' }));
+    await openStep(user, 'Service');
+    expect(screen.getByLabelText('Tattoo size')).toHaveValue('Custom size');
+    expect(screen.getByLabelText('Size in inches')).toHaveValue('45');
+    await user.selectOptions(screen.getByLabelText('Tattoo size'), '6 inches');
+    expect(screen.queryByLabelText('Size in inches')).not.toBeInTheDocument();
+  });
+
   it('asks only for what the service needs', async () => {
     const user = await openLeads();
     await fillNewLead(user, 'Removal');
