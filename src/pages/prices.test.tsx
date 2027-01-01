@@ -14,11 +14,13 @@ describe('the Price calculator page', () => {
   it('works out a price for reference, but an admin cannot change the list', async () => {
     const user = await openPrices('admin1');
     await user.selectOptions(screen.getByLabelText('Style'), 'Name Tattoo');
-    await user.selectOptions(screen.getByLabelText('Size'), '6 inches');
+    await user.clear(screen.getByLabelText('Size'));
+    await user.type(screen.getByLabelText('Size'), '6');
     expect(screen.getByText('₹2,100')).toBeInTheDocument();
     await user.click(screen.getByRole('radio', { name: 'Removal' }));
     expect(screen.queryByLabelText('Style')).not.toBeInTheDocument();
-    await user.selectOptions(screen.getByLabelText('Size'), '4 inches');
+    await user.clear(screen.getByLabelText('Size'));
+    await user.type(screen.getByLabelText('Size'), '4');
     expect(screen.getByText('₹3,200')).toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Piercing prices' })).toHaveTextContent('Belly piercing₹1,000');
     expect(screen.queryByRole('button', { name: 'Change prices' })).not.toBeInTheDocument();
@@ -52,7 +54,8 @@ describe('the Price calculator page', () => {
     await fillNewLead(admin, 'Tattoo');
     await admin.click(screen.getByRole('radio', { name: 'Booked' }));
     await admin.selectOptions(screen.getByLabelText('Style'), 'Name Tattoo');
-    await admin.selectOptions(screen.getByLabelText('Size'), '6 inches');
+    await admin.clear(screen.getByLabelText('Size'));
+    await admin.type(screen.getByLabelText('Size'), '6');
     expect(screen.getByLabelText('Total amount (₹)')).toHaveValue('2700');
   });
 });

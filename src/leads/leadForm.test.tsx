@@ -233,7 +233,8 @@ describe('lead form', () => {
     await openStep(user, 'Customer');
     await user.type(screen.getByLabelText('City'), 'Madurai');
     await openStep(user, 'Service');
-    await user.selectOptions(screen.getByLabelText('Tattoo size'), '6 inches');
+    await user.clear(screen.getByLabelText('Tattoo size'));
+    await user.type(screen.getByLabelText('Tattoo size'), '6');
     await user.type(screen.getByLabelText('Body placement'), 'Hand');
     await user.selectOptions(screen.getByLabelText('Preferred artist'), 'Artist Pranav');
     await openStep(user, 'Booking and payment');

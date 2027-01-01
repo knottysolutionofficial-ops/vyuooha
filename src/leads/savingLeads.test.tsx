@@ -118,7 +118,8 @@ describe('saving leads', () => {
     await user.click(screen.getByRole('link', { name: 'Test Customer' }));
     expect(screen.queryByRole('heading', { name: 'Tattoo details' })).not.toBeInTheDocument();
     await openStep(user, 'Service');
-    await user.selectOptions(screen.getByLabelText('Tattoo size'), '4 inches');
+    await user.clear(screen.getByLabelText('Tattoo size'));
+    await user.type(screen.getByLabelText('Tattoo size'), '4');
     await save(user);
     expect(screen.getByRole('status')).toHaveTextContent('saved as CBE-TAT-0035. Tattoo number CBE-20.');
   });

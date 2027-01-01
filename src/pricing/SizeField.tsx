@@ -1,62 +1,38 @@
 import { useState } from 'react';
-import { SelectField } from '../components/SelectField';
 import { TextField } from '../components/TextField';
-import { inchesOf, sizeFrom, withSaved } from './prices';
-
-const CUSTOM = 'Custom size';
+import { inchesOf, sizeFrom } from './prices';
 
 interface SizeFieldProps {
   label: string;
-  /** The sizes in the dropdown. Any other size is typed after choosing Custom size. */
-  sizes: readonly string[];
-  placeholder: string;
+  smallest: number;
+  /** As it is kept, such as "6 inches" */
   value: string;
   error?: string | undefined;
   onChange: (size: string) => void;
 }
 
-export function SizeField({ label, sizes, placeholder, value, error, onChange }: SizeFieldProps) {
-  // What is in the box, or null while the dropdown is used
+/** Only the number is typed. The word inch always stays beside it. */
+export function SizeField({ label, smallest, value, error, onChange }: SizeFieldProps) {
   const [typed, setTyped] = useState<string | null>(null);
-  const smallest = inchesOf(sizes[0] ?? '');
-  const saved = inchesOf(value) > 0 && !sizes.includes(value) ? String(inchesOf(value)) : null;
-  const text = typed !== null && sizeFrom(typed, smallest) === value ? typed : saved;
-  const wrong = Boolean(text) && !sizeFrom(text ?? '', smallest);
+  // What was typed, until the size is changed from outside. An old size in words is shown as it is.
+  const own = typed !== null && sizeFrom(typed, smallest) === value ? typed : null;
+  const text = own ?? (inchesOf(value) ? String(inchesOf(value)) : value);
+  const wrong = Boolean(own?.trim()) && !value;
 
   return (
-    <>
-      <SelectField
+    <div className="size-field">
+      <TextField
         label={label}
-        options={[...(text === null ? withSaved(sizes, value) : sizes), CUSTOM]}
-        placeholder={placeholder}
-        value={text === null ? value : CUSTOM}
-        error={error}
+        inputMode="decimal"
+        autoComplete="off"
+        value={text}
+        error={wrong ? `Type a number from ${smallest} to 999` : error}
         onChange={(event) => {
-          const chosen = event.target.value;
-          if (chosen === CUSTOM) {
-            const start = inchesOf(value) ? String(inchesOf(value)) : '';
-            setTyped(start);
-            onChange(sizeFrom(start, smallest));
-          } else {
-            setTyped(null);
-            onChange(chosen);
-          }
+          setTyped(event.target.value);
+          onChange(sizeFrom(event.target.value, smallest));
         }}
+        action={<span className="size-unit">inch</span>}
       />
-      {text !== null && (
-        <TextField
-          label="Size in inches"
-          inputMode="decimal"
-          autoComplete="off"
-          placeholder="Such as 45 or 4.5"
-          value={text}
-          error={wrong ? `Type a number from ${smallest} to 999` : undefined}
-          onChange={(event) => {
-            setTyped(event.target.value);
-            onChange(sizeFrom(event.target.value, smallest));
-          }}
-        />
-      )}
-    </>
+    </div>
   );
 }

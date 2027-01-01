@@ -3,7 +3,7 @@ import { SelectField } from '../components/SelectField';
 import { useCountUp } from '../motion/useCountUp';
 import type { Service } from '../types/lead';
 import { formatRupees } from '../utils/money';
-import { inchesOf, LARGEST, PRICE_LISTS, priceOf, withSaved, type PriceChoice } from './prices';
+import { inchesOf, PRICE_LISTS, priceOf, withSaved, type PriceChoice } from './prices';
 import { SizeField } from './SizeField';
 
 interface PriceCalculatorProps {
@@ -19,11 +19,14 @@ function Amount({ amount }: { amount: number }) {
   return <strong aria-hidden="true">{formatRupees(useCountUp(amount))}</strong>;
 }
 
-/** A ruler that fills up to the chosen size. It only illustrates the chosen size. */
+/** Up to this many inches the ruler has a line for each. */
+const LONG = 30;
+
+/** A ruler that fills up to the chosen size. It only illustrates the typed size. */
 function Ruler({ size }: { size: string }) {
   const length = inchesOf(size);
-  const long = length > LARGEST;
-  const scale = long ? Math.ceil(length / 10) * 10 : length > 12 ? LARGEST : 12;
+  const long = length > LONG;
+  const scale = long ? Math.ceil(length / 10) * 10 : length > 12 ? LONG : 12;
   // A long ruler has a line for every 10 inches, as one for each would fill it
   const lines = long ? scale / 10 : scale;
   const style = { '--inches': length, '--scale': scale, '--lines': lines } as CSSProperties;
@@ -60,12 +63,11 @@ export function PriceCalculator({ service, choice, onChange, onPrice }: PriceCal
             onChange={(event) => choose({ ...choice, kind: event.target.value })}
           />
         )}
-        {list.sizes.length > 0 && (
+        {list.smallest !== null && (
           <SizeField
             key={service}
             label="Size"
-            sizes={list.sizes}
-            placeholder="Choose"
+            smallest={list.smallest}
             value={choice.size}
             onChange={(size) => choose({ ...choice, size })}
           />
@@ -83,7 +85,7 @@ export function PriceCalculator({ service, choice, onChange, onPrice }: PriceCal
               </span>
             </>
           ) : (
-            <span className="muted">Choose above and the amount is filled in.</span>
+            <span className="muted">Fill in the above and the amount comes here.</span>
           )}
         </p>
       {list.note && <p className="muted">{list.note}</p>}

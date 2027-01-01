@@ -3203,3 +3203,16 @@ a.nav-item:not(.active):hover {
   margin-top: 16px;
   font-size: 13px;
 }
+
+/* The unit stays inside the right edge of the size */
+.size-field .field input:not(:only-child) {
+  padding-right: 56px;
+}
+.size-unit {
+  position: absolute;
+  top: 50%;
+  right: 14px;
+  color: var(--color-muted);
+  transform: translateY(-50%);
+  pointer-events: none;
+}

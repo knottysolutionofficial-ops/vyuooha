@@ -69,7 +69,8 @@ describe('an artist', () => {
     await openStep(user, 'Service');
     await user.clear(screen.getByLabelText('Body placement'));
     await user.type(screen.getByLabelText('Body placement'), 'Forearm');
-    await user.selectOptions(screen.getByLabelText('Tattoo size'), '4 inches');
+    await user.clear(screen.getByLabelText('Tattoo size'));
+    await user.type(screen.getByLabelText('Tattoo size'), '4');
     await user.click(screen.getByRole('button', { name: 'Save lead' }));
     cleanup();
     sessionStorage.clear();

@@ -58,18 +58,15 @@ const REMOVAL_ROWS: readonly { upTo: number; id: RateId }[] = [
   { upTo: 10, id: 'removal10' },
   { upTo: Infinity, id: 'removalOver' },
 ];
+export const TATTOO_SMALLEST = 1;
 const REMOVAL_SMALLEST = 2;
 const STYLE_IDS: readonly RateId[] = ['name', 'design', 'coverUp'];
 const TATTOO_RATES = RATES.filter(({ id }) => STYLE_IDS.includes(id));
 const PIERCING_RATES = RATES.filter(({ service }) => service === 'Piercing');
 
-/** The last size in the dropdown. A larger one is typed as a custom size. */
-export const LARGEST = 30;
 const COLOUR = ', colour';
 
 const sizeText = (size: number) => (size === 1 ? '1 inch' : `${size} inches`);
-const inches = (from: number) =>
-  Array.from({ length: LARGEST - from + 1 }, (_, index) => sizeText(from + index));
 
 /** A typed "45" as "45 inches". Empty when it is not a size from the smallest to 999. */
 export function sizeFrom(text: string, smallest: number): string {
@@ -81,30 +78,29 @@ export const TATTOO_STYLES: readonly string[] = TATTOO_RATES.flatMap(({ label })
   label,
   label + COLOUR,
 ]);
-export const TATTOO_SIZES: readonly string[] = inches(1);
 
 interface PriceList {
   /** What the first dropdown is called, or null when only the size matters. */
   kindLabel: string | null;
   kinds: readonly string[];
-  /** Empty when the size does not matter. */
-  sizes: readonly string[];
+  /** The smallest size in inches, or null when the size does not matter. */
+  smallest: number | null;
   note?: string;
 }
 
 /** What the calculator asks for. Services without a price list have no calculator. */
 export const PRICE_LISTS: Partial<Record<Service, PriceList>> = {
-  Tattoo: { kindLabel: 'Style', kinds: TATTOO_STYLES, sizes: TATTOO_SIZES },
+  Tattoo: { kindLabel: 'Style', kinds: TATTOO_STYLES, smallest: TATTOO_SMALLEST },
   Removal: {
     kindLabel: null,
     kinds: [],
-    sizes: inches(REMOVAL_SMALLEST),
+    smallest: REMOVAL_SMALLEST,
     note: 'The final price may vary with the tattoo colour, ink depth and number of sessions.',
   },
   Piercing: {
     kindLabel: 'Piercing',
     kinds: PIERCING_RATES.map(({ label }) => label),
-    sizes: [],
+    smallest: null,
     note: 'For other piercings, type the total yourself.',
   },
 };
@@ -122,7 +118,7 @@ export interface Price {
   working: string;
 }
 
-/** "5 inches" as 5, or 0 when no size is chosen. */
+/** "5 inches" as 5, or 0 when there is no size. */
 export const inchesOf = (size: string) => Number(/^(\d+(?:\.\d+)?) inch(es)?$/.exec(size)?.[1] ?? 0);
 
 /** The price from the current list, or null until enough is chosen. */
