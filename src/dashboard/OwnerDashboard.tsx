@@ -17,6 +17,7 @@ import { BRANCH_COLORS } from '../components/branchColors';
 import { countBy, filterByBranch } from '../utils/leads';
 import { formatRupees, shortRupees } from '../utils/money';
 import { useToday } from '../utils/useToday';
+import { PaymentModeCard } from './PaymentModeCard';
 
 /** For the MD and manager: money, both branches side by side and how the staff are doing.
     The calls to make are left to the admins. */
@@ -96,6 +97,8 @@ export function OwnerDashboard() {
           to="/appointments?view=completed"
         />
       </dl>
+
+      <PaymentModeCard leads={leads} today={today} />
 
       {branches.map((name) => (
         <TargetCard key={name} branch={name} leads={filterByBranch(allLeads, name)} />

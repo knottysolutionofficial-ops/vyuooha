@@ -45,6 +45,23 @@ describe('the ledger', () => {
   });
 });
 
+describe('the dashboard', () => {
+  it('shows the money received by the chosen mode of payment', async () => {
+    const user = await openDashboard();
+    const card = within(screen.getByRole('region', { name: 'Money received by mode of payment' }));
+    await user.click(card.getByRole('button', { name: 'Last 3 months' }));
+    const amountOf = (label: string) =>
+      Number(card.getByText(label, { selector: 'dt' }).nextElementSibling?.textContent?.replace(/\D/g, ''));
+    const modes = ['Cash', 'UPI', 'Card', 'Bank transfer'].map(amountOf);
+    expect(amountOf('Total received')).toBeGreaterThan(0);
+    expect(modes.reduce((sum, amount) => sum + amount, 0)).toBe(amountOf('Total received'));
+
+    await user.selectOptions(card.getByLabelText('Mode of payment'), 'UPI');
+    expect(amountOf('UPI')).toBe(modes[1]);
+    expect(card.queryByText('Cash', { selector: 'dt' })).not.toBeInTheDocument();
+  });
+});
+
 describe('the Billing page', () => {
   it('takes a payment from the list, then shows it under Payments received', async () => {
     const user = await openDashboard();
