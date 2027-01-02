@@ -130,13 +130,22 @@ describe('the stock page', () => {
     expect(table.getByText('Sent to Ramanathapuram')).toBeInTheDocument();
   });
 
-  it('lets an admin buy and take out, but not change products, counts or records', async () => {
+  it('lets an admin add items, buy and take out, but not change products, counts or records', async () => {
     await openCounted();
     const user = await again('admin1');
     await user.click(screen.getByRole('link', { name: /^Inventory/ }));
     expect(screen.getByRole('button', { name: 'New purchase' })).toBeInTheDocument();
+    await press(user, '+ Add item');
+    await user.type(dialog().getByLabelText(/^Product name/), 'Stencil paper');
+    await user.type(dialog().getByLabelText(/^Group/), 'Tattoo supplies');
+    await user.type(dialog().getByLabelText(/^In stock now/), '20');
+    await user.click(dialog().getByRole('button', { name: 'Add item' }));
+    expect(have('Stencil paper')).toBe(20);
     await press(user, 'More for Needle 3RL');
-    for (const name of ['+ Add item', 'Count stock', 'Edit Needle 3RL']) {
+    expect(screen.queryByRole('button', { name: 'Edit Needle 3RL' })).not.toBeInTheDocument();
+    await user.type(screen.getByLabelText('Search items'), 'stencil');
+    await press(user, 'More for Stencil paper');
+    for (const name of ['Count stock', 'Edit Stencil paper']) {
       expect(screen.queryByRole('button', { name })).not.toBeInTheDocument();
     }
     await user.click(screen.getByRole('link', { name: 'History' }));

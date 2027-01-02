@@ -86,7 +86,7 @@ export function StockList({ branch, onEdit, onTake, onHistory }: StockListProps)
         <p>
           {manages
             ? `Add the studio’s own list of ${STARTER_PRODUCTS.length} products in one step, then change, add or delete anything you like. Or add your products one by one with Add item.`
-            : 'The manager or MD adds the products first.'}
+            : 'Add your products one by one with Add item, or ask the manager or MD to add the studio’s own list in one step.'}
         </p>
         {manages && (
           <div className="card-button">

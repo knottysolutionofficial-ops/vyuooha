@@ -21,8 +21,8 @@ type Window =
   | { name: 'take'; product?: Product }
   | { name: 'count' };
 
-/** Everything the studio keeps, for one branch. The admins buy and take out. Only the manager and MD change
-    items, correct the count and delete records. */
+/** Everything the studio keeps, for one branch. The admins add items, buy and take out. Only the
+    manager and MD change items, correct the count and delete records. */
 export function StockPage() {
   const { branch: shown } = useLayout();
   const branch = shown === 'All' ? 'Coimbatore' : shown;
@@ -51,10 +51,14 @@ export function StockPage() {
               <Button className="button-secondary" onClick={() => setOpen({ name: 'purchase' })}>
                 New purchase
               </Button>
-              {!manages && <Button onClick={() => setOpen({ name: 'take' })}>Take out</Button>}
+              {!manages && (
+                <Button className="button-secondary" onClick={() => setOpen({ name: 'take' })}>
+                  Take out
+                </Button>
+              )}
             </>
           )}
-          {manages && <Button onClick={() => setOpen({ name: 'product' })}>+ Add item</Button>}
+          <Button onClick={() => setOpen({ name: 'product' })}>+ Add item</Button>
           {manages && !empty && (
             <RowMenu label="More for the inventory" title="Count stock or take out">
               {(closeMenu) => (

@@ -3,7 +3,7 @@ import type { Role, User } from '../types/user';
 /** The parts of the CRM a login can open. Everyone has a dashboard, made for their role.
     - work: leads, follow-ups, bookings, billing, removal sets, clients, and the stock with its purchases and expenses
     - posts: the Posts page
-    - manage: the owner's dashboard, staff ratings, attendance and salaries, reports, products and stock counts, the backup, the sales target and where the service numbers start
+    - manage: the owner's dashboard, staff ratings, attendance and salaries, reports, changing products and stock counts, the backup, the sales target and where the service numbers start
     - users: adding users, with their role and branch
     - artist: only the artist's own booked customers
     - own: a person's report on their own work, and nobody else's

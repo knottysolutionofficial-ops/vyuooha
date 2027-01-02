@@ -3,6 +3,7 @@ import { CheckboxField } from '../components/CheckboxField';
 import { Button } from '../components/Button';
 import { SelectField } from '../components/SelectField';
 import { TextField } from '../components/TextField';
+import { can } from '../auth/access';
 import { useSignedInUser } from '../auth/AuthContext';
 import { useNotify } from '../layout/NoticeContext';
 import type { Branch } from '../types/lead';
@@ -218,7 +219,7 @@ export function ProductDialog({ product, branch, onClose }: ProductDialogProps) 
             value={count}
             onChange={(event) => setCount(event.target.value)}
             error={shown(errors.count)}
-            hint="You can also count later"
+            hint={can(me, 'manage') ? 'You can also count later' : 'Count it now. Later only the manager or MD corrects it'}
           />
         )}
       </div>
