@@ -110,7 +110,7 @@ export function ExpenseList({ branch }: { branch: Branch }) {
                   </button>
                 </div>
               ) : (
-                <Link to="/stock?view=purchases">See purchases</Link>
+                <Link to="/purchases">See purchases</Link>
               ),
           },
         ]

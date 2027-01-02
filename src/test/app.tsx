@@ -55,10 +55,18 @@ export function openDashboardIn(branch: Branch) {
 
 export async function openLeads() {
   const user = await openDashboard();
-  await user.click(screen.getByRole('link', { name: 'Leads' }));
+  await user.click(screen.getByRole('link', { name: /^Enquiries/ }));
   return user;
 }
 type User = Awaited<ReturnType<typeof openLeads>>;
+
+/** Opens a menu entry, then one of the links at the top of its pages. */
+export async function openPage(user: User, entry: string, page: string) {
+  const menu = within(screen.getByRole('navigation', { name: 'Main' }));
+  await user.click(menu.getByRole('link', { name: new RegExp(`^${entry}`) }));
+  const pages = within(screen.getByRole('navigation', { name: `More in ${entry}` }));
+  await user.click(pages.getByRole('link', { name: new RegExp(`^${page}`) }));
+}
 
 /** Opens the three dots of a customer in the Leads list. */
 export const openMore = (user: User, name: string) =>

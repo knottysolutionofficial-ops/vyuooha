@@ -20,6 +20,7 @@ function fill() {
 
 async function openDialog() {
   const user = await logIn('md');
+  await user.click(screen.getByRole('link', { name: 'Settings' }));
   await user.click(screen.getByRole('link', { name: 'Backup' }));
   await user.click(screen.getByRole('button', { name: 'Delete all data' }));
   return { user, dialog: within(screen.getByRole('dialog')) };
@@ -46,7 +47,7 @@ it('deletes the entries but keeps logins and settings', async () => {
   expect(saved('users-v4')).not.toBeNull();
 
   // The open pages are empty at once, and the fake leads do not come back
-  await user.click(screen.getByRole('link', { name: 'Leads' }));
+  await user.click(screen.getByRole('link', { name: /^Enquiries/ }));
   expect(screen.queryAllByText(/CBE-TAT-\d+/)).toHaveLength(0);
 });
 
@@ -72,6 +73,7 @@ it('resets the settings too when asked, after a copy, and stops the folder backu
 
 it('is not offered to the manager', async () => {
   const user = await logIn('manager');
+  await user.click(screen.getByRole('link', { name: 'Settings' }));
   await user.click(screen.getByRole('link', { name: 'Backup' }));
   expect(screen.queryByRole('button', { name: 'Delete all data' })).not.toBeInTheDocument();
 });

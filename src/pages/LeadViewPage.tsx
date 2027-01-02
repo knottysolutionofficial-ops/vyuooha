@@ -224,7 +224,7 @@ function LeadView({ lead }: { lead: Lead }) {
                 'Uploaded',
                 lead.postStatus === "Don't Post" ? 'Not needed' : lead.postUploaded ? 'Yes' : 'No',
               ],
-              ['In Clients', missing.length === 0 ? 'Yes' : `Still to do: ${missing.join(', ')}`],
+              ['In Customers', missing.length === 0 ? 'Yes' : `Still to do: ${missing.join(', ')}`],
             ]}
           />
         </Card>

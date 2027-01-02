@@ -2,7 +2,7 @@ import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { createMockLeads } from '../data/mockLeads';
 import type { Lead } from '../types/lead';
-import { enter, fillNewLead, logIn, openDashboard, save, TEST_USERS } from '../test/app';
+import { enter, fillNewLead, logIn, openDashboard, save, TEST_USERS, openPage } from '../test/app';
 
 type User = Awaited<ReturnType<typeof openDashboard>>;
 
@@ -28,7 +28,7 @@ const savedLead = () =>
 describe('users', () => {
   it('adds an admin who can log in and only sees their branch', async () => {
     const user = await openDashboard();
-    await user.click(screen.getByRole('link', { name: 'Users' }));
+    await openPage(user, 'Settings', 'Users');
     await user.click(screen.getByRole('button', { name: 'Add user' }));
     const dialog = within(screen.getByRole('dialog'));
     await user.type(dialog.getByLabelText('Name'), 'Test Person');
@@ -54,10 +54,10 @@ describe('users', () => {
     expect(await screen.findByText('Ramanathapuram branch')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Open dashboard' }));
     expect(await screen.findByRole('heading', { name: /^Good .*, Vyuooha$/ })).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: 'Users' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Settings' })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /^Posts/ })).not.toBeInTheDocument();
     expect(screen.queryByLabelText('Branch')).not.toBeInTheDocument();
-    await user.click(screen.getByRole('link', { name: 'Leads' }));
+    await user.click(screen.getByRole('link', { name: /^Enquiries/ }));
     expect(screen.getByText('18 shown')).toBeInTheDocument();
     await fillLead(user, () => {
       // Their name comes from the login, so the form does not ask
@@ -79,11 +79,11 @@ describe('users', () => {
       JSON.stringify(createMockLeads(new Date()).map((lead) => ({ ...lead, executive: 'Admin 1' }))),
     );
     const user = await openDashboard();
-    await user.click(screen.getByRole('link', { name: 'Users' }));
+    await openPage(user, 'Settings', 'Users');
     expect(screen.getByRole('button', { name: 'Edit Executive Ramnad' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Edit Executive Coimbatore SPL' })).toBeInTheDocument();
     expect(document.body).not.toHaveTextContent(/Admin [12]/);
-    await user.click(screen.getByRole('link', { name: 'Leads' }));
+    await user.click(screen.getByRole('link', { name: /^Enquiries/ }));
     await user.click(screen.getByRole('link', { name: 'Add lead' }));
     expect(screen.getByLabelText('Executive')).toHaveValue('Executive Coimbatore');
     const branches = screen.getAllByLabelText('Branch');
@@ -93,7 +93,7 @@ describe('users', () => {
 
   it('gives Coimbatore a second executive, who enters leads in their own name', async () => {
     const user = await logIn('admin3');
-    await user.click(screen.getByRole('link', { name: 'Leads' }));
+    await user.click(screen.getByRole('link', { name: /^Enquiries/ }));
     await fillLead(user, () => {
       expect(screen.queryByLabelText('Executive')).not.toBeInTheDocument();
       expect(screen.queryByLabelText('Branch')).not.toBeInTheDocument();
@@ -103,7 +103,7 @@ describe('users', () => {
 
   it('lets a manager add admins and artists, but not touch the MD', async () => {
     const user = await logIn('manager');
-    await user.click(screen.getByRole('link', { name: 'Users' }));
+    await openPage(user, 'Settings', 'Users');
     expect(screen.queryByRole('button', { name: 'Edit MD' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Switch off MD' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Edit Artist Vetri' })).toBeInTheDocument();
@@ -134,7 +134,7 @@ describe('users', () => {
 
   it('lets an added user log in from a new tab', async () => {
     const user = await openDashboard();
-    await user.click(screen.getByRole('link', { name: 'Users' }));
+    await openPage(user, 'Settings', 'Users');
     await user.click(screen.getByRole('button', { name: 'Add user' }));
     const dialog = within(screen.getByRole('dialog'));
     await user.type(dialog.getByLabelText('Name'), 'Test Manager');
@@ -153,7 +153,7 @@ describe('users', () => {
 
   it('sets a password for a user who had none, and keeps it on later edits', async () => {
     const user = await openDashboard();
-    await user.click(screen.getByRole('link', { name: 'Users' }));
+    await openPage(user, 'Settings', 'Users');
     const edit = async (field: string, text: string) => {
       await user.click(screen.getByRole('button', { name: 'Edit Executive Coimbatore' }));
       const dialog = within(screen.getByRole('dialog'));
@@ -169,7 +169,7 @@ describe('users', () => {
 
   it('keeps a switched-off user out, and an MD cannot switch themselves off', async () => {
     const user = await openDashboard();
-    await user.click(screen.getByRole('link', { name: 'Users' }));
+    await openPage(user, 'Settings', 'Users');
     expect(screen.queryByRole('button', { name: 'Switch off MD' })).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Switch off Executive Coimbatore' }));
     await switchTo(user, 'MD', 'admin1');

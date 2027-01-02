@@ -81,7 +81,7 @@ describe('week offs', () => {
       JSON.stringify({ terms: [{ userId: 'U-3', start: today, weekOff: [{ from: today, value: 'Tuesday' }], salary: [] }] }),
     );
     const user = await logIn('manager');
-    await user.click(screen.getByRole('link', { name: 'Staff attendance' }));
+    await user.click(screen.getByRole('link', { name: 'Staff & Artists' }));
     await user.click(screen.getByRole('link', { name: 'Leave and week offs' }));
     await user.click(screen.getByRole('button', { name: 'Change a week off' }));
     const dialog = within(screen.getByRole('dialog'));

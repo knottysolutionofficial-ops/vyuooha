@@ -47,7 +47,7 @@ export const STARTER_PRODUCTS: readonly Product[] = ROWS.flatMap(
     })),
 );
 
-/** The free kit after a tattoo starts with the ointment for clients. */
+/** The free kit starts with the ointment for clients. Other services give the same one. See needsOf */
 export const STARTER_KIT: ServiceList = {
   work: [],
   kit: STARTER_PRODUCTS.filter(({ name }) => name === 'A&D client ointment').map(({ id }) => ({

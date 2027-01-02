@@ -13,7 +13,7 @@ import { formatRupees } from '../utils/money';
 import { useToday } from '../utils/useToday';
 import { ItemsText } from './ItemsText';
 import { ServiceListDialog } from './ServiceListDialog';
-import { jobsOf, jobsToRecord, valueOf, type Job } from './stock';
+import { jobsOf, jobsToRecord, needsOf, valueOf, type Job } from './stock';
 import { useStock } from './StockContext';
 import { jobName, WorkItemsDialog } from './WorkItemsDialog';
 
@@ -123,16 +123,16 @@ export function WorkItemsList({ branch }: { branch: Branch }) {
       >
         <p className="muted">
           The window for a finished work starts with this list, so nobody types the same items again. The
-          aftercare kit is free and never on the bill.
+          aftercare kit is free with every service and never on the bill.
         </p>
         <dl className="facts service-lists">
           {SERVICES.map((item) => {
-            const needs = lists[item];
+            const needs = needsOf(lists, item);
             return (
               <div key={item}>
                 <dt>{item}</dt>
                 <dd>
-                  {needs && needs.work.length + needs.kit.length > 0 ? (
+                  {needs.work.length + needs.kit.length > 0 ? (
                     <ItemsText lines={[...needs.work, ...needs.kit.map((line) => ({ ...line, kit: true as const }))]} />
                   ) : (
                     <span className="muted">No list yet</span>

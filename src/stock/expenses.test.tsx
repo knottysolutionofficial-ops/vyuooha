@@ -37,7 +37,7 @@ describe('expenses', () => {
 
 const openExpenses = async (username: string) => {
   const user = await logIn(username);
-  await user.click(screen.getByRole('link', { name: /^Inventory and expenses/ }));
+  await user.click(screen.getByRole('link', { name: 'Purchases' }));
   await user.click(screen.getByRole('link', { name: /^Expenses/ }));
   return user;
 };
@@ -71,7 +71,7 @@ it('adds last month’s rent again, and shows salaries and income only to the ma
   const dialog = within(screen.getByRole('dialog'));
   await admin.type(dialog.getByLabelText('What for'), 'stock purchases');
   await admin.click(dialog.getByRole('button', { name: 'Save expense' }));
-  expect(dialog.getByText('Use Record purchase, so the stock goes up too')).toBeInTheDocument();
+  expect(dialog.getByText('Use New purchase, so the stock goes up too')).toBeInTheDocument();
   await admin.clear(dialog.getByLabelText('What for'));
   await admin.type(dialog.getByLabelText('What for'), 'tea and snacks');
   await admin.type(dialog.getByLabelText('Amount (₹)'), '120');

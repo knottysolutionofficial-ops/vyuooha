@@ -55,7 +55,7 @@ export function LeadsPage() {
   const text = search.value.trim().toLowerCase();
   const digits = text.replace(/\s/g, '');
   const inBranch = filterByBranch(leads, branch);
-  /** Finished leads live in Clients. Searching or choosing Completed still finds them here, and so does
+  /** Finished leads live in Customers. Searching or choosing Completed still finds them here, and so does
       choosing Removal, because a finished set is often followed by the next one. */
   const withClients =
     text !== '' || status.value === 'Completed' || service.value === 'Removal';
@@ -78,10 +78,10 @@ export function LeadsPage() {
     <>
       <div className="page-title page-title-actions">
         <div>
-          <h1>Leads</h1>
+          <h1>Enquiries</h1>
           <p>
             {place}.{' '}
-            {clientCount > 0 && <Link to="/clients">{clientCount} completed are in Clients</Link>}
+            {clientCount > 0 && <Link to="/clients">{clientCount} completed are in Customers</Link>}
           </p>
         </div>
         <Link to="/leads/new" className="button">

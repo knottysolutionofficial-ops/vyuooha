@@ -1,6 +1,6 @@
 import { cleanup, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { fillNewLead, open, openDashboard, openLeads, openStep, save } from '../test/app';
+import { fillNewLead, open, openDashboard, openLeads, openStep, save, openPage } from '../test/app';
 import type { Lead } from '../types/lead';
 
 const stored = (name: string) =>
@@ -177,7 +177,7 @@ describe('the price calculator', () => {
 
   it('works while booking from a call, and keeps the tattoo style and size', async () => {
     const user = await openDashboard();
-    await user.click(screen.getByRole('link', { name: /^Follow-ups,/ }));
+    await openPage(user, 'Enquiries', 'Follow-ups');
     const name = (JSON.parse(localStorage.getItem('vyuooha-crm-leads-v11') ?? '[]') as Lead[]).find(
       (lead) =>
         lead.service === 'Tattoo' &&

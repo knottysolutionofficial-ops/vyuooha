@@ -171,7 +171,7 @@ export function MonthReport({ person, month, today, showSalary, onEdit }: MonthR
       )}
       {!mine && (
         <p className="muted">
-          Leave and week offs are counted once the manager sets the week off in Staff attendance, Settings.
+          Leave and week offs are counted once the manager sets the week off in Staff &amp; Artists, Attendance settings.
         </p>
       )}
       <ReportTable

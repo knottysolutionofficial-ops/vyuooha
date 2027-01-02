@@ -74,7 +74,7 @@ export function ClientsPage() {
   return (
     <>
       <div className="page-title">
-        <h1>Clients</h1>
+        <h1>Customers</h1>
         <p>
           {place}. Work done, fully paid and the post finished.{' '}
           {waiting > 0 &&

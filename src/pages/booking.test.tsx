@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import type { Lead } from '../types/lead';
-import { fillNewLead, open, openDashboard, openLeads, openStep, save } from '../test/app';
+import { fillNewLead, open, openDashboard, openLeads, openStep, save, openPage } from '../test/app';
 import { addDays, toIsoDate } from '../utils/dates';
 
 const stored = (name: string) =>
@@ -13,7 +13,7 @@ const day = (offset: number) => toIsoDate(addDays(new Date(), offset));
 describe('booking an appointment', () => {
   it('needs an advance when a call ends in a booking', async () => {
     const user = await openDashboard();
-    await user.click(screen.getByRole('link', { name: /^Follow-ups,/ }));
+    await openPage(user, 'Enquiries', 'Follow-ups');
     await user.click(screen.getByRole('link', { name: /^Today \d/ }));
     await user.click(screen.getByRole('button', { name: 'Log call with Vimal N' }));
     await user.click(screen.getByRole('radio', { name: 'Booked' }));

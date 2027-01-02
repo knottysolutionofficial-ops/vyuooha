@@ -1,12 +1,12 @@
 import { useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { can } from '../auth/access';
 import { useSignedInUser } from '../auth/AuthContext';
 import { Button } from '../components/Button';
 import { Card } from '../components/Card';
 import { DataTable, type Column } from '../components/DataTable';
-import { Filters } from '../components/Filters';
-import { SelectField } from '../components/SelectField';
-import { TextField } from '../components/TextField';
+import { RowMenu } from '../components/RowMenu';
+import { ViewTabs } from '../components/ViewTabs';
 import { useNotify } from '../layout/NoticeContext';
 import { BRANCHES, type Branch } from '../types/lead';
 import { formatRupees } from '../utils/money';
@@ -14,14 +14,13 @@ import { StockBar } from './StockBar';
 import { ProductPicture } from './ProductPicture';
 import { STARTER_KIT, STARTER_PRODUCTS } from './starterList';
 import {
-  countText, fullName, lastPurchase, statusOf, stockIn, toBuy, USED_BY, valueOf, type Product, type StockStatus,
+  countText, fullName, lastPurchase, skuOf, statusOf, stockIn, tidy, toBuy, valueOf, type Product, type StockStatus,
 } from './stock';
 import { useStock } from './StockContext';
 
 const TONES: Record<StockStatus, string> = {
-  'In stock': 'good', Low: 'warm', 'Out of stock': 'bad', 'Not counted': 'neutral',
+  'In stock': 'good', 'Low soon': 'warm', Reorder: 'bad', 'Out of stock': 'bad', 'Not counted': 'neutral',
 };
-const HIDDEN = 'Not in use';
 
 export function StockBadge({ status }: { status: StockStatus }) {
   return <span className={`badge badge-${TONES[status]}`}>{status}</span>;
@@ -34,35 +33,46 @@ interface StockListProps {
   onHistory: (product: Product) => void;
 }
 
-/** Every product with its photo and how many the branch has. */
+/** Every item with its supplier, cost and how many the branch has. */
 export function StockList({ branch, onEdit, onTake, onHistory }: StockListProps) {
   const book = useStock();
   const { products, entries } = book;
   const me = useSignedInUser();
   const notify = useNotify();
   const manages = can(me, 'manage');
+  const [params] = useSearchParams();
   const [search, setSearch] = useState('');
-  const [group, setGroup] = useState('');
-  const [usedBy, setUsedBy] = useState('');
-  const [show, setShow] = useState('');
 
   const stock = stockIn(entries, branch);
   const other = BRANCHES.find((item) => item !== branch) ?? branch;
   const otherStock = stockIn(entries, other);
   const active = products.filter((item) => item.active);
-  const statusFor = (product: Product) => statusOf(product, stock.get(product.id));
+  const low = new Set(toBuy(book, branch).map(({ id }) => id));
+  const uncounted = active.filter(({ id }) => !stock.has(id));
+  const hidden = products.filter((item) => !item.active);
   /** Groups stand in the order they were first added, so the needles stay on top */
   const groups = [...new Set(products.map(({ category }) => category))];
+  const tabs = [
+    { view: 'all', label: 'All items', count: active.length, items: active },
+    ...[...new Set(active.map(({ category }) => category))].map((category) => ({
+      view: `group:${category}`,
+      label: category,
+      items: active.filter((item) => item.category === category),
+    })),
+    { view: 'low', label: 'Low stock', count: low.size, items: active.filter(({ id }) => low.has(id)) },
+    ...(uncounted.length > 0 && uncounted.length < active.length
+      ? [{ view: 'uncounted', label: 'Not counted', count: uncounted.length, items: uncounted }]
+      : []),
+    ...(manages && hidden.length > 0
+      ? [{ view: 'hidden', label: 'Not in use', count: hidden.length, items: hidden }]
+      : []),
+  ];
+  const tab = tabs.find(({ view }) => view === params.get('show')) ?? tabs[0];
   const words = search.toLowerCase().split(/\s+/).filter(Boolean);
-  const rows = products
+  const rows = (tab?.items ?? [])
     .filter((product) => {
-      const text = `${fullName(product)} ${product.category}`.toLowerCase();
-      return (
-        words.every((word) => text.includes(word)) &&
-        (!group || product.category === group) &&
-        (!usedBy || product.usedBy === usedBy) &&
-        (show === HIDDEN ? !product.active : product.active && (!show || statusFor(product) === show))
-      );
+      const text = `${fullName(product)} ${skuOf(product)} ${product.category}`.toLowerCase();
+      return words.every((word) => text.includes(word));
     })
     .sort(
       (a, b) =>
@@ -75,7 +85,7 @@ export function StockList({ branch, onEdit, onTake, onHistory }: StockListProps)
       <Card title="Start the stock">
         <p>
           {manages
-            ? `Add the studio’s own list of ${STARTER_PRODUCTS.length} products in one step, then change, add or delete anything you like. Or add your products one by one with Add product.`
+            ? `Add the studio’s own list of ${STARTER_PRODUCTS.length} products in one step, then change, add or delete anything you like. Or add your products one by one with Add item.`
             : 'The manager or MD adds the products first.'}
         </p>
         {manages && (
@@ -83,7 +93,7 @@ export function StockList({ branch, onEdit, onTake, onHistory }: StockListProps)
             <Button
               onClick={() =>
                 notify(
-                  `${STARTER_PRODUCTS.length} products added. Next, press Count stock.`,
+                  `${STARTER_PRODUCTS.length} products added. Next, press the three dots, then Count stock.`,
                   book.saveProducts(STARTER_PRODUCTS, { Tattoo: STARTER_KIT }),
                 )
               }
@@ -98,152 +108,120 @@ export function StockList({ branch, onEdit, onTake, onHistory }: StockListProps)
 
   const columns: readonly Column<Product>[] = [
     {
-      header: 'Product',
+      header: 'Item',
       render: (product) => (
         <div className="product-cell">
-          <ProductPicture product={product} />
+          {product.image && <ProductPicture product={product} size={36} />}
           <div>
             <button
               type="button"
-              className="text-button staff-name"
+              className="item-name"
               aria-label={`History of ${fullName(product)}`}
               onClick={() => onHistory(product)}
             >
               {fullName(product)}
             </button>
-            <span className="cell-note">
-              {product.category}
-              {product.reusable && ', used again'}
-            </span>
+            <span className="cell-note">SKU {skuOf(product)}</span>
           </div>
         </div>
       ),
     },
+    { header: 'Category', render: ({ category }) => category },
     {
-      header: 'In stock',
+      header: 'Supplier',
+      render: ({ id }) => lastPurchase(entries, id)?.entry.supplier || <span className="muted">–</span>,
+    },
+    {
+      header: 'Stock',
       render: (product) => {
         const have = stock.get(product.id);
         const there = otherStock.get(product.id);
         return (
           <div>
-            {have === undefined ? '–' : <strong>{countText(have, product.unit)}</strong>}
-            {have !== undefined && <StockBar have={have} lowAt={product.lowAt} />}
+            {have === undefined ? <span className="muted">–</span> : countText(have, product.unit)}
             {have !== undefined && have < 0 && <span className="cell-note late">More used than counted. Count again</span>}
             {manages && there !== undefined && <span className="cell-note">{other}: {countText(there, product.unit)}</span>}
           </div>
         );
       },
     },
-    { header: 'Status', render: (product) => <StockBadge status={statusFor(product)} /> },
-    { header: 'Warn at', render: ({ lowAt, unit }) => countText(lowAt, unit) },
+    { header: 'Level', render: ({ id, lowAt }) => <StockBar have={stock.get(id) ?? 0} lowAt={lowAt} /> },
     ...(manages
       ? [
           {
-            header: 'Last price',
-            render: ({ id, unit }: Product) => {
+            header: 'Unit cost',
+            render: ({ id }: Product) => {
               const last = lastPurchase(entries, id);
-              return last ? `${formatRupees(Math.round(last.price * 100) / 100)} a ${unit}` : <span className="muted">Not bought yet</span>;
+              return last ? <strong>{formatRupees(tidy(last.price))}</strong> : <span className="muted">–</span>;
             },
           },
         ]
       : []),
+    { header: 'Status', render: (product) => <StockBadge status={statusOf(product, stock.get(product.id))} /> },
     {
       header: 'Action',
-      render: (product) => (
-        <div className="lead-buttons">
-          {product.active && (
-            <Button
-              className="button-secondary button-small"
-              aria-label={`Take out ${fullName(product)}`}
-              onClick={() => onTake(product)}
-            >
-              Take out
-            </Button>
-          )}
-          {manages && (
-            <Button
-              className="button-secondary button-small"
-              aria-label={`Edit ${fullName(product)}`}
-              onClick={() => onEdit(product)}
-            >
-              Edit
-            </Button>
-          )}
-        </div>
-      ),
+      render: (product) =>
+        (product.active || manages) && (
+          <RowMenu label={`More for ${fullName(product)}`} title="Take out, edit or history">
+            {(close) => (
+              <>
+                {[
+                  ...(product.active ? [{ label: 'Take out', name: 'Take out', run: onTake }] : []),
+                  ...(manages ? [{ label: 'Edit', name: 'Edit', run: onEdit }] : []),
+                  { label: 'History', name: 'See history of', run: onHistory },
+                ].map(({ label, name, run }) => (
+                  <button
+                    key={label}
+                    type="button"
+                    className="row-action"
+                    aria-label={`${name} ${fullName(product)}`}
+                    onClick={() => {
+                      close();
+                      run(product);
+                    }}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </>
+            )}
+          </RowMenu>
+        ),
     },
   ];
 
-  const count = (status: StockStatus) => active.filter((product) => statusFor(product) === status).length;
-  const filtered = Boolean(search || group || usedBy || show);
   return (
     <>
-      <dl className="stats report-stats">
-        {[
-          ['Products', active.length],
-          ['To buy soon', toBuy(book, branch).length],
-          ['Not counted yet', count('Not counted')],
-          ...(manages
-            ? [['Value of the stock', formatRupees(valueOf(entries, active.map(({ id }) => ({ productId: id, quantity: stock.get(id) ?? 0 }))))] as const]
-            : []),
-        ].map(([label, value]) => (
-          <div key={label} className="stat">
-            <dt>{label}</dt>
-            <dd className="stat-value">{value}</dd>
-          </div>
-        ))}
-      </dl>
-      <Card title="Products" description={`${rows.length} shown`}>
-        <Filters
-          active={[group, usedBy, show].filter(Boolean).length}
-          search={
-            <TextField label="Search" type="search" value={search} onChange={(event) => setSearch(event.target.value)} />
-          }
-        >
-          <SelectField
-            label="Group"
-            placeholder="All groups"
-            options={groups}
-            value={group}
-            onChange={(event) => setGroup(event.target.value)}
-          />
-          <SelectField
-            label="Used for"
-            placeholder="Everyone"
-            options={USED_BY}
-            value={usedBy}
-            onChange={(event) => setUsedBy(event.target.value)}
-          />
-          <SelectField
-            label="Status"
-            placeholder="All in use"
-            options={[...Object.keys(TONES), ...(manages ? [HIDDEN] : [])]}
-            value={show}
-            onChange={(event) => setShow(event.target.value)}
-          />
-        </Filters>
-        {filtered && (
-          <button
-            type="button"
-            className="text-button"
-            onClick={() => {
-              setSearch('');
-              setGroup('');
-              setUsedBy('');
-              setShow('');
-            }}
-          >
-            Clear filters
-          </button>
-        )}
+      <div className="tabs-row">
+        <ViewTabs label="Item groups" param="show" tabs={tabs} current={tab?.view ?? 'all'} />
+        <input
+          type="search"
+          className="small-search"
+          aria-label="Search items"
+          placeholder="Search items"
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+        />
+      </div>
+      <div className="table-card">
         <DataTable
-          label="Products"
+          label="Items"
+          className="inventory-table"
           columns={columns}
           rows={rows}
           rowKey={({ id }) => id}
-          emptyMessage="No products match."
+          emptyMessage={tab?.view === 'low' && !search ? 'Nothing is running low.' : 'No items match.'}
         />
-      </Card>
+      </div>
+      {manages && (
+        <p className="muted">
+          Value of the stock in {branch}:{' '}
+          <strong>
+            {formatRupees(valueOf(entries, active.map(({ id }) => ({ productId: id, quantity: stock.get(id) ?? 0 }))))}
+          </strong>
+          , at the last prices paid.
+        </p>
+      )}
     </>
   );
 }

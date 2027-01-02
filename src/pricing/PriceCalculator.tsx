@@ -1,6 +1,5 @@
 import type { CSSProperties } from 'react';
 import { SelectField } from '../components/SelectField';
-import { useCountUp } from '../motion/useCountUp';
 import type { Service } from '../types/lead';
 import { formatRupees } from '../utils/money';
 import { inchesOf, PRICE_LISTS, priceOf, withSaved, type PriceChoice } from './prices';
@@ -12,11 +11,6 @@ interface PriceCalculatorProps {
   onChange: (choice: PriceChoice) => void;
   /** Called with the price as soon as enough is chosen. */
   onPrice: (amount: number) => void;
-}
-
-/** The price counts up or down to its new amount. Screen readers hear only the final one. */
-function Amount({ amount }: { amount: number }) {
-  return <strong aria-hidden="true">{formatRupees(useCountUp(amount))}</strong>;
 }
 
 /** Up to this many inches the ruler has a line for each. */
@@ -77,9 +71,8 @@ export function PriceCalculator({ service, choice, onChange, onPrice }: PriceCal
         <p className="calculator-result" aria-live="polite">
           {price ? (
             <>
-              <Amount amount={price.amount} />
-              {/* The key starts the animation again for every new price */}
-              <span key={price.working} className="calculator-working">
+              <strong aria-hidden="true">{formatRupees(price.amount)}</strong>
+              <span className="calculator-working">
                 <span className="sr-only">{formatRupees(price.amount)}: </span>
                 {price.working}
               </span>

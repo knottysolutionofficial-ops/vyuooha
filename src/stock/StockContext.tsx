@@ -111,8 +111,11 @@ export function StockProvider({ children }: { children: ReactNode }) {
       saveExpense: (expense) => setExpense(expense.id, expense),
       deleteExpense: (id) => setExpense(id, undefined),
       saveList: (service, list) => {
-        const before = readBook().lists[service] ?? { work: [], kit: [] };
-        const set = (item: ServiceList) => change(({ lists }) => ({ lists: { ...lists, [service]: item } }));
+        const before = readBook().lists[service];
+        const set = (item: ServiceList | undefined) =>
+          change(({ lists: { [service]: _old, ...others } }) => ({
+            lists: item ? { ...others, [service]: item } : others,
+          }));
         set(list);
         return () => set(before);
       },

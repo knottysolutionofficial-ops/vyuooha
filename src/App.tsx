@@ -25,6 +25,7 @@ import { MyBookingsPage } from './pages/MyBookingsPage';
 import { MyPerformancePage } from './pages/MyPerformancePage';
 import { PostsPage } from './pages/PostsPage';
 import { PricesPage } from './pages/PricesPage';
+import { PurchasesPage } from './pages/PurchasesPage';
 import { ReportsPage } from './pages/ReportsPage';
 import { StockPage } from './pages/StockPage';
 import { UsersPage } from './pages/UsersPage';
@@ -75,6 +76,7 @@ export function App() {
               <Route path="/clients" element={<ClientsPage />} />
               <Route path="/billing" element={<BillingPage />} />
               <Route path="/stock" element={<StockPage />} />
+              <Route path="/purchases" element={<PurchasesPage />} />
               <Route path="/prices" element={<PricesPage />} />
               {/* Removals had their own page before */}
               <Route path="/removals" element={<Navigate to="/leads?service=Removal" replace />} />

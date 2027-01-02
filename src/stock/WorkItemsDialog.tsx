@@ -3,7 +3,7 @@ import { useSignedInUser } from '../auth/AuthContext';
 import { useNotify } from '../layout/NoticeContext';
 import { draftsOf, emptyLine, readLines, type LineDraft } from './lines';
 import { LinesField } from './LinesField';
-import { stockIn, type Job, type StockLine } from './stock';
+import { needsOf, stockIn, type Job, type StockLine } from './stock';
 import { newId, useStock } from './StockContext';
 import { StockDialog } from './StockDialog';
 
@@ -21,10 +21,10 @@ export function WorkItemsDialog({ job, onClose }: WorkItemsDialogProps) {
   const me = useSignedInUser();
   const notify = useNotify();
   const before = entries.find(({ jobKey }) => jobKey === job.key);
-  const list = lists[job.service];
+  const list = needsOf(lists, job.service);
   const startWith = (kit: boolean): LineDraft[] => {
     const saved = before?.lines.filter((line) => Boolean(line.kit) === kit);
-    const rows = draftsOf(saved ?? (kit ? list?.kit : list?.work) ?? [], products);
+    const rows = draftsOf(saved ?? (kit ? list.kit : list.work), products);
     return rows.length > 0 || kit || before ? rows : [emptyLine()];
   };
   const [work, setWork] = useState(() => startWith(false));

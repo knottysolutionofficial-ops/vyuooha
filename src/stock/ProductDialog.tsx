@@ -10,7 +10,7 @@ import { toIsoDate } from '../utils/dates';
 import { amountFrom } from './lines';
 import { smallPicture } from './picture';
 import { ProductPicture } from './ProductPicture';
-import { fullName, USED_BY, type Product, type UsedBy } from './stock';
+import { fullName, skuOf, USED_BY, type Product, type UsedBy } from './stock';
 import { newId, useStock } from './StockContext';
 import { StockDialog } from './StockDialog';
 
@@ -29,6 +29,7 @@ export function ProductDialog({ product, branch, onClose }: ProductDialogProps) 
   const notify = useNotify();
   const [name, setName] = useState(product?.name ?? '');
   const [size, setSize] = useState(product?.size ?? '');
+  const [sku, setSku] = useState(product?.sku ?? '');
   const [category, setCategory] = useState(product?.category ?? '');
   const [unit, setUnit] = useState(product?.unit ?? 'piece');
   const [packSize, setPackSize] = useState(product?.packSize ? String(product.packSize) : '');
@@ -78,6 +79,7 @@ export function ProductDialog({ product, branch, onClose }: ProductDialogProps) 
       id: product?.id ?? newId(),
       name: name.trim(),
       size: item,
+      ...(sku.trim() ? { sku: sku.trim().toUpperCase() } : {}),
       category: category.trim(),
       unit: unit.trim().toLowerCase(),
       packSize: pack,
@@ -117,8 +119,8 @@ export function ProductDialog({ product, branch, onClose }: ProductDialogProps) 
 
   return (
     <StockDialog
-      title={product ? `Edit ${fullName(product)}` : 'Add a product'}
-      saveLabel={product ? 'Save product' : sizes.length > 1 ? `Add ${sizes.length} products` : 'Add product'}
+      title={product ? `Edit ${fullName(product)}` : 'Add an item'}
+      saveLabel={product ? 'Save product' : sizes.length > 1 ? `Add ${sizes.length} items` : 'Add item'}
       onSave={save}
       onClose={onClose}
     >
@@ -201,6 +203,14 @@ export function ProductDialog({ product, branch, onClose }: ProductDialogProps) 
           value={usedBy}
           onChange={(event) => setUsedBy(USED_BY.find((item) => item === event.target.value) ?? 'Artists')}
         />
+        {product && (
+          <TextField
+            label="SKU"
+            value={sku}
+            onChange={(event) => setSku(event.target.value)}
+            hint={`Your own code. Empty gives ${skuOf({ name, size })}`}
+          />
+        )}
         {!product && (
           <TextField
             label={sizes.length > 1 ? `In stock now, of each, ${branch}` : `In stock now, ${branch}`}

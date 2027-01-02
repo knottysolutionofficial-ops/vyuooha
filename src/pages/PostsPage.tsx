@@ -115,7 +115,7 @@ export function PostsPage() {
         <h1>Posts</h1>
         <p>
           {place}. Paid in full. Ask about the post, upload it and share it, then the customer moves
-          to Clients.
+          to Customers.
         </p>
       </div>
       <ViewTabs

@@ -1,6 +1,6 @@
 # Vyuooha Tattoo Studio CRM
 
-Login, Dashboard, Leads, Follow-ups, Appointments, Billing and Payments, Posts, Clients, Attendance and Reports. There is no backend yet:
+Login, Dashboard, Enquiries (with Follow-ups), Appointments, Customers (with Posts), Billing (with the Price calculator), Inventory, Purchases, Staff & Artists, Reports and Settings. There is no backend yet:
 leads, bills and users are saved in that browser only, so other devices do not see them. Clearing the
 browser's data deletes them. `npm run dev` starts with fake leads, the published site starts empty.
 
@@ -25,7 +25,7 @@ Every lead goes through the same order, and `settle` in `src/leads/workflow.ts` 
 1. Calls: New, Contacted, Follow-up 1 to 3
 2. Appointment Booked: only once an advance is on the bill
 3. Post Pending: the work is done and the bill is fully paid, so the booking is Completed
-4. Completed: the post is finished on the Posts page, so it is uploaded and shared, or the client wants no post. The customer is now in Clients
+4. Completed: the post is finished on the Posts page, so it is uploaded and shared, or the client wants no post. The customer is now in Customers
 
 The MD and manager have their own passwords, kept in the code only as hashes. Until someone sets the others on the
 Users page, they work with any password of 6 or more characters:

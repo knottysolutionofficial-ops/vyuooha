@@ -26,7 +26,7 @@ export function buyNotice(branch: Branch, products: readonly Product[]): Notice[
     {
       key: `buy-${branch}-${products.map(({ id }) => id).sort().join(' ')}`,
       title: `${title}, ${branch}`,
-      to: '/stock?view=buy',
+      to: '/purchases?view=buy',
       news: false,
     },
   ];

@@ -4,7 +4,7 @@ import type { Lead } from '../types/lead';
 import { readLines, emptyLine } from './lines';
 import { STARTER_PRODUCTS } from './starterList';
 import {
-  countText, fullName, howManyToBuy, jobsOf, jobsToRecord, lastPurchase, statusOf, stockIn, toBuy, usedLately,
+  countText, fullName, howManyToBuy, jobsOf, jobsToRecord, lastPurchase, needsOf, skuOf, statusOf, stockIn, toBuy, usedLately,
   valueOf, type Product, type StockEntry,
 } from './stock';
 
@@ -44,6 +44,7 @@ describe('the stock', () => {
     const products = [product('black', { lowAt: 6 }), product('white'), product('old', { active: false })];
     expect(toBuy({ products, entries, lists: {} }, 'Coimbatore').map(({ id }) => id)).toEqual(['black']);
     expect(statusOf(product('a', { lowAt: 0 }), 1)).toBe('In stock');
+    expect([2, 3, 4].map((have) => statusOf(product('a', { lowAt: 2 }), have))).toEqual(['Reorder', 'Low soon', 'In stock']);
     expect(statusOf(product('a', { lowAt: 0 }), 0)).toBe('Out of stock');
     expect(howManyToBuy(product('a', { lowAt: 10 }), 4, 3)).toBe(16);
     expect(howManyToBuy(product('a', { lowAt: 10, packSize: 20 }), 4, 30)).toBe(40);
@@ -52,6 +53,24 @@ describe('the stock', () => {
   it('writes counts as words', () => {
     expect([countText(1, 'piece'), countText(2, 'box'), countText(1500, 'piece')]).toEqual(['1 piece', '2 boxes', '1,500 pieces']);
   });
+});
+
+it('makes a code for every item, and no two of the studio’s list share one', () => {
+  const codes = STARTER_PRODUCTS.map(skuOf);
+  expect(codes).toContain('NEE-3RL');
+  expect(codes).toContain('INK-BLACK');
+  expect(new Set(codes).size).toBe(codes.length);
+  expect(skuOf(product('a', { sku: 'CRT-1' }))).toBe('CRT-1');
+});
+
+it('gives the tattoo’s free kit with every service, until a service has its own list', () => {
+  const kit = [{ productId: 'ointment', quantity: 1 }];
+  const lists = { Tattoo: { work: [{ productId: 'black', quantity: 1 }], kit }, Piercing: { work: [], kit: [] } };
+  expect(needsOf(lists, 'Removal')).toEqual({ work: [], kit });
+  expect(needsOf(lists, 'Academy').kit).toEqual(kit);
+  expect(needsOf(lists, 'Birthday').kit).toEqual(kit);
+  expect(needsOf(lists, 'Piercing').kit).toEqual([]);
+  expect(needsOf({}, 'Removal').kit).toEqual([]);
 });
 
 it('reads typed rows, with full boxes as pieces', () => {

@@ -3,6 +3,7 @@ import { useNotify } from '../layout/NoticeContext';
 import type { Service } from '../types/lead';
 import { draftsOf, emptyLine, readLines } from './lines';
 import { LinesField } from './LinesField';
+import { needsOf } from './stock';
 import { useStock } from './StockContext';
 import { StockDialog } from './StockDialog';
 
@@ -10,13 +11,13 @@ import { StockDialog } from './StockDialog';
 export function ServiceListDialog({ service, onClose }: { service: Service; onClose: () => void }) {
   const { products, lists, saveList } = useStock();
   const notify = useNotify();
-  const list = lists[service];
+  const list = needsOf(lists, service);
   const [work, setWork] = useState(() => {
-    const rows = draftsOf(list?.work ?? [], products);
+    const rows = draftsOf(list.work, products);
     return rows.length > 0 ? rows : [emptyLine()];
   });
   const [kit, setKit] = useState(() => {
-    const rows = draftsOf(list?.kit ?? [], products);
+    const rows = draftsOf(list.kit, products);
     return rows.length > 0 ? rows : [emptyLine()];
   });
   const [submitted, setSubmitted] = useState(false);

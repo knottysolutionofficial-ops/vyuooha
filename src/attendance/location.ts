@@ -86,7 +86,7 @@ export async function checkOffice(
     return point ? [{ branch: item, point }] : [];
   });
   if (known.length === 0) {
-    return { problem: 'The office location is not set yet. Ask the manager to set it in Staff attendance, Settings.' };
+    return { problem: 'The office location is not set yet. Ask the manager to set it in Staff & Artists, Attendance settings.' };
   }
   const extra = known.flatMap(({ branch: item }) => {
     const point = EXTRA_PLACES[item];

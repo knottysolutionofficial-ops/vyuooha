@@ -102,7 +102,7 @@ export function LowStock({ branch }: { branch: BranchFilter }) {
           </li>
         ))}
       </ul>
-      <Link to="/stock?view=buy" className="card-link">
+      <Link to="/purchases?view=buy" className="card-link">
         {low.length > SHOWN ? `See all ${low.length}` : 'See what to buy'}
       </Link>
     </Card>

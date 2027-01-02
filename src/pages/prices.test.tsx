@@ -6,6 +6,7 @@ beforeEach(() => localStorage.clear());
 
 const openPrices = async (username: string) => {
   const user = await logIn(username);
+  await user.click(screen.getByRole('link', { name: /^Billing/ }));
   await user.click(screen.getByRole('link', { name: 'Price calculator' }));
   return user;
 };
@@ -50,7 +51,7 @@ describe('the Price calculator page', () => {
     sessionStorage.clear();
 
     const admin = await logIn('admin1');
-    await admin.click(screen.getByRole('link', { name: 'Leads' }));
+    await admin.click(screen.getByRole('link', { name: /^Enquiries/ }));
     await fillNewLead(admin, 'Tattoo');
     await admin.click(screen.getByRole('radio', { name: 'Booked' }));
     await admin.selectOptions(screen.getByLabelText('Style'), 'Name Tattoo');

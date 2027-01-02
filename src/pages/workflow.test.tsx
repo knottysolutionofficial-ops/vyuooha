@@ -1,6 +1,6 @@
 import { cleanup, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { logIn, open, openDashboard } from '../test/app';
+import { logIn, open, openDashboard, openPage } from '../test/app';
 import type { Lead } from '../types/lead';
 
 type User = Awaited<ReturnType<typeof openDashboard>>;
@@ -10,7 +10,7 @@ const go = (user: User, page: RegExp) =>
 describe('follow-ups', () => {
   it('logs a call, moves the lead on, and can undo it', async () => {
     const user = await openDashboard();
-    await go(user, /Follow-ups/);
+    await openPage(user, 'Enquiries', 'Follow-ups');
     expect(screen.getByRole('link', { name: 'Overdue 2' })).toHaveAttribute('aria-current', 'page');
     expect(screen.getByRole('link', { name: 'Today 3' })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /^(No date|Call now)/ })).not.toBeInTheDocument();
@@ -31,7 +31,7 @@ describe('follow-ups', () => {
 
   it('drops a lead that is not interested from every list and cancels its booking', async () => {
     const user = await openDashboard();
-    await go(user, /Follow-ups/);
+    await openPage(user, 'Enquiries', 'Follow-ups');
     await user.click(screen.getByRole('link', { name: /^Today \d/ }));
     await user.click(screen.getByRole('button', { name: 'Log call with Vimal N' }));
     await user.click(screen.getByRole('radio', { name: 'Not interested' }));
@@ -160,19 +160,19 @@ describe('service numbers', () => {
 describe('posts', () => {
   it('asks about the post first, and moves a client who wants none straight to Clients', async () => {
     const user = await logIn('md', 'Ramanathapuram');
-    await go(user, /^Posts/);
+    await openPage(user, 'Customers', 'Posts');
     expect(screen.getByRole('link', { name: 'To do 4' })).toHaveAttribute('aria-current', 'page');
     const row = screen.getAllByText('Ask about the post')[0]?.closest('tr') as HTMLElement;
     await user.click(within(row).getByRole('button', { name: /^Edit post/ }));
     await user.click(screen.getByRole('radio', { name: "Don't Post" }));
     await user.click(screen.getByRole('button', { name: 'Save post' }));
-    expect(screen.getByRole('status')).toHaveTextContent('Now in Clients.');
+    expect(screen.getByRole('status')).toHaveTextContent('Now in Customers.');
     expect(screen.getByRole('link', { name: 'To do 3' })).toBeInTheDocument();
   });
 
   it('records sharing with the client', async () => {
     const user = await openDashboard();
-    await user.click(screen.getByRole('link', { name: /^Posts/ }));
+    await openPage(user, 'Customers', 'Posts');
     expect(screen.getByRole('link', { name: 'To do 3' })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Edit post for Suresh Babu' }));
     await user.click(screen.getByLabelText('Shared with client'));

@@ -61,7 +61,7 @@ describe('star ratings', () => {
       screen.queryByRole('region', { name: 'Staff performance, Ramanathapuram' }),
     ).not.toBeInTheDocument();
     expect(screen.queryByText('Artist Munish')).not.toBeInTheDocument();
-    await user.click(screen.getByRole('link', { name: 'Leads' }));
+    await user.click(screen.getByRole('link', { name: /^Enquiries/ }));
     expect(screen.getByText('28 shown')).toBeInTheDocument();
 
     await switchTo('admin2');

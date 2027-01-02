@@ -11,19 +11,37 @@ const stored = () =>
   JSON.parse(localStorage.getItem('vyuooha-crm-leads-v11') ?? '[]') as Lead[];
 
 const WORK = [
-  '/dashboard', '/leads', '/follow-ups', '/appointments', '/clients', '/billing', '/stock', '/prices',
+  '/dashboard', '/leads', '/appointments', '/clients', '/billing', '/stock', '/purchases',
 ];
 
 describe('what each role can open', () => {
   it.each([
-    ['md', [...WORK, '/posts', '/attendance', '/reports', '/backup', '/users']],
-    ['manager', [...WORK, '/posts', '/my-attendance', '/attendance', '/reports', '/backup', '/users']],
+    ['md', [...WORK, '/attendance', '/reports', '/users']],
+    ['manager', [...WORK, '/my-attendance', '/attendance', '/reports', '/users']],
     ['admin1', [...WORK, '/my-performance', '/my-attendance']],
-    ['admin2', [...WORK, '/posts', '/my-performance', '/my-attendance']],
+    ['admin2', [...WORK, '/my-performance', '/my-attendance']],
     ['vetri', ['/dashboard', '/my-bookings', '/my-performance', '/my-attendance']],
   ])('%s', async (username, pages) => {
     await logIn(username);
     expect(menu()).toEqual(pages);
+  });
+
+  it.each([
+    ['U-1', '/leads', ['/leads', '/follow-ups']],
+    ['U-1', '/follow-ups', ['/leads', '/follow-ups']],
+    ['U-1', '/billing', ['/billing', '/prices']],
+    ['U-1', '/stock', ['/stock', '/stock?view=work', '/stock?view=history']],
+    ['U-1', '/backup', ['/users', '/backup']],
+    ['U-4', '/clients', ['/clients', '/posts']],
+    ['U-3', '/clients', null],
+    ['U-1', '/reports', null],
+  ])('links %s on %s to the other pages of that menu entry', (userId, path, pages) => {
+    sessionStorage.setItem('vyuooha-crm-user-id', userId);
+    sessionStorage.setItem('vyuooha-crm-branch', `${userId} Coimbatore`);
+    open(path);
+    const nav = screen.queryByRole('navigation', { name: /^More in / });
+    expect(nav && within(nav).getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual(pages);
+    if (nav) expect(within(nav).getByRole('link', { current: 'page' })).toHaveAttribute('href', path);
   });
 
   it.each([
@@ -65,7 +83,7 @@ describe('an artist', () => {
     await user.type(screen.getByLabelText('Password'), 'secret1');
     await user.click(screen.getByRole('button', { name: 'Log in' }));
     await enter(user);
-    await user.click(await screen.findByRole('link', { name: 'Leads' }));
+    await user.click(await screen.findByRole('link', { name: /^Enquiries/ }));
     await user.type(screen.getByLabelText('Search'), tattoo.leadId);
     await user.click(screen.getByRole('link', { name: tattoo.customerName }));
     await openStep(user, 'Service');

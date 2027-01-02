@@ -43,7 +43,7 @@ export function ExpenseDialog({ branch, expense, like, onClose }: ExpenseDialogP
     category: !typed
       ? 'Enter what it was for, such as Rent'
       : typed.toLowerCase() === PURCHASES.toLowerCase()
-        ? 'Use Record purchase, so the stock goes up too'
+        ? 'Use New purchase, so the stock goes up too'
         : undefined,
     amount: value ? undefined : 'Enter the amount',
     date: !date ? 'Choose a date' : date > today ? 'This day has not come yet' : undefined,

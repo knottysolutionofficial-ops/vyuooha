@@ -8,14 +8,12 @@ afterEach(() => {
 
 it('changes to dark mode and back, and remembers it', async () => {
   const user = await openDashboard();
+  await user.click(screen.getByRole('button', { name: /^Account menu/ }));
   await user.click(screen.getByRole('button', { name: 'Dark mode' }));
   expect(document.documentElement).toHaveAttribute('data-theme', 'dark');
   expect(localStorage.getItem('vyuooha-crm-theme')).toBe('dark');
 
-  // The account menu has it too, for phones
-  await user.click(screen.getByRole('button', { name: /^Account menu/ }));
-  const [, inMenu] = screen.getAllByRole('button', { name: 'Light mode' });
-  await user.click(inMenu as HTMLElement);
+  await user.click(screen.getByRole('button', { name: 'Light mode' }));
   expect(document.documentElement).toHaveAttribute('data-theme', 'light');
   expect(localStorage.getItem('vyuooha-crm-theme')).toBe('light');
 });

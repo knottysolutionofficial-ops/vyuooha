@@ -1,7 +1,7 @@
 import { cleanup, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { createMockLeads } from '../data/mockLeads';
-import { logIn, open, openStep } from '../test/app';
+import { logIn, open, openStep, openPage } from '../test/app';
 import type { FollowUpRecord, Lead } from '../types/lead';
 import { addDays, formatDate, toIsoDate } from '../utils/dates';
 import { followUpItems, recordOf } from './callLog';
@@ -41,7 +41,7 @@ describe('the follow-up record', () => {
 describe('admins and the follow-up record', () => {
   it('cannot move a set date in the form, and Undo leaves the call in the record', async () => {
     const user = await logIn('admin1');
-    await user.click(screen.getByRole('link', { name: /^Follow-ups,/ }));
+    await openPage(user, 'Enquiries', 'Follow-ups');
     expect(screen.queryByLabelText('Executive')).not.toBeInTheDocument();
     await user.click(screen.getByRole('link', { name: /^Today \d/ }));
     await user.click(screen.getByRole('button', { name: 'Log call with Vimal N' }));
@@ -68,7 +68,7 @@ describe('admins and the follow-up record', () => {
     cleanup();
     sessionStorage.clear();
     const md = await logIn('md');
-    await md.click(screen.getByRole('link', { name: /^Follow-ups/ }));
+    await openPage(md, 'Enquiries', 'Follow-ups');
     await md.click(screen.getByRole('link', { name: 'Call record' }));
     const table = screen.getByRole('table', { name: 'Call record' });
     expect(table).toHaveTextContent('Undone afterwards');
@@ -82,7 +82,7 @@ describe('admins and the follow-up record', () => {
 describe('the follow-up lists and calendar', () => {
   it('filters the lists, and shows the calls made on a day', async () => {
     const user = await logIn('md');
-    await user.click(screen.getByRole('link', { name: /^Follow-ups,/ }));
+    await openPage(user, 'Enquiries', 'Follow-ups');
     await user.type(screen.getByLabelText('Search'), 'Vimal');
     expect(screen.getByRole('link', { name: 'Today 1' })).toBeInTheDocument();
     await user.clear(screen.getByLabelText('Search'));
@@ -115,7 +115,7 @@ describe('the follow-up lists and calendar', () => {
 describe('who sees what on Follow-ups', () => {
   it('gives the MD the team by executive and one button to clear the filters', async () => {
     const user = await logIn('md');
-    await user.click(screen.getByRole('link', { name: /^Follow-ups,/ }));
+    await openPage(user, 'Enquiries', 'Follow-ups');
     const team = within(screen.getByRole('table', { name: 'Follow-ups by executive' }));
     const count = () => screen.getByRole('link', { name: /^Overdue/ }).textContent;
     const before = count();
@@ -131,7 +131,7 @@ describe('who sees what on Follow-ups', () => {
 
   it('gives an admin only the calls, starting with the late ones, also from an old No date or All address', async () => {
     const user = await logIn('admin1');
-    await user.click(screen.getByRole('link', { name: /^Follow-ups,/ }));
+    await openPage(user, 'Enquiries', 'Follow-ups');
     expect(screen.queryByRole('table', { name: 'Follow-ups by executive' })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /^All follow-ups/ })).not.toBeInTheDocument();
     for (const view of ['all', 'no-date']) {

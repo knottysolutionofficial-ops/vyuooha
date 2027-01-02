@@ -372,8 +372,8 @@ describe('marking attendance', () => {
       JSON.stringify({ rules: { ...FIRST_RULES, radius: 200, offices: { Coimbatore: saved, Ramanathapuram: OFFICE } } }),
     );
     const user = await logIn('manager');
-    await user.click(screen.getByRole('link', { name: 'Staff attendance' }));
-    await user.click(screen.getByRole('link', { name: 'Settings' }));
+    await user.click(screen.getByRole('link', { name: 'Staff & Artists' }));
+    await user.click(screen.getByRole('link', { name: 'Attendance settings' }));
     expect(screen.getByLabelText('Coimbatore office location')).toHaveValue('11.023047, 76.978371');
     expect(screen.getByLabelText('Ramanathapuram office location')).toHaveValue('11, 77');
     expect(screen.getByLabelText(/^Radius around the office/)).toHaveValue('200');
@@ -381,8 +381,8 @@ describe('marking attendance', () => {
 
   it('is set up by the manager, works only at the office, and shows staff only their own salary', async () => {
     const user = await logIn('manager');
-    await user.click(screen.getByRole('link', { name: 'Staff attendance' }));
-    await user.click(screen.getByRole('link', { name: 'Settings' }));
+    await user.click(screen.getByRole('link', { name: 'Staff & Artists' }));
+    await user.click(screen.getByRole('link', { name: 'Attendance settings' }));
     await user.clear(screen.getByLabelText('Coimbatore office location'));
     await user.type(screen.getByLabelText('Coimbatore office location'), '11, 77');
     await user.click(screen.getByRole('button', { name: 'Save settings' }));
@@ -441,8 +441,8 @@ describe('marking attendance', () => {
 
   it('hides the salary from staff when the manager switches it off', async () => {
     const user = await logIn('manager');
-    await user.click(screen.getByRole('link', { name: 'Staff attendance' }));
-    await user.click(screen.getByRole('link', { name: 'Settings' }));
+    await user.click(screen.getByRole('link', { name: 'Staff & Artists' }));
+    await user.click(screen.getByRole('link', { name: 'Attendance settings' }));
     const allowed = screen.getByLabelText('Staff can see their own salary');
     expect(allowed).toBeChecked();
     await user.click(allowed);
@@ -458,9 +458,9 @@ describe('marking attendance', () => {
   it('lets the manager correct a day, and the MD see the manager too', async () => {
     const user = await logIn('md');
     const today = toIsoDate(new Date());
-    await user.click(screen.getByRole('link', { name: 'Staff attendance' }));
+    await user.click(screen.getByRole('link', { name: 'Staff & Artists' }));
     expect(within(screen.getByRole('table', { name: 'Attendance today' })).getByText('Manager')).toBeInTheDocument();
-    await user.click(screen.getByRole('link', { name: 'Settings' }));
+    await user.click(screen.getByRole('link', { name: 'Attendance settings' }));
     await user.click(screen.getByRole('button', { name: 'Set week off and salary of Artist Vetri' }));
     const tomorrow = new Date(Date.now() + 86_400_000).toLocaleDateString('en-US', { weekday: 'long' });
     await user.selectOptions(within(screen.getByRole('dialog')).getByLabelText(/^Week off/), tomorrow);
@@ -477,8 +477,8 @@ describe('marking attendance', () => {
 
   it('leaves the week off of an admin to the manager, and never to the admin', async () => {
     const user = await logIn('manager');
-    await user.click(screen.getByRole('link', { name: 'Staff attendance' }));
-    await user.click(screen.getByRole('link', { name: 'Settings' }));
+    await user.click(screen.getByRole('link', { name: 'Staff & Artists' }));
+    await user.click(screen.getByRole('link', { name: 'Attendance settings' }));
     await user.click(screen.getByRole('button', { name: 'Set week off and salary of Executive Coimbatore' }));
     const weekOff = () => within(screen.getByRole('dialog')).getByLabelText(/^Week off/);
     expect(weekOff()).toHaveValue('');
@@ -493,7 +493,7 @@ describe('marking attendance', () => {
     cleanup();
     sessionStorage.clear();
     await logIn('admin1');
-    expect(screen.queryByRole('link', { name: /^Staff attendance/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /^Staff & Artists/ })).not.toBeInTheDocument();
   });
 
   it('sends leave to the manager, who approves it, and staff see the answer', async () => {
@@ -511,7 +511,7 @@ describe('marking attendance', () => {
     cleanup();
     sessionStorage.clear();
     const user = await logIn('manager');
-    await user.click(screen.getByRole('link', { name: 'Staff attendance, 1 waiting' }));
+    await user.click(screen.getByRole('link', { name: 'Staff & Artists, 1 waiting' }));
     await user.click(screen.getByRole('link', { name: 'Leave and week offs 1' }));
     const table = () => within(screen.getByRole('table', { name: 'Leave requests' }));
     expect(table().getByText('Half day, away in the first half')).toBeInTheDocument();
@@ -537,7 +537,7 @@ describe('marking attendance', () => {
       .map((date) => ({ ...day(date, '11:00', '21:00'), userId: 'U-5' }));
     localStorage.setItem('vyuooha-crm-attendance-v1', JSON.stringify({ terms: [own], days }));
     const user = await logIn('manager');
-    await user.click(screen.getByRole('link', { name: 'Staff attendance' }));
+    await user.click(screen.getByRole('link', { name: 'Staff & Artists' }));
     await user.click(screen.getByRole('link', { name: 'Month and salary' }));
     expect(screen.queryByRole('button', { name: /^Give payslip/ })).not.toBeInTheDocument();
     const months = within(screen.getByLabelText('Month')).getAllByRole('option');

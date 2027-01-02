@@ -42,7 +42,7 @@ const TABS = [
   { view: 'today', label: 'Today' },
   { view: 'month', label: 'Month and salary' },
   { view: 'leave', label: 'Leave and week offs' },
-  { view: 'settings', label: 'Settings' },
+  { view: 'settings', label: 'Attendance settings' },
 ] as const;
 const EVERYONE = 'All employees';
 
@@ -145,7 +145,7 @@ export function AttendancePage() {
   return (
     <>
       <div className="page-title">
-        <h1>Staff attendance</h1>
+        <h1>Staff & Artists</h1>
         <p>{place}. Staff can mark login and logout only at the office.</p>
       </div>
       <ViewTabs

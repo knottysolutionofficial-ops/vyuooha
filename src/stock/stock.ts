@@ -13,6 +13,8 @@ export interface Product {
   name: string;
   /** 3RS, Black or Big. Empty when there is only one kind */
   size: string;
+  /** The studio's own code. Without one a code is made from the name. See skuOf */
+  sku?: string;
   category: string;
   /** What is counted: piece, bottle, roll */
   unit: string;
@@ -76,6 +78,19 @@ export interface StockBook {
   lists: Partial<Record<Service, ServiceList>>;
 }
 
+/** INK-BLACK for black ink: three letters of the first word, one of each further word, then the size. */
+export function skuOf({ sku, name, size }: Pick<Product, 'sku' | 'name' | 'size'>): string {
+  if (sku) return sku;
+  const [first = '', ...others] = name.toUpperCase().split(/[^A-Z0-9]+/).filter(Boolean);
+  const code = first.slice(0, 3) + others.map((word) => word[0]).join('');
+  return [code, size.toUpperCase().replace(/[^A-Z0-9]+/g, '-')].filter(Boolean).join('-');
+}
+
+/** Every service gives the free aftercare kit. Until a service has a list of its own, it gives the same
+    kit as a tattoo. A saved list without a kit gives none. */
+export const needsOf = (lists: StockBook['lists'], service: Service): ServiceList =>
+  lists[service] ?? { work: [], kit: lists.Tattoo?.kit ?? [] };
+
 export const fullName = ({ name, size }: Pick<Product, 'name' | 'size'>) => (size ? `${name} ${size}` : name);
 
 /** Two decimals, so 0.1 + 0.2 stays 0.3. */
@@ -115,12 +130,13 @@ export function stockIn(entries: readonly StockEntry[], branch: Branch): Map<str
   return stock;
 }
 
-export type StockStatus = 'In stock' | 'Low' | 'Out of stock' | 'Not counted';
+export type StockStatus = 'In stock' | 'Low soon' | 'Reorder' | 'Out of stock' | 'Not counted';
 
 export function statusOf(product: Product, have: number | undefined): StockStatus {
   if (have === undefined) return 'Not counted';
   if (have <= 0) return 'Out of stock';
-  return have <= product.lowAt ? 'Low' : 'In stock';
+  if (have <= product.lowAt) return 'Reorder';
+  return have <= product.lowAt * 1.5 ? 'Low soon' : 'In stock';
 }
 
 /** What a branch should buy: products in use that are low or gone. */
@@ -128,7 +144,7 @@ export function toBuy({ products, entries }: StockBook, branch: Branch): Product
   const stock = stockIn(entries, branch);
   return products.filter((product) => {
     const status = statusOf(product, stock.get(product.id));
-    return product.active && (status === 'Low' || status === 'Out of stock');
+    return product.active && (status === 'Reorder' || status === 'Out of stock');
   });
 }
 
@@ -223,7 +239,7 @@ export function jobsOf(lead: Lead): Job[] {
   ];
 }
 
-/** Courses and birthdays use stock only when the studio made a list for them. */
+/** Courses and birthdays use stock only when they have a list or a kit. */
 const ALWAYS: readonly Service[] = ['Tattoo', 'Piercing', 'Removal'];
 
 /** Finished works of a branch that need their items written down, latest first. Work from before the
@@ -240,8 +256,8 @@ export function jobsToRecord(leads: readonly Lead[], { entries, lists }: StockBo
     .filter((lead) => lead.branch === branch)
     .flatMap(jobsOf)
     .filter(({ key, service, date }) => {
-      const list = lists[service];
-      const uses = ALWAYS.includes(service) || Boolean(list && list.work.length + list.kit.length > 0);
+      const { work, kit } = needsOf(lists, service);
+      const uses = ALWAYS.includes(service) || work.length + kit.length > 0;
       return uses && date >= since && !done.has(key);
     })
     .sort((a, b) => b.date.localeCompare(a.date));

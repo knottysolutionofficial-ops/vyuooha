@@ -1,6 +1,6 @@
 import { fireEvent, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { fillNewLead, openLeads, openStep, save } from '../test/app';
+import { fillNewLead, openLeads, openStep, save, openPage } from '../test/app';
 import type { Lead } from '../types/lead';
 import { addDays, toIsoDate } from '../utils/dates';
 
@@ -100,16 +100,16 @@ describe('lead form', () => {
     expect(screen.queryByText(/post date/i)).not.toBeInTheDocument();
     await save(user);
 
-    await user.click(screen.getByRole('link', { name: /^Posts/ }));
+    await openPage(user, 'Customers', 'Posts');
     await user.click(screen.getByRole('button', { name: 'Edit post for Test Customer' }));
     await user.click(screen.getByRole('radio', { name: 'With Face' }));
     await user.click(screen.getByLabelText('Uploaded to social media'));
     await user.click(screen.getByLabelText('Shared with client'));
     await user.click(screen.getByRole('button', { name: 'Save post' }));
-    expect(screen.getByRole('status')).toHaveTextContent('Now in Clients.');
+    expect(screen.getByRole('status')).toHaveTextContent('Now in Customers.');
 
     // Finished, so only a search finds it among the leads
-    await user.click(screen.getByRole('link', { name: 'Leads' }));
+    await user.click(screen.getByRole('link', { name: /^Enquiries/ }));
     expect(screen.queryByRole('link', { name: 'Test Customer' })).not.toBeInTheDocument();
     await user.type(screen.getByLabelText('Search'), 'Test');
     await user.click(screen.getByRole('link', { name: 'Test Customer' }));
@@ -300,7 +300,7 @@ describe('lead form', () => {
     const user = await openLeads();
     const rows = () => within(screen.getByRole('table', { name: 'Leads' })).getAllByRole('row').slice(1);
     expect(rows()).toHaveLength(20);
-    expect(screen.getByText('1–20 of 28')).toBeInTheDocument(); // 54 without the 26 in Clients
+    expect(screen.getByText('1–20 of 28')).toBeInTheDocument(); // 54 without the 26 in Customers
     await user.click(screen.getByRole('button', { name: 'Page 2' }));
     expect(rows()).toHaveLength(8);
     await user.selectOptions(screen.getByLabelText('Lead status'), 'Completed');

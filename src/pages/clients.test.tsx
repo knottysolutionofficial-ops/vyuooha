@@ -12,23 +12,22 @@ const navLink = (page: string) =>
 const go = (user: User, page: string) => user.click(navLink(page));
 
 describe('clients', () => {
-  it('shows the same number of clients in the sidebar as on the page', async () => {
+  it('shows only the clients of the chosen branch', async () => {
     const user = await openDashboard();
-    await go(user, 'Clients');
-    const count = () => navLink('Clients').textContent?.replace('Clients', '') ?? '';
-    const all = Number(count());
+    await go(user, 'Customers');
+    const count = () => parseInt(screen.getByText(/ shown$/).textContent ?? '', 10);
+    const all = count();
     expect(all).toBeGreaterThan(0);
-    expect(screen.getByText(`${all} shown`)).toBeInTheDocument();
     cleanup();
     sessionStorage.clear();
-    await go(await openDashboardIn('Ramanathapuram'), 'Clients');
-    expect(Number(count())).toBeLessThan(all);
-    expect(screen.getByText(`${count()} shown`)).toBeInTheDocument();
+    await go(await openDashboardIn('Ramanathapuram'), 'Customers');
+    expect(count()).toBeGreaterThan(0);
+    expect(count()).toBeLessThan(all);
   });
 
   it('books a client again with the details of the client, and keeps them one client', async () => {
     const user = await openDashboard();
-    await go(user, 'Clients');
+    await go(user, 'Customers');
     const before = screen.getByText(/ shown$/).textContent;
     const link = screen.getAllByRole('link', { name: /^Book again for / })[0] as HTMLElement;
     const name = link.getAttribute('aria-label')?.replace('Book again for ', '') ?? '';
@@ -45,7 +44,7 @@ describe('clients', () => {
     await choose(user, 'Academy');
     await openStep(user, 'Booking and payment');
     await save(user);
-    expect(screen.getByRole('heading', { level: 1, name: 'Clients' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Customers' })).toBeInTheDocument();
     expect(screen.getByText(before ?? '')).toBeInTheDocument();
     await user.click(screen.getByRole('link', { name: `View ${name}` }));
     expect(screen.getByText(/Academy, New/)).toBeInTheDocument();
@@ -62,7 +61,7 @@ describe('clients', () => {
     await user.click(screen.getByRole('radio', { name: 'Completed' }));
     await user.type(screen.getByLabelText('Full payment received (₹)'), '1000');
     await save(user);
-    await go(user, 'Clients');
+    await go(user, 'Customers');
     const search = () => screen.getByLabelText('Search');
     await user.type(search(), '9000012345');
     expect(screen.getByText('No clients match.')).toBeInTheDocument();
@@ -76,8 +75,8 @@ describe('clients', () => {
     await user.click(screen.getByLabelText('Uploaded to social media'));
     await user.click(screen.getByLabelText('Shared with client'));
     await user.click(screen.getByRole('button', { name: 'Save post' }));
-    expect(screen.getByRole('status')).toHaveTextContent('Now in Clients.');
-    await go(user, 'Clients');
+    expect(screen.getByRole('status')).toHaveTextContent('Now in Customers.');
+    await go(user, 'Customers');
     await user.type(search(), '9000012345');
     const row = screen.getByRole('link', { name: 'Test Customer' }).closest('tr') as HTMLElement;
     expect(within(row).getAllByRole('cell')[3]).toHaveTextContent('1');
@@ -106,7 +105,7 @@ describe('view and edit icons', () => {
 describe('removals', () => {
   it('finds a customer by mobile and adds the next set to the same ID', async () => {
     const user = await logIn('md', 'Ramanathapuram');
-    await go(user, 'Leads');
+    await go(user, 'Enquiries');
     await user.selectOptions(screen.getByLabelText('Service'), 'Removal');
     await user.type(screen.getByLabelText('Search'), '90000 00005');
     await openMore(user, 'Praveen Raj');
@@ -125,7 +124,7 @@ describe('removals', () => {
     expect(screen.queryByLabelText('Name of service 1')).not.toBeInTheDocument();
 
     // The same mobile on a new removal lead points back to that ID
-    await go(user, 'Leads');
+    await go(user, 'Enquiries');
     await user.click(screen.getByRole('link', { name: 'Add lead' }));
     await user.type(screen.getByLabelText('Customer name'), 'Praveen Raj');
     await user.type(screen.getByLabelText('Mobile'), '9000000005');
