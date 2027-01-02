@@ -73,7 +73,7 @@ button {
   border: 0;
   border-radius: var(--radius);
   background: var(--color-brand);
-  color: var(--color-on-brand);
+  color: var(--color-on-button);
   font-weight: 600;
   text-decoration: none;
   white-space: nowrap;
@@ -82,7 +82,7 @@ button {
     transform var(--fast);
 }
 .button:hover {
-  background: var(--color-brand-hover);
+  background: var(--color-button-hover);
 }
 .button:active {
   transform: scale(0.97);
@@ -356,10 +356,10 @@ button {
 
 .login .button {
   background: var(--color-brand);
-  color: var(--color-on-brand);
+  color: var(--color-on-button);
 }
 .login .button:hover {
-  background: var(--color-brand-hover);
+  background: var(--color-button-hover);
 }
 
 /* Welcome, after a login */
@@ -400,11 +400,11 @@ button {
   min-width: 240px;
   min-height: 48px;
   background: var(--color-brand);
-  color: var(--color-on-brand);
+  color: var(--color-on-button);
   font-size: 16px;
 }
 .welcome .button:hover {
-  background: var(--color-brand-hover);
+  background: var(--color-button-hover);
 }
 .welcome .button:focus-visible,
 .welcome .text-button:focus-visible {
@@ -1614,7 +1614,7 @@ a.nav-item:not(.active):hover {
   text-underline-offset: 3px;
 }
 .page-title .button {
-  color: var(--color-on-brand);
+  color: var(--color-on-button);
 }
 .page-title .button-secondary {
   color: var(--color-ink);

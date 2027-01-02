@@ -17,6 +17,8 @@
   /* Adjusted from the website for readability */
   --color-muted: #6b6b6b; /* website uses #777777 */
   --color-on-brand: #101010; /* white on the orange is too faint */
+  --color-on-button: #ffffff; /* the studio's choice for orange buttons */
+  --color-button-hover: #c4651a; /* darker, so the white text stays readable */
   --color-brand-hover: #e98a3f;
   --color-link: #9a5a1c; /* the brand orange, dark enough to read */
   --color-action: #101010; /* buttons: dark grey, so orange stays an accent */
