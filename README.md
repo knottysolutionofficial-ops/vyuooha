@@ -1,8 +1,8 @@
 # Vyuooha Tattoo Studio CRM
 
-Login, Dashboard, Leads, Follow-ups, Appointments, Billing and Payments, Posts, Clients and Reports with fake data. There is no backend yet:
+Login, Dashboard, Leads, Follow-ups, Appointments, Billing and Payments, Posts, Clients, Attendance and Reports. There is no backend yet:
 leads, bills and users are saved in that browser only, so other devices do not see them. Clearing the
-browser's data deletes them.
+browser's data deletes them. `npm run dev` starts with fake leads, the published site starts empty.
 
     npm install
     npm run dev        # then open the address it prints
@@ -78,6 +78,9 @@ The Backup page saves an Excel file every day, to a chosen folder (Chrome and Ed
 Downloads. It runs in the browser, so only while the CRM is open. A folder inside Google Drive or OneDrive
 also keeps each file online. The file never has full Aadhaar numbers or passwords. `src/backup/xlsx.ts` writes
 the file and `src/backup/schedule.ts` decides when.
+
+The MD can empty the CRM there with Delete all data, for testing from the beginning. It works on one browser at a
+time and keeps the logins. `src/backup/startFresh.ts` lists what goes; add new storage keys to it.
 
 ## Notifications
 

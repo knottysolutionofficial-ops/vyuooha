@@ -1,6 +1,8 @@
+import { useSignedInUser } from '../auth/AuthContext';
 import { useBackup } from '../backup/BackupContext';
 import { canUseFolder } from '../backup/folder';
 import { backupName } from '../backup/schedule';
+import { StartFreshCard } from '../backup/StartFreshCard';
 import { Button } from '../components/Button';
 import { Card } from '../components/Card';
 import { useNotify } from '../layout/NoticeContext';
@@ -21,6 +23,7 @@ const timeText = (time: number) =>
 export function BackupPage() {
   const { settings, problem, chooseFolder, useDownloads, backUpNow, turnOff, downloadCopy } =
     useBackup();
+  const me = useSignedInUser();
   const notify = useNotify();
   const today = useToday();
   const folders = canUseFolder();
@@ -134,6 +137,8 @@ export function BackupPage() {
           </Button>
         </Card>
       </div>
+
+      {me.role === 'MD' && <StartFreshCard />}
     </>
   );
 }

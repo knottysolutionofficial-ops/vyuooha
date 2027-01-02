@@ -47,6 +47,9 @@ function writeStore({ leads, oldNumbers }: Store) {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(leads));
 }
 
+/** The published site starts empty. Development and tests start with the fake leads. */
+const firstLeads = () => (import.meta.env.PROD ? [] : createMockLeads(new Date()));
+
 /** Leads of the old "Admin 1" and "Admin 2" go to the executive of their branch, as in the studio's sheet. */
 const withSheetExecutive = (lead: Lead): Lead =>
   OLD_EXECUTIVES.includes(lead.executive) ? { ...lead, executive: EXECUTIVE_IN[lead.branch] } : lead;
@@ -54,7 +57,7 @@ const withSheetExecutive = (lead: Lead): Lead =>
 function loadStore(): Store {
   const savedLeads = readSaved(STORAGE_KEY);
   const savedNumbers = readSaved(OLD_NUMBERS_KEY);
-  const leads = savedLeads ? (JSON.parse(savedLeads) as Lead[]).map(withSheetExecutive) : createMockLeads(new Date());
+  const leads = savedLeads ? (JSON.parse(savedLeads) as Lead[]).map(withSheetExecutive) : firstLeads();
   const saved = savedNumbers ? (JSON.parse(savedNumbers) as Partial<Record<Branch, unknown>>) : {};
   // Earlier versions saved one number for each branch, for its tattoos, or null without one
   const numbersOf = (branch: Branch): OldNumbers[Branch] => {
@@ -80,8 +83,7 @@ function withRecord(lead: Lead, before: Lead | undefined, by: string, call?: Cal
 const replace = (leads: readonly Lead[], lead: Lead) =>
   leads.map((item) => (item.leadId === lead.leadId ? lead : item));
 
-/** Stands in for the database: starts with the fake leads and keeps changes in this
-    browser. Every tab shares them. */
+/** Stands in for the database: keeps the leads in this browser. Every tab shares them. */
 export function LeadsProvider({ children }: { children: ReactNode }) {
   const [store, setStore] = useState(loadStore);
   const { leads, oldNumbers } = store;
