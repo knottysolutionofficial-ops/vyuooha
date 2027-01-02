@@ -71,20 +71,20 @@ export interface StaffTerms {
   weekOff: readonly From<WeekOffPlan>[];
   /** Rupees a month */
   salary: readonly From<number>[];
-  /** Left out until someone sets it. FIRST_TERMS or the hours in the rules count then */
+  /** Left out until someone sets it. FIRST_SHIFTS or the hours in the rules count then */
   shift?: readonly From<Shift>[];
   /** For the payslip, when the login has another name */
   fullName?: string;
 }
 
-export const REQUEST_KINDS = ['Leave', 'Half day', 'Change week off'] as const;
 export const HALVES = ['First half', 'Second half'] as const;
 
-/** What someone asks for, and what the manager or MD decided. */
+/** What someone asks for, and what the manager or MD decided. A changed week off comes from the manager or
+    MD, so it is approved from the start. */
 export interface LeaveRequest {
   id: string;
   userId: string;
-  kind: (typeof REQUEST_KINDS)[number];
+  kind: 'Leave' | 'Half day' | 'Change week off';
   from: IsoDate;
   /** The same as `from` unless it is leave for several days */
   to: IsoDate;
@@ -166,18 +166,13 @@ export const EXTRA_PLACES: Partial<Record<Branch, Point>> = {
   Coimbatore: { lat: 11.056847, lng: 76.959961 },
 };
 
-/** What the studio told us about its first logins, by username. The Settings page can change it. */
-export const FIRST_TERMS: Readonly<Record<string, { shift: Shift; weekOff?: WeekOffPlan }>> = {
-  vetri: { shift: { start: '11:00', end: '21:00' } },
-  pranav: { shift: { start: '11:00', end: '21:00' } },
-  admin1: {
-    shift: { start: '09:45', end: '18:45' },
-    weekOff: 'First and last Saturday, Sundays between',
-  },
-  admin3: {
-    shift: { start: '11:00', end: '20:30' },
-    weekOff: 'First and last Sunday, Saturdays between',
-  },
+/** The shifts the studio told us for its first logins, by username. The Settings page can change them. Week
+    offs are never built in: the manager or MD sets them. */
+export const FIRST_SHIFTS: Readonly<Record<string, Shift>> = {
+  vetri: { start: '11:00', end: '21:00' },
+  pranav: { start: '11:00', end: '21:00' },
+  admin1: { start: '09:45', end: '18:45' },
+  admin3: { start: '11:00', end: '20:30' },
 };
 
 /** Only the MD has no attendance. */
@@ -224,7 +219,7 @@ export function lunchFits({ login, logout, lunchOut, lunchIn }: Pick<AttendanceD
 
 /** The working time of a person on a day. Null when nobody set one. */
 export const shiftOn = (person: Person, terms: StaffTerms | undefined, date: IsoDate): Shift | null =>
-  valueOn(terms?.shift ?? [], date) ?? FIRST_TERMS[person.username ?? '']?.shift ?? null;
+  valueOn(terms?.shift ?? [], date) ?? FIRST_SHIFTS[person.username ?? ''] ?? null;
 
 export const formatMinutes = (minutes: number) => `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
 

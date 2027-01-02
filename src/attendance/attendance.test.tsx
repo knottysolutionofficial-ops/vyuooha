@@ -475,6 +475,27 @@ describe('marking attendance', () => {
     expect(saved.days).toMatchObject([{ userId: 'U-5', date: today, mark: 'leave', changedBy: 'MD' }]);
   });
 
+  it('leaves the week off of an admin to the manager, and never to the admin', async () => {
+    const user = await logIn('manager');
+    await user.click(screen.getByRole('link', { name: 'Staff attendance' }));
+    await user.click(screen.getByRole('link', { name: 'Settings' }));
+    await user.click(screen.getByRole('button', { name: 'Set week off and salary of Executive Coimbatore' }));
+    const weekOff = () => within(screen.getByRole('dialog')).getByLabelText(/^Week off/);
+    expect(weekOff()).toHaveValue('');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(screen.getByText('Choose the week off')).toBeInTheDocument();
+    await user.selectOptions(weekOff(), 'First and last Saturday, Sundays between');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(
+      within(screen.getByRole('table', { name: 'Week off, shift and salary' })).getByText('First and last Saturday, Sundays between'),
+    ).toBeInTheDocument();
+
+    cleanup();
+    sessionStorage.clear();
+    await logIn('admin1');
+    expect(screen.queryByRole('link', { name: /^Staff attendance/ })).not.toBeInTheDocument();
+  });
+
   it('sends leave to the manager, who approves it, and staff see the answer', async () => {
     const artistUser = await logIn('vetri');
     await artistUser.click(screen.getByRole('link', { name: 'My attendance' }));
@@ -491,13 +512,13 @@ describe('marking attendance', () => {
     sessionStorage.clear();
     const user = await logIn('manager');
     await user.click(screen.getByRole('link', { name: 'Staff attendance, 1 waiting' }));
-    await user.click(screen.getByRole('link', { name: 'Leave requests 1' }));
+    await user.click(screen.getByRole('link', { name: 'Leave and week offs 1' }));
     const table = () => within(screen.getByRole('table', { name: 'Leave requests' }));
     expect(table().getByText('Half day, away in the first half')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /^Approve Artist Vetri/ }));
     expect(table().getByText('Approved')).toBeInTheDocument();
     await user.selectOptions(screen.getByLabelText('Employee'), 'Artist Pranav');
-    expect(screen.getByText('Nobody has asked for leave.')).toBeInTheDocument();
+    expect(screen.getByText('No leave asked and no week off changed.')).toBeInTheDocument();
 
     cleanup();
     sessionStorage.clear();

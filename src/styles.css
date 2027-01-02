@@ -1676,6 +1676,10 @@ a.nav-item:not(.active):hover {
   transform-origin: top right;
   animation: pop var(--fast) var(--ease-out);
 }
+.bell-note {
+  margin-top: 12px;
+  font-size: 13px;
+}
 .bell-panel h2 {
   margin-bottom: 8px;
   font-size: 15px;

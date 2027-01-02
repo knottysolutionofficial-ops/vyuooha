@@ -6,8 +6,6 @@ import { UserMenu } from './UserMenu';
 
 interface TopBarProps {
   branch: BranchFilter;
-  /** Artists have no follow-ups or bookings to manage. */
-  showReminders: boolean;
   menuOpen: boolean;
   onMenuOpen: () => void;
   menuButtonRef: Ref<HTMLButtonElement>;
@@ -15,7 +13,6 @@ interface TopBarProps {
 
 export function TopBar({
   branch,
-  showReminders,
   menuOpen,
   onMenuOpen,
   menuButtonRef,
@@ -38,7 +35,7 @@ export function TopBar({
         <Icon name="place" size={16} />
         {branch === 'All' ? 'All branches' : `${branch} branch`}
       </p>
-      {showReminders && <ReminderBell branch={branch} />}
+      <ReminderBell branch={branch} />
       <UserMenu />
     </header>
   );

@@ -41,7 +41,7 @@ import { useToday } from '../utils/useToday';
 const TABS = [
   { view: 'today', label: 'Today' },
   { view: 'month', label: 'Month and salary' },
-  { view: 'leave', label: 'Leave requests' },
+  { view: 'leave', label: 'Leave and week offs' },
   { view: 'settings', label: 'Settings' },
 ] as const;
 const EVERYONE = 'All employees';
@@ -55,7 +55,8 @@ export function AttendancePage() {
   const book = useAttendance();
   const { days, terms, rules, payslips, requests, givePayslips } = book;
   const everyone = useStaff(branch);
-  const waiting = useWaitingRequests(branch);
+  const inBoth = useStaff('All');
+  const waiting = useWaitingRequests();
   const [params] = useSearchParams();
   const today = useToday();
   const months = recentMonths(today);
@@ -67,7 +68,7 @@ export function AttendancePage() {
   if (!month) return null;
 
   const view = TABS.find((tab) => tab.view === params.get('view'))?.view ?? 'today';
-  const staff = everyone.filter(
+  const staff = (view === 'leave' ? inBoth : everyone).filter(
     (user) =>
       // Someone who left stays in the months they worked
       user.active || days.some((day) => day.userId === user.userId && day.date.startsWith(month.key)),
@@ -322,7 +323,7 @@ export function AttendancePage() {
       {view === 'leave' && (
         <>
           <div className="attendance-filters">{employeeFilter}</div>
-          <RequestsCard staff={person ? [person] : everyone} />
+          <RequestsCard staff={person ? [person] : inBoth} />
         </>
       )}
 

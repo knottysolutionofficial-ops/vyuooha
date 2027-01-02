@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useAttendance } from '../attendance/AttendanceContext';
 import { shiftOn } from '../attendance/attendance';
 import { MonthReport } from '../attendance/MonthReport';
@@ -9,6 +9,8 @@ import { PunchCard } from '../attendance/PunchCard';
 import { useSignedInUser } from '../auth/AuthContext';
 import { Card } from '../components/Card';
 import { DataTable } from '../components/DataTable';
+import { remember } from '../notifications/remembered';
+import { useNotices } from '../notifications/useNotices';
 import { MonthPicker } from '../performance/MonthPicker';
 import { recentMonths } from '../performance/performance';
 import { formatDate, formatTime } from '../utils/dates';
@@ -22,6 +24,9 @@ export function MyAttendancePage() {
   const today = useToday();
   const months = recentMonths(today);
   const [chosen, setChosen] = useState('');
+  // Everything the news is about stands on this page
+  const news = JSON.stringify(useNotices().flatMap((notice) => (notice.news ? [notice.key] : [])));
+  useEffect(() => remember('read', me.userId, JSON.parse(news) as string[]), [news, me.userId]);
   const month = months.find(({ key }) => key === chosen) ?? months.at(-1);
   if (!month) return null;
   const shift = shiftOn(me, terms.find(({ userId }) => userId === me.userId), today);

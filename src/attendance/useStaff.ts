@@ -20,9 +20,9 @@ export function useStaff(branch: BranchFilter): User[] {
   );
 }
 
-/** How many of their leave requests wait for an answer. */
-export function useWaitingRequests(branch: BranchFilter): number {
-  const staff = useStaff(branch);
+/** How many of their leave requests wait for an answer, in both branches, so none is overlooked. */
+export function useWaitingRequests(): number {
+  const staff = useStaff('All');
   const { requests } = useAttendance();
   return requests.filter(
     ({ status, userId }) => status === 'Waiting' && staff.some((user) => user.userId === userId),

@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useSignedInUser } from '../auth/AuthContext';
 import { Button } from '../components/Button';
 import { Card } from '../components/Card';
@@ -10,13 +11,15 @@ import { useAttendance } from './AttendanceContext';
 import { costOf, type LeaveRequest } from './attendance';
 import { RequestBadge } from './MyLeaveCard';
 import { costText, requestDates, requestKind } from './requestText';
+import { WeekOffDialog } from './WeekOffDialog';
 
-/** The manager or MD approves what their staff asked for. Waiting ones come first. */
+/** The manager or MD approves what their staff asked for, and moves week offs. Waiting ones come first. */
 export function RequestsCard({ staff }: { staff: readonly User[] }) {
   const me = useSignedInUser();
   const book = useAttendance();
   const notify = useNotify();
   const today = useToday();
+  const [moving, setMoving] = useState(false);
   const rows = book.requests
     .flatMap((request) => {
       const person = staff.find(({ userId }) => userId === request.userId);
@@ -35,23 +38,24 @@ export function RequestsCard({ staff }: { staff: readonly User[] }) {
 
   return (
     <Card
-      title="Leave requests"
+      title="Leave and week offs"
       description={`${rows.filter(({ request }) => request.status === 'Waiting').length} waiting`}
     >
       <DataTable
         label="Leave requests"
         rows={rows}
         rowKey={({ request }) => request.id}
-        emptyMessage="Nobody has asked for leave."
+        emptyMessage="No leave asked and no week off changed."
         columns={[
           { header: 'Name', render: ({ person }) => <strong>{person.name}</strong> },
+          { header: 'Branch', render: ({ person }) => (person.branch === 'All' ? 'Both' : person.branch) },
           { header: 'Dates', render: ({ request }) => requestDates(request) },
           { header: 'What', render: ({ request }) => requestKind(request) },
           {
             header: 'Leave without pay',
             render: ({ request, person }) => costText(costOf(request, today, person, book)),
           },
-          { header: 'Reason', render: ({ request }) => request.reason },
+          { header: 'Reason', render: ({ request }) => request.reason || '–' },
           { header: 'Asked on', render: ({ request }) => formatDate(request.askedOn) },
           {
             header: 'Status',
@@ -64,7 +68,16 @@ export function RequestsCard({ staff }: { staff: readonly User[] }) {
           },
           {
             header: 'Action',
-            render: ({ request, person }) => (
+            render: ({ request, person }) =>
+              request.kind === 'Change week off' && request.status === 'Approved' ? (
+                <Button
+                  className="button-secondary button-small"
+                  aria-label={`Remove the changed week off of ${person.name}, ${requestDates(request)}`}
+                  onClick={() => notify(`${person.name} has the usual week off again.`, book.removeRequest(request.id))}
+                >
+                  Remove
+                </Button>
+              ) : (
               <div className="row-actions">
                 {request.status !== 'Approved' && (
                   <Button
@@ -89,6 +102,10 @@ export function RequestsCard({ staff }: { staff: readonly User[] }) {
           },
         ]}
       />
+      <Button className="card-button" onClick={() => setMoving(true)}>
+        Change a week off
+      </Button>
+      {moving && <WeekOffDialog staff={staff.filter(({ active }) => active)} onClose={() => setMoving(false)} />}
     </Card>
   );
 }

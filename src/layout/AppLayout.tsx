@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Navigate, Outlet, useLocation, useOutletContext } from 'react-router-dom';
-import { can, hasBranch, seesBothBranches } from '../auth/access';
+import { hasBranch, seesBothBranches } from '../auth/access';
 import { useAuth } from '../auth/AuthContext';
 import type { BranchFilter } from '../types/lead';
 import { lastBranch } from './chosenBranch';
@@ -71,7 +71,6 @@ export function AppLayout() {
       <div className="app-body" inert={menuOpen}>
         <TopBar
           branch={branch}
-          showReminders={can(user, 'work')}
           menuOpen={menuOpen}
           onMenuOpen={() => setMenuOpen(true)}
           menuButtonRef={menuButton}

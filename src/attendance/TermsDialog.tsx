@@ -7,7 +7,6 @@ import type { User } from '../types/user';
 import { useToday } from '../utils/useToday';
 import { useAttendance } from './AttendanceContext';
 import {
-  FIRST_TERMS,
   plannedWeekOffs,
   shiftOn,
   valueOn,
@@ -22,9 +21,7 @@ export function TermsDialog({ person, onClose }: { person: User; onClose: () => 
   const today = useToday();
   const dialog = useRef<HTMLDialogElement>(null);
   const before = terms.find(({ userId }) => userId === person.userId);
-  const [weekOff, setWeekOff] = useState<string>(
-    (before ? valueOn(before.weekOff, today) : FIRST_TERMS[person.username]?.weekOff) ?? '',
-  );
+  const [weekOff, setWeekOff] = useState<string>((before && valueOn(before.weekOff, today)) ?? '');
   const shift = shiftOn(person, before, today);
   const [shiftStart, setShiftStart] = useState(shift?.start ?? '');
   const [shiftEnd, setShiftEnd] = useState(shift?.end ?? '');

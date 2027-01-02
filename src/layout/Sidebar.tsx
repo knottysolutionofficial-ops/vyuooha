@@ -87,7 +87,7 @@ export function Sidebar({ branch, open, onClose }: SidebarProps) {
   const me = useSignedInUser();
   const inBranch = filterByBranch(leads, branch);
   const stats = getDashboardStats(inBranch, useToday());
-  const leaveRequests = useWaitingRequests(branch);
+  const leaveRequests = useWaitingRequests();
 
   return (
     <aside

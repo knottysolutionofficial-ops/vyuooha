@@ -79,6 +79,13 @@ Downloads. It runs in the browser, so only while the CRM is open. A folder insid
 also keeps each file online. The file never has full Aadhaar numbers or passwords. `src/backup/xlsx.ts` writes
 the file and `src/backup/schedule.ts` decides when.
 
+## Notifications
+
+`src/notifications/` tells the manager and MD about leave requests, and staff about answers, changed week offs and
+payslips. The bell, the browser tab and the icon of the installed app show the same number: Windows, Mac and iPhone
+as a number, Android as a dot. Each person turns notifications on once in the bell. They work only while the CRM is
+open, and only for changes made in the same browser, until a backend stores the data and sends them (Web Push).
+
 ## Hosting
 
 Cloudflare builds and publishes every push to `main`. Build command `npm run build`, deploy command
