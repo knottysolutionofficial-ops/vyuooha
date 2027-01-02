@@ -5,10 +5,11 @@ import { SelectField } from '../components/SelectField';
 import { TextField } from '../components/TextField';
 import { useNotify } from '../layout/NoticeContext';
 import { parseAmount } from '../leads/leadForm';
+import { recentMonths } from '../performance/performance';
 import type { Branch, Lead } from '../types/lead';
 import { formatDate, toIsoDate } from '../utils/dates';
 import { formatRupees } from '../utils/money';
-import { FIRST_START_MONTH, targetProgress, type BranchTargets, type TargetSettings } from './target';
+import { FIRST_START_MONTH, monthsBefore, targetProgress, type BranchTargets, type TargetSettings } from './target';
 
 // v2 held one target for both branches together, which cannot be split without asking
 const STORAGE_KEY = 'vyuooha-crm-target-v3';
@@ -84,9 +85,14 @@ export function TargetCard({ branch, leads }: TargetCardProps) {
           note={note}
         />
         <Goal
-          title={`This year (from ${formatDate(progress.yearStart)})`}
+          title={`This year (from ${formatDate(progress.countStart)})`}
           done={progress.yearDone}
-          target={settings.annual}
+          target={progress.yearTarget}
+          note={
+            progress.monthsCounted < 12
+              ? `For ${progress.monthsCounted} of the 12 months. The whole year is ${formatRupees(settings.annual)}`
+              : undefined
+          }
         />
       </div>
       <Button className="button-secondary button-small" onClick={() => setEditing(true)}>
@@ -148,16 +154,23 @@ function TargetForm({ branch, settings, onSave, onCancel }: TargetFormProps) {
   const [startName, setStartName] = useState<string>(
     MONTHS[(settings?.startMonth ?? FIRST_START_MONTH) - 1] ?? 'December',
   );
+  const [countName, setCountName] = useState('');
   const [submitted, setSubmitted] = useState(false);
   const amount = parseAmount(annual);
   const annualOk = amount !== null && amount > 0;
   const startMonth = MONTHS.findIndex((name) => name === startName) + 1;
+  const today = toIsoDate(new Date());
+  /** The target year up to this month, oldest first */
+  const months = recentMonths(today, monthsBefore(startMonth, today) + 1);
+  const saved = settings && (months.find(({ key }) => key === settings.countFrom) ?? months[0]);
+  // A new target starts now: the CRM may not have the payments of earlier months
+  const countFrom = months.find(({ name }) => name === countName) ?? saved ?? months.at(-1);
 
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault();
     setSubmitted(true);
     if (!annualOk) return;
-    onSave({ annual: amount, startMonth });
+    onSave({ annual: amount, startMonth, ...(countFrom ? { countFrom: countFrom.key } : {}) });
   };
 
   return (
@@ -177,6 +190,13 @@ function TargetForm({ branch, settings, onSave, onCancel }: TargetFormProps) {
             options={MONTHS}
             value={startName}
             onChange={(event) => setStartName(event.target.value)}
+          />
+          <SelectField
+            label="Count from"
+            options={months.map(({ name }) => name)}
+            value={countFrom?.name ?? ''}
+            onChange={(event) => setCountName(event.target.value)}
+            hint="The first month with all payments in the CRM. Earlier months are not counted as missed"
           />
         </div>
         <div className="dialog-actions">

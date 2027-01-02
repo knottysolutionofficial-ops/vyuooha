@@ -53,7 +53,7 @@ describe('sales target', () => {
 
   it('starts fresh in December, then carries what December missed', () => {
     expect(targetProgress([], TARGET, '2026-12-25')).toMatchObject({
-      yearStart: '2026-12-01',
+      countStart: '2026-12-01',
       carried: 0,
       monthTarget: 3_83_333,
     });

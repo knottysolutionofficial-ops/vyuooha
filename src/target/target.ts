@@ -6,6 +6,9 @@ export interface TargetSettings {
   annual: number;
   /** The month the target year starts in: 12 for December, 4 for April */
   startMonth: number;
+  /** 2027-01: the first month that counts, when the CRM was not used from the start of that year. Months
+      before it are left out, not counted as missed. Missing on targets saved before it was asked. */
+  countFrom?: string;
 }
 
 /** Each branch has its own target. A branch is missing until someone sets one. */
@@ -20,8 +23,16 @@ export function targetYear(startMonth: number, today: IsoDate): number {
   return month >= startMonth ? year : year - 1;
 }
 
+/** How many months of the target year are over before this one. */
+export const monthsBefore = (startMonth: number, today: IsoDate) => (Number(today.slice(5, 7)) - startMonth + 12) % 12;
+
 export interface TargetProgress {
-  yearStart: IsoDate;
+  /** The first day that counts in this target year */
+  countStart: IsoDate;
+  /** 12, or fewer in a year that is counted from a later month */
+  monthsCounted: number;
+  /** A twelfth of the annual target for each counted month */
+  yearTarget: number;
   yearDone: number;
   yearLeft: number;
   /** One twelfth of the year, before anything is carried over */
@@ -33,29 +44,35 @@ export interface TargetProgress {
   monthLeft: number;
 }
 
-/** Each month gets a twelfth of the year plus whatever earlier months missed, so the last month's
-    target is exactly what is left of the year. */
+/** Each month gets a twelfth of the year plus whatever earlier counted months missed, so the last
+    month's target is exactly what is left of the year. */
 export function targetProgress(
   leads: readonly Lead[],
-  { annual, startMonth }: TargetSettings,
+  { annual, startMonth, countFrom = '' }: TargetSettings,
   today: IsoDate,
 ): TargetProgress {
   const year = targetYear(startMonth, today);
-  const month = Number(today.slice(5, 7));
-  const monthsBefore = (month - startMonth + 12) % 12;
-  const yearStart = `${year}-${String(startMonth).padStart(2, '0')}-01`;
-  const monthStart = `${today.slice(0, 8)}01`;
+  const yearStart = `${year}-${String(startMonth).padStart(2, '0')}`;
+  const thisMonth = today.slice(0, 7);
+  // Only in the year it was set for: the next year counts from its own start
+  const first = countFrom > yearStart && countFrom <= thisMonth ? countFrom : yearStart;
+  const skipped = monthsBefore(startMonth, `${first}-01`);
+  const before = monthsBefore(startMonth, today) - skipped;
+  const countStart = `${first}-01`;
+  const yearTarget = Math.round((annual * (12 - skipped)) / 12);
 
-  const monthDone = receivedBetween(leads, monthStart, today);
-  const yearDone = receivedBetween(leads, yearStart, today);
+  const monthDone = receivedBetween(leads, `${thisMonth}-01`, today);
+  const yearDone = receivedBetween(leads, countStart, today);
   const doneBefore = yearDone - monthDone;
-  const monthTarget = Math.max(0, Math.round((annual * (monthsBefore + 1)) / 12 - doneBefore));
+  const monthTarget = Math.max(0, Math.round((annual * (before + 1)) / 12 - doneBefore));
   return {
-    yearStart,
+    countStart,
+    monthsCounted: 12 - skipped,
+    yearTarget,
     yearDone,
-    yearLeft: Math.max(0, annual - yearDone),
+    yearLeft: Math.max(0, yearTarget - yearDone),
     monthShare: Math.round(annual / 12),
-    carried: Math.round((annual * monthsBefore) / 12 - doneBefore),
+    carried: Math.round((annual * before) / 12 - doneBefore),
     monthTarget,
     monthDone,
     monthLeft: Math.max(0, monthTarget - monthDone),
