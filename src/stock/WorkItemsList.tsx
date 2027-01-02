@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { can } from '../auth/access';
+import { can, correctsItems } from '../auth/access';
 import { useSignedInUser } from '../auth/AuthContext';
 import { Button } from '../components/Button';
 import { Card } from '../components/Card';
@@ -69,18 +69,20 @@ export function WorkItemsList({ branch }: { branch: Branch }) {
     ...(show === SAVED
       ? [{ header: 'Items', render: (item: Job) => <ItemsText lines={entryOf(item.key)?.lines ?? []} /> }]
       : []),
-    {
-      header: 'Action',
-      render: (item) => (
-        <Button
-          className={show === SAVED ? 'button-secondary button-small' : 'button-small'}
-          aria-label={`${show === SAVED ? 'Edit items' : 'Write items'} for ${item.lead.customerName}, ${jobName(item)}`}
-          onClick={() => setJob(item)}
-        >
-          {show === SAVED ? 'Edit items' : 'Write items'}
-        </Button>
-      ),
-    },
+    ...(show !== SAVED || correctsItems(me.role)
+      ? [{
+          header: 'Action',
+          render: (item: Job) => (
+            <Button
+              className={show === SAVED ? 'button-secondary button-small' : 'button-small'}
+              aria-label={`${show === SAVED ? 'Edit items' : 'Write items'} for ${item.lead.customerName}, ${jobName(item)}`}
+              onClick={() => setJob(item)}
+            >
+              {show === SAVED ? 'Edit items' : 'Write items'}
+            </Button>
+          ),
+        }]
+      : []),
   ];
 
   return (

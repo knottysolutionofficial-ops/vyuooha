@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { correctsItems } from '../auth/access';
 import { useSignedInUser } from '../auth/AuthContext';
 import { useNotify } from '../layout/NoticeContext';
 import { draftsOf, emptyLine, readLines, type LineDraft } from './lines';
@@ -43,6 +44,12 @@ export function WorkItemsDialog({ job, onClose }: WorkItemsDialogProps) {
   const ok = usedWork.ok && usedKit.ok;
 
   const save = () => {
+    // Someone else may have saved this work while the window was open
+    if (before && !correctsItems(me.role)) {
+      notify(`${before.by} already entered these items. Only the admin can change them.`);
+      onClose();
+      return;
+    }
     setSubmitted(true);
     if (!ok) return;
     const out = ({ productId, quantity }: StockLine) => ({ productId, quantity: -quantity });

@@ -184,11 +184,27 @@ it('takes the needles and the free kit off the stock when an artist writes them 
   await press(user, 'Save items');
   expect([have('Needle 3RL'), have('A&D client ointment')]).toEqual([28, 11]);
 
-  // Editing replaces the record, so nothing is taken off twice
-  await user.click(screen.getAllByRole('button', { name: label })[0] as HTMLElement);
-  await user.clear(dialog().getAllByLabelText('Quantity')[0] as HTMLElement);
-  await user.type(dialog().getAllByLabelText('Quantity')[0] as HTMLElement, '3');
-  await press(user, 'Save items');
+  // The artist only sees it now
+  expect(screen.queryByRole('button', { name: label })).not.toBeInTheDocument();
+  expect(screen.getByText('Aftercare kit: A&D client ointment: 1 piece')).toBeInTheDocument();
+
+  // So does the MD
+  const md = await again('md');
+  await md.click(screen.getByRole('link', { name: /^Inventory/ }));
+  await md.click(screen.getByRole('link', { name: /^Used for work/ }));
+  await md.selectOptions(screen.getByLabelText('Show'), 'Already written down');
+  expect(screen.getByRole('link', { name: lead.customerName })).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: /^Edit items/ })).not.toBeInTheDocument();
+
+  // The admin corrects it. That replaces the record, so nothing is taken off twice
+  const admin = await again('admin1');
+  await admin.click(screen.getByRole('link', { name: /^Inventory/ }));
+  await admin.click(screen.getByRole('link', { name: /^Used for work/ }));
+  await admin.selectOptions(screen.getByLabelText('Show'), 'Already written down');
+  await admin.click(screen.getByRole('button', { name: /^Edit items/ }));
+  await admin.clear(dialog().getAllByLabelText('Quantity')[0] as HTMLElement);
+  await admin.type(dialog().getAllByLabelText('Quantity')[0] as HTMLElement, '3');
+  await press(admin, 'Save items');
   expect(have('Needle 3RL')).toBe(27);
   expect(book().entries.filter(({ kind }) => kind === 'Work')).toHaveLength(1);
 });

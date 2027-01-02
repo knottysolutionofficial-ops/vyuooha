@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { correctsItems } from '../auth/access';
+import { useSignedInUser } from '../auth/AuthContext';
 import { Button } from '../components/Button';
 import { Card } from '../components/Card';
 import type { Lead } from '../types/lead';
@@ -11,6 +13,7 @@ import { jobName, WorkItemsDialog } from './WorkItemsDialog';
 /** On a lead with finished work: what was used for it, and the free aftercare kit. */
 export function WorkItemsCard({ lead }: { lead: Lead }) {
   const { products, entries } = useStock();
+  const corrects = correctsItems(useSignedInUser().role);
   const [job, setJob] = useState<Job | null>(null);
   const jobs = jobsOf(lead);
   if (products.length === 0 || jobs.length === 0) return null;
@@ -28,13 +31,15 @@ export function WorkItemsCard({ lead }: { lead: Lead }) {
               </dt>
               <dd>
                 {entry ? <ItemsText lines={entry.lines} /> : <span className="muted">Not written down yet</span>}
-                <Button
-                  className="button-secondary button-small"
-                  aria-label={`${entry ? 'Edit items' : 'Write items'} for ${jobName(item)}`}
-                  onClick={() => setJob(item)}
-                >
-                  {entry ? 'Edit items' : 'Write items'}
-                </Button>
+                {(!entry || corrects) && (
+                  <Button
+                    className="button-secondary button-small"
+                    aria-label={`${entry ? 'Edit items' : 'Write items'} for ${jobName(item)}`}
+                    onClick={() => setJob(item)}
+                  >
+                    {entry ? 'Edit items' : 'Write items'}
+                  </Button>
+                )}
               </dd>
             </div>
           );
@@ -45,23 +50,27 @@ export function WorkItemsCard({ lead }: { lead: Lead }) {
   );
 }
 
-/** The same for an artist, in the list of their finished customers. */
+/** The same for an artist, in the list of their finished customers. What is saved they only see. */
 export function WorkItemsButtons({ lead }: { lead: Lead }) {
   const { entries } = useStock();
   const [job, setJob] = useState<Job | null>(null);
   return (
     <div className="lead-buttons">
       {jobsOf(lead).map((item) => {
-        const saved = entries.some(({ jobKey }) => jobKey === item.key);
-        return (
+        const entry = entries.find(({ jobKey }) => jobKey === item.key);
+        return entry ? (
+          <div key={item.key}>
+            {item.set && <strong>{item.set}</strong>}
+            <ItemsText lines={entry.lines} />
+          </div>
+        ) : (
           <Button
             key={item.key}
-            className={saved ? 'button-secondary button-small' : 'button-small'}
-            aria-label={`${saved ? 'Edit items' : 'Write items'} for ${lead.customerName}, ${jobName(item)}`}
+            className="button-small"
+            aria-label={`Write items for ${lead.customerName}, ${jobName(item)}`}
             onClick={() => setJob(item)}
           >
-            {saved ? 'Edit items' : 'Write items'}
-            {item.set && `, ${item.set}`}
+            Write items{item.set && `, ${item.set}`}
           </Button>
         );
       })}

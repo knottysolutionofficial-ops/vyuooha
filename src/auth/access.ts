@@ -38,5 +38,8 @@ export const hasBranch = (user: User) => seesBothBranches(user.role) || user.bra
 export const canChange = (me: User, other: User) =>
   me.role === 'MD' || me.userId === other.userId || !seesBothBranches(other.role);
 
+/** Items used for a finished work are entered once. After that only the branch's admin corrects them. */
+export const correctsItems = (role: Role) => takesLeads(role);
+
 /** Admins take the calls, so leads are given to them. */
 export const takesLeads = (role: Role) => role === 'Lead Admin' || role === 'Lead & Post Admin';
