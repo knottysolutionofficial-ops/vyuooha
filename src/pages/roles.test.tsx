@@ -10,7 +10,7 @@ const menu = () =>
 const stored = () =>
   JSON.parse(localStorage.getItem('vyuooha-crm-leads-v11') ?? '[]') as Lead[];
 
-const WORK = ['/dashboard', '/leads', '/follow-ups', '/appointments', '/billing', '/prices'];
+const WORK = ['/dashboard', '/leads', '/follow-ups', '/appointments', '/billing', '/stock', '/prices'];
 
 describe('what each role can open', () => {
   it.each([

@@ -1,6 +1,8 @@
 import type { LeaveRequest, Payslip } from '../attendance/attendance';
 import { monthName } from '../attendance/payslipPdf';
 import { requestDates, requestKind } from '../attendance/requestText';
+import { fullName, type Product } from '../stock/stock';
+import type { Branch } from '../types/lead';
 import type { User } from '../types/user';
 import { formatDate } from '../utils/dates';
 
@@ -12,6 +14,22 @@ export interface Notice {
   to: string;
   /** News goes away once it was read. The others stay until someone did the work */
   news: boolean;
+}
+
+/** What is low or gone in a branch. The key changes when another product gets low, so that is news again. */
+export function buyNotice(branch: Branch, products: readonly Product[]): Notice[] {
+  if (products.length === 0) return [];
+  const [first] = products;
+  const title =
+    products.length === 1 && first ? `${fullName(first)} is low` : `${products.length} products are low or gone`;
+  return [
+    {
+      key: `buy-${branch}-${products.map(({ id }) => id).sort().join(' ')}`,
+      title: `${title}, ${branch}`,
+      to: '/stock?view=buy',
+      news: false,
+    },
+  ];
 }
 
 /** What the manager or MD has to answer, and what happened to the person's own leave and salary. */

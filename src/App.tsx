@@ -26,9 +26,11 @@ import { MyPerformancePage } from './pages/MyPerformancePage';
 import { PostsPage } from './pages/PostsPage';
 import { PricesPage } from './pages/PricesPage';
 import { ReportsPage } from './pages/ReportsPage';
+import { StockPage } from './pages/StockPage';
 import { UsersPage } from './pages/UsersPage';
 import { WelcomePage } from './pages/WelcomePage';
 import { RatingsProvider } from './performance/RatingsContext';
+import { StockProvider } from './stock/StockContext';
 
 /** Bookings had their own page before. They are the lists on Appointments now. */
 function OldBookings() {
@@ -52,9 +54,11 @@ export function App() {
                 <NoticeProvider>
                   <RatingsProvider>
                     <AttendanceProvider>
-                      <BackupProvider>
-                        <AppLayout />
-                      </BackupProvider>
+                      <StockProvider>
+                        <BackupProvider>
+                          <AppLayout />
+                        </BackupProvider>
+                      </StockProvider>
                     </AttendanceProvider>
                   </RatingsProvider>
                 </NoticeProvider>
@@ -70,6 +74,7 @@ export function App() {
               <Route path="/leads/:leadId/bill" element={<BillPage />} />
               <Route path="/clients" element={<ClientsPage />} />
               <Route path="/billing" element={<BillingPage />} />
+              <Route path="/stock" element={<StockPage />} />
               <Route path="/prices" element={<PricesPage />} />
               {/* Removals had their own page before */}
               <Route path="/removals" element={<Navigate to="/leads?service=Removal" replace />} />

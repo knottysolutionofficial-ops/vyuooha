@@ -14,6 +14,8 @@ import { can } from '../auth/access';
 import { useAuth } from '../auth/AuthContext';
 import { useUsers } from '../auth/UsersContext';
 import { useLeads } from '../leads/LeadsContext';
+import type { StockBook } from '../stock/stock';
+import { useStock } from '../stock/StockContext';
 import { useRatings, type StaffRating } from '../performance/RatingsContext';
 import type { Lead } from '../types/lead';
 import { toIsoDate } from '../utils/dates';
@@ -55,10 +57,11 @@ interface Contents {
   ratings: readonly (StaffRating & { name: string })[];
   attendance: readonly (AttendanceDay & { name: string })[];
   requests: readonly (LeaveRequest & { name: string })[];
+  stock: StockBook;
 }
 
-const makeFile = ({ leads, ratings, attendance, requests }: Contents, today: string) =>
-  new Blob([buildXlsx(backupSheets(leads, today, ratings, attendance, requests))], { type: EXCEL });
+const makeFile = ({ leads, ratings, attendance, requests, stock }: Contents, today: string) =>
+  new Blob([buildXlsx(backupSheets(leads, today, ratings, attendance, requests, stock))], { type: EXCEL });
 
 function download(contents: Contents) {
   const today = toIsoDate(new Date());
@@ -77,12 +80,13 @@ export function BackupProvider({ children }: { children: ReactNode }) {
   const { ratings } = useRatings();
   const { days, requests } = useAttendance();
   const { users } = useUsers();
+  const { products, entries, lists } = useStock();
   const contents = useMemo<Contents>(() => {
     const nameOf = (id: string) => users.find(({ userId }) => userId === id)?.name ?? id;
     const named = <Item extends { userId: string }>(items: readonly Item[]) =>
       items.map((item) => ({ ...item, name: nameOf(item.userId) }));
-    return { leads, ratings: named(ratings), attendance: named(days), requests: named(requests) };
-  }, [leads, ratings, days, requests, users]);
+    return { leads, ratings: named(ratings), attendance: named(days), requests: named(requests), stock: { products, entries, lists } };
+  }, [leads, ratings, days, requests, users, products, entries, lists]);
   const { user } = useAuth();
   const [settings, setSettings] = useState(readSettings);
   const [problem, setProblem] = useState<BackupProblem>(null);

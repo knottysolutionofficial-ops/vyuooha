@@ -5,12 +5,14 @@ import { logIn } from '../test/app';
 const saved = (key: string) => JSON.parse(localStorage.getItem(`vyuooha-crm-${key}`) ?? 'null') as unknown;
 const DAY = { userId: 'U-3', date: '2026-12-01', login: '09:40', logout: '18:50', branch: 'Coimbatore', mark: null, changedBy: null };
 const TERMS = { userId: 'U-3', start: '2026-12-01', salary: [{ from: '2026-12-01', value: 10000 }] };
+const ENTRY = { id: 'a', kind: 'Count', date: '2026-12-01', at: '2026-12-01T05:00:00.000Z', branch: 'Coimbatore', by: 'MD', lines: [], note: '' };
 
 function fill() {
   localStorage.setItem('vyuooha-crm-attendance-v1', JSON.stringify({ days: [DAY], terms: [TERMS] }));
   localStorage.setItem('vyuooha-crm-old-tattoo-numbers', JSON.stringify({ Coimbatore: { Tattoo: 40 } }));
   localStorage.setItem('vyuooha-crm-notices-read-U-1', '["a"]');
   localStorage.setItem('vyuooha-crm-ratings-v1', '[]');
+  localStorage.setItem('vyuooha-crm-stock-v1', JSON.stringify({ products: [], entries: [ENTRY], lists: {} }));
 }
 
 async function openDialog() {
@@ -36,6 +38,7 @@ it('deletes the entries but keeps logins and settings', async () => {
   expect(saved('leads-v11')).toEqual([]);
   expect(saved('attendance-v1')).toEqual({ terms: [TERMS] });
   expect(saved('old-tattoo-numbers')).toMatchObject({ Coimbatore: { Tattoo: 40 } });
+  expect(saved('stock-v1')).toEqual({ products: [], lists: {} });
   expect(saved('notices-read-U-1')).toBeNull();
   expect(saved('users-v4')).not.toBeNull();
 
@@ -59,6 +62,7 @@ it('resets the settings too when asked, after a copy, and stops the folder backu
   await user.click(dialog.getByRole('button', { name: 'Delete everything' }));
   expect(makeUrl).toHaveBeenCalledOnce();
   expect(saved('attendance-v1')).toBeNull();
+  expect(saved('stock-v1')).toBeNull();
   expect(saved('old-tattoo-numbers')).toEqual({});
   expect(saved('backup-v1')).toMatchObject({ mode: null });
 });

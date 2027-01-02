@@ -27,21 +27,21 @@ describe('notifications', () => {
   it('tells the manager about a request of either branch, and the person about the answer', async () => {
     save(request({}), request({ id: 'R2', userId: 'U-8' }));
     const user = await logIn('manager'); // looks at Coimbatore, and U-8 is in Ramnad
-    expect(bell()).toHaveAccessibleName(/, 2 about leave and salary$/);
+    expect(bell()).toHaveAccessibleName(/, 2 other$/);
     await user.click(bell());
     expect(screen.queryByText(/Hospital/)).not.toBeInTheDocument();
     await user.click(screen.getByRole('link', { name: /^Artist Munish asks: Leave/ }));
     await user.click(screen.getByRole('button', { name: /^Approve Artist Vetri/ }));
-    expect(bell()).toHaveAccessibleName(/, 1 about leave and salary$/);
+    expect(bell()).toHaveAccessibleName(/, 1 other$/);
 
     const artist = await again('vetri');
-    expect(bell()).toHaveAccessibleName(/, 1 about leave and salary$/);
+    expect(bell()).toHaveAccessibleName(/, 1 other$/);
     await artist.click(bell());
     await artist.click(screen.getByRole('link', { name: `Leave approved: ${formatDate(today)}` }));
     expect(screen.getByRole('heading', { level: 1, name: 'My attendance' })).toBeInTheDocument();
-    await waitFor(() => expect(bell()).not.toHaveAccessibleName(/about leave/));
+    await waitFor(() => expect(bell()).not.toHaveAccessibleName(/ other$/));
     await again('pranav');
-    expect(bell()).not.toHaveAccessibleName(/about leave/);
+    expect(bell()).not.toHaveAccessibleName(/ other$/);
   });
 
   it('puts the number on the app icon and shows each notice on the device once', async () => {
@@ -65,7 +65,7 @@ describe('notifications', () => {
     await waitFor(() => expect(shown()).toHaveLength(1));
     expect(setAppBadge).toHaveBeenCalled();
     await again('vetri');
-    await waitFor(() => expect(bell()).toHaveAccessibleName(/1 about leave/));
+    await waitFor(() => expect(bell()).toHaveAccessibleName(/, 1 other$/));
     expect(shown()).toHaveLength(1);
     expect(clearAppBadge).toHaveBeenCalled(); // after leaving
   });

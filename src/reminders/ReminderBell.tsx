@@ -16,14 +16,14 @@ import { useReminders } from './useReminders';
 
 const TITLE = 'Vyuooha Tattoo Studio CRM';
 
-/** On every page: what was missed, what is due today and news about leave and payslips. The same number is in the
+/** On every page: what was missed, what is due today and news about leave, payslips and stock. The same number is in the
     browser tab's title and on the icon of the installed app. */
 export function ReminderBell({ branch }: { branch: BranchFilter }) {
   const me = useSignedInUser();
   const { leads } = useLeads();
   const reminders = useReminders(branch);
   const { today } = reminders;
-  const notices = useNotices();
+  const notices = useNotices(branch);
   const [allowed, setAllowed] = useState(permission);
   // Artists do not manage the calls and bookings, only their own customers of today
   const works = can(me, 'work');
@@ -67,7 +67,7 @@ export function ReminderBell({ branch }: { branch: BranchFilter }) {
         ref={trigger}
         type="button"
         className="icon-button bell-button"
-        aria-label={`Reminders: ${missed} missed, ${dueToday} today${notices.length ? `, ${notices.length} about leave and salary` : ''}`}
+        aria-label={`Reminders: ${missed} missed, ${dueToday} today${notices.length ? `, ${notices.length} other` : ''}`}
         aria-expanded={open}
         onClick={() => setOpen(!open)}
       >

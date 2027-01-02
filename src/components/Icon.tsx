@@ -6,6 +6,7 @@ const PATHS = {
   attendance: 'M4 6h16v15H4zM8 3v4M16 3v4M8.5 14l2.5 2.5 4.5-4.5',
   posts: 'M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15.5 9.5h.01',
   reports: 'M4 20h16M7 16v-5M12 16V5M17 16V9',
+  stock: 'M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9',
   users: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0',
   clients: 'M3 7h6l2 2h10v11H3zM12 15.5a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM8.5 20a3.5 3.5 0 0 1 7 0',
   removals: 'M4 15l9-9 6 6-8 8H8zM9 10l6 6M11 20h9',

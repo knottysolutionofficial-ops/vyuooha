@@ -21,6 +21,7 @@ import { isBooked, missingForClient } from '../leads/workflow';
 import { NextStepText } from '../reminders/NextStep';
 import { AddSetDialog } from '../removals/AddSetDialog';
 import { isRemoval, openSets, removeLastSitting, type RemovalLead } from '../removals/sittings';
+import { WorkItemsCard } from '../stock/WorkItemsCard';
 import type { IsoDate, Lead } from '../types/lead';
 import { formatDate } from '../utils/dates';
 import { filterByBranch } from '../utils/leads';
@@ -211,6 +212,7 @@ function LeadView({ lead }: { lead: Lead }) {
       </div>
 
       {isRemoval(lead) && <SetsCard lead={lead} />}
+      <WorkItemsCard lead={lead} />
 
       <Card title="Call record" description="Saved by the system. Nobody can edit it">
         {lead.callLog?.length ? (

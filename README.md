@@ -53,6 +53,7 @@ backend must check the place and use its own clock, and keep salaries away from 
 - `src/dashboard/`: one dashboard for each kind of login: the MD and manager, the admins, the artists
 - `src/performance/`: how staff work is counted, and the monthly star ratings from the manager or MD
 - `src/attendance/`: login, lunch and logout at the office, shifts, week offs, half days, leave requests, overtime, salaries and payslips. `attendance.ts` has every rule
+- `src/stock/`: products, purchases, items used for each work, free aftercare kits and stock counts. `stock.ts` has every rule: the stock is always the sum of its records
 - `src/calendar/`: the appointment calendar on Appointments and My bookings, and the one for choosing a day
 - `src/reports/report.ts`: how every report figure is counted
 - `src/leads/workflow.ts`: how calls, bookings and posts move a lead along

@@ -1,0 +1,158 @@
+import { cleanup, screen, within } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { logIn } from '../test/app';
+import type { Lead } from '../types/lead';
+import { toIsoDate } from '../utils/dates';
+import * as picture from './picture';
+import { fullName, stockIn, type StockBook } from './stock';
+
+const KEY = 'vyuooha-crm-stock-v1';
+const book = () => JSON.parse(localStorage.getItem(KEY) ?? '{}') as StockBook;
+const have = (name: string) => {
+  const { products, entries } = book();
+  return stockIn(entries, 'Coimbatore').get(products.find((item) => fullName(item) === name)?.id ?? '');
+};
+type User = Awaited<ReturnType<typeof logIn>>;
+const openStock = async (username = 'md') => {
+  const user = await logIn(username);
+  await user.click(screen.getByRole('link', { name: /^Stock and purchases/ }));
+  return user;
+};
+const press = (user: User, name: string | RegExp) => user.click(screen.getByRole('button', { name }));
+const dialog = () => within(screen.getByRole('dialog'));
+const again = (username: string) => {
+  cleanup();
+  sessionStorage.clear();
+  return logIn(username);
+};
+
+/** The studio's list, with 30 needles 3RL and 12 ointments on the shelf. */
+async function openCounted() {
+  const user = await openStock();
+  await press(user, 'Add the studio’s list');
+  await press(user, 'Count stock');
+  await user.type(dialog().getByLabelText('Counted Needle 3RL'), '30');
+  await user.type(dialog().getByLabelText('Counted A&D client ointment'), '12');
+  await press(user, 'Save count');
+  return user;
+}
+
+afterEach(() => vi.restoreAllMocks());
+
+describe('the stock page', () => {
+  it('starts empty, adds the list in one step, and warns about nothing before it is counted', async () => {
+    const user = await openStock();
+    expect(screen.queryByRole('button', { name: 'Record purchase' })).not.toBeInTheDocument();
+    await press(user, 'Add the studio’s list');
+    expect(book().products).toHaveLength(53);
+    expect(screen.getByRole('link', { name: 'To buy 0' })).toBeInTheDocument();
+    await press(user, 'Undo');
+    expect(book().products).toHaveLength(0);
+  });
+
+  it('adds several sizes at once with a photo and a first count', async () => {
+    vi.spyOn(picture, 'smallPicture').mockResolvedValue('data:image/jpeg;base64,AAAA');
+    const user = await openStock();
+    await press(user, 'Add product');
+    await user.type(dialog().getByLabelText('Product name'), 'Stencil');
+    await user.type(dialog().getByLabelText('Sizes or colours'), 'Small, Big');
+    await user.type(dialog().getByLabelText('Group'), 'Paper');
+    await user.type(dialog().getByLabelText('Warn when this many are left'), '3');
+    await user.upload(dialog().getByLabelText('Product photo'), new File(['x'], 'a.png', { type: 'image/png' }));
+    await user.type(dialog().getByLabelText('In stock now, of each, Coimbatore'), '2');
+    await user.click(dialog().getByRole('button', { name: 'Add 2 products' }));
+    expect(book().products.map(fullName)).toEqual(['Stencil Small', 'Stencil Big']);
+    expect(book().products[0]?.image).toMatch(/^data:image/);
+    expect(have('Stencil Big')).toBe(2);
+    expect(screen.getByRole('link', { name: 'To buy 2' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Stock and purchases, 2 waiting' })).toBeInTheDocument();
+
+    await press(user, 'Add product');
+    await user.type(dialog().getByLabelText('Product name'), 'stencil small');
+    await user.click(dialog().getByRole('button', { name: 'Add product' }));
+    expect(dialog().getByText('stencil small is already in the list')).toBeInTheDocument();
+  });
+
+  it('adds a purchase, and takes it off again when the purchase is deleted', async () => {
+    const user = await openCounted();
+    await press(user, 'Record purchase');
+    await press(user, 'Save purchase');
+    expect(dialog().getByText('Add at least one product')).toBeInTheDocument();
+    await user.type(dialog().getByLabelText('Bought from'), 'Ink World');
+    await user.selectOptions(dialog().getByLabelText('Product'), 'Needle 3RL');
+    await user.type(dialog().getByLabelText('Quantity'), '20');
+    await user.type(dialog().getByLabelText('Price of this row (₹)'), '400');
+    await press(user, 'Save purchase');
+    expect(have('Needle 3RL')).toBe(50);
+
+    await user.click(screen.getByRole('link', { name: 'Purchases' }));
+    const table = within(screen.getByRole('table', { name: 'Purchases' }));
+    expect(table.getByText('Not paid yet')).toBeInTheDocument();
+    await user.click(table.getByRole('button', { name: /^Delete purchase from Ink World/ }));
+    expect(have('Needle 3RL')).toBe(30);
+  });
+
+  it('never takes out more than there is, and keeps the history', async () => {
+    const user = await openCounted();
+    await press(user, 'Take out Needle 3RL');
+    await user.type(dialog().getByLabelText('Quantity'), '31');
+    await user.click(dialog().getByRole('button', { name: 'Take out' }));
+    expect(dialog().getByRole('alert')).toHaveTextContent('There are only 30 pieces of Needle 3RL');
+    await user.clear(dialog().getByLabelText('Quantity'));
+    await user.type(dialog().getByLabelText('Quantity'), '5');
+    await user.selectOptions(dialog().getByLabelText('Why'), 'Send to Ramanathapuram');
+    await user.click(dialog().getByRole('button', { name: 'Take out' }));
+    expect(have('Needle 3RL')).toBe(25);
+
+    await press(user, 'History of Needle 3RL');
+    const table = within(screen.getByRole('table', { name: 'Stock history' }));
+    expect(table.getAllByRole('row')).toHaveLength(3);
+    expect(table.getByText('Sent to Ramanathapuram')).toBeInTheDocument();
+  });
+
+  it('lets an admin buy and take out, but not change products, counts or records', async () => {
+    await openCounted();
+    const user = await again('admin1');
+    await user.click(screen.getByRole('link', { name: /^Stock and purchases/ }));
+    expect(screen.getByRole('button', { name: 'Record purchase' })).toBeInTheDocument();
+    for (const name of ['Add product', 'Count stock', 'Edit Needle 3RL']) {
+      expect(screen.queryByRole('button', { name })).not.toBeInTheDocument();
+    }
+    await user.click(screen.getByRole('link', { name: 'History' }));
+    expect(screen.queryByRole('button', { name: /^Delete/ })).not.toBeInTheDocument();
+  });
+});
+
+it('takes the needles and the free kit off the stock when an artist writes them down', async () => {
+  await openCounted();
+  const leads = JSON.parse(localStorage.getItem('vyuooha-crm-leads-v11') ?? '[]') as Lead[];
+  const lead = leads.find((item) => item.service === 'Tattoo' && item.branch === 'Coimbatore' && item.bookingCompletedDate);
+  if (!lead?.tattooDetails) throw new Error('No finished tattoo');
+  const today = toIsoDate(new Date());
+  const finished = {
+    ...lead, artist: 'Artist Vetri', bookingCompletedDate: today, tattooDetails: { ...lead.tattooDetails, artist: 'Artist Vetri' },
+  };
+  localStorage.setItem('vyuooha-crm-leads-v11', JSON.stringify(leads.map((item) => (item === lead ? finished : item))));
+
+  const user = await again('vetri');
+  await user.click(screen.getByRole('link', { name: 'My bookings' }));
+  await user.click(screen.getByRole('link', { name: /^Finished/ }));
+  const label = new RegExp(`for ${lead.customerName}, Tattoo$`);
+  await user.click(screen.getAllByRole('button', { name: label })[0] as HTMLElement);
+  const work = within(dialog().getByRole('group', { name: 'Used for the work' }));
+  const kit = within(dialog().getByRole('group', { name: 'Aftercare kit' }));
+  expect(kit.getByLabelText('Product')).toHaveValue('A&D client ointment');
+  await user.selectOptions(work.getByLabelText('Product'), 'Needle 3RL');
+  await user.type(work.getByLabelText('Quantity'), '2');
+  expect(screen.getByRole('dialog')).not.toHaveTextContent('₹');
+  await press(user, 'Save items');
+  expect([have('Needle 3RL'), have('A&D client ointment')]).toEqual([28, 11]);
+
+  // Editing replaces the record, so nothing is taken off twice
+  await user.click(screen.getAllByRole('button', { name: label })[0] as HTMLElement);
+  await user.clear(dialog().getAllByLabelText('Quantity')[0] as HTMLElement);
+  await user.type(dialog().getAllByLabelText('Quantity')[0] as HTMLElement, '3');
+  await press(user, 'Save items');
+  expect(have('Needle 3RL')).toBe(27);
+  expect(book().entries.filter(({ kind }) => kind === 'Work')).toHaveLength(1);
+});

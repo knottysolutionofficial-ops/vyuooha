@@ -8,6 +8,8 @@ import { ViewTabs } from '../components/ViewTabs';
 import { serviceText } from '../leads/serviceText';
 import { useLeads } from '../leads/LeadsContext';
 import { artistOf, isBooked } from '../leads/workflow';
+import { useStock } from '../stock/StockContext';
+import { WorkItemsButtons } from '../stock/WorkItemsCard';
 import type { Lead } from '../types/lead';
 import { formatDate, formatTime, toIsoDate } from '../utils/dates';
 import { filterByBranch } from '../utils/leads';
@@ -19,6 +21,7 @@ export function MyBookingsPage() {
   const me = useSignedInUser();
   const leads = filterByBranch(useLeads().leads, me.branch);
   const [params] = useSearchParams();
+  const keepsStock = useStock().products.length > 0;
   const today = toIsoDate(new Date());
   const view = params.get('view');
   const current = view === 'finished' || view === 'booked' ? view : 'calendar';
@@ -77,6 +80,9 @@ export function MyBookingsPage() {
         );
       },
     },
+    ...(current === 'finished' && keepsStock
+      ? [{ header: 'Items used', render: (lead: Lead) => <WorkItemsButtons lead={lead} /> }]
+      : []),
   ];
 
   return (

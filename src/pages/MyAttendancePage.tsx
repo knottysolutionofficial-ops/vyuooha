@@ -25,7 +25,7 @@ export function MyAttendancePage() {
   const months = recentMonths(today);
   const [chosen, setChosen] = useState('');
   // Everything the news is about stands on this page
-  const news = JSON.stringify(useNotices().flatMap((notice) => (notice.news ? [notice.key] : [])));
+  const news = JSON.stringify(useNotices('All').flatMap((notice) => (notice.news ? [notice.key] : [])));
   useEffect(() => remember('read', me.userId, JSON.parse(news) as string[]), [news, me.userId]);
   const month = months.find(({ key }) => key === chosen) ?? months.at(-1);
   if (!month) return null;

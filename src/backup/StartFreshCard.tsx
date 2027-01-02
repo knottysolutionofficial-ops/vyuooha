@@ -58,8 +58,8 @@ function StartFreshDialog({ onClose }: { onClose: () => void }) {
       <form onSubmit={handleSubmit} noValidate autoComplete="off">
         <h2 id="start-fresh-title">Delete all data?</h2>
         <p>
-          This deletes every lead, bill, payment, attendance day, leave request, payslip and rating in this
-          browser. It cannot be undone. Logins stay.
+          This deletes every lead, bill, payment, attendance day, leave request, payslip, rating,
+          purchase and stock record in this browser. It cannot be undone. Logins stay.
         </p>
         <CheckboxField
           label="Download an Excel copy first"
@@ -67,7 +67,7 @@ function StartFreshDialog({ onClose }: { onClose: () => void }) {
           onChange={(event) => setCopyFirst(event.target.checked)}
         />
         <CheckboxField
-          label="Also reset settings: shifts, week offs, salaries, attendance rules, prices, targets and first service numbers"
+          label="Also reset settings: shifts, week offs, salaries, attendance rules, prices, the product list, targets and first service numbers"
           checked={settingsToo}
           onChange={(event) => setSettingsToo(event.target.checked)}
         />

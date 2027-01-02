@@ -5,7 +5,8 @@ import { serviceText } from '../leads/serviceText';
 import type { StaffRating } from '../performance/RatingsContext';
 import { reminderDate, remindersFor } from '../reminders/reminders';
 import { isRemoval } from '../removals/sittings';
-import type { IsoDate, Lead } from '../types/lead';
+import { costOf, fullName, lastPurchase, movementsIn, statusOf, stockIn, tidy, type StockBook } from '../stock/stock';
+import { BRANCHES, type IsoDate, type Lead } from '../types/lead';
 import { formatTime } from '../utils/dates';
 import type { Cell, Sheet } from './xlsx';
 
@@ -69,6 +70,49 @@ function leadSheet(name: string, leads: readonly Lead[]): Sheet {
 const who = (lead: Lead): Cell[] => [lead.leadId, lead.customerName, lead.mobile, lead.branch];
 const WHO = ['Lead ID', 'Customer', 'Mobile', 'Branch'];
 
+function stockSheets({ products, entries }: StockBook): Sheet[] {
+  const inBranch = BRANCHES.map((branch) => stockIn(entries, branch));
+  const moves = BRANCHES.flatMap((branch) => movementsIn(entries, branch).map((move) => ({ branch, ...move })));
+  return [
+    {
+      name: 'Stock',
+      headers: ['Product', 'Group', 'Counted in', ...BRANCHES.flatMap((branch) => [branch, `${branch} status`]), 'Warn at', 'Last price (₹)', 'In use'],
+      rows: products.map((product) => {
+        const last = lastPurchase(entries, product.id);
+        return [
+          fullName(product), product.category, product.unit,
+          ...inBranch.flatMap((stock): Cell[] => [
+            stock.get(product.id) ?? null, statusOf(product, stock.get(product.id)),
+          ]),
+          product.lowAt, last && tidy(last.price), yesNo(product.active),
+        ];
+      }),
+    },
+    {
+      name: 'Stock history',
+      headers: ['Date', 'Branch', 'Product', 'Change', 'What', 'Lead ID', 'Supplier or person', 'Note', 'Saved by'],
+      rows: moves.map(({ branch, entry, line, quantity }) => {
+        const product = products.find(({ id }) => id === line.productId);
+        return [
+          day(entry.date), branch, product ? fullName(product) : null, quantity,
+          line.kit ? 'Aftercare kit' : entry.kind, entry.leadId ?? null, entry.supplier ?? entry.person ?? null,
+          entry.note, entry.by,
+        ];
+      }),
+    },
+    {
+      name: 'Purchases',
+      headers: ['Date', 'Branch', 'Bought from', 'Bill number', 'Products', 'Total (₹)', 'Paid by', 'Saved by'],
+      rows: entries
+        .filter(({ kind }) => kind === 'Purchase')
+        .map((entry) => [
+          day(entry.date), entry.branch, entry.supplier ?? null, entry.billNo ?? null, entry.lines.length,
+          costOf(entry), entry.method || 'Not paid yet', entry.by,
+        ]),
+    },
+  ];
+}
+
 /** Everything in the CRM on one day, for both branches. */
 export function backupSheets(
   leads: readonly Lead[],
@@ -76,6 +120,7 @@ export function backupSheets(
   ratings: readonly (StaffRating & { name: string })[],
   attendance: readonly (AttendanceDay & { name: string })[],
   requests: readonly (LeaveRequest & { name: string })[] = [],
+  stock: StockBook = { products: [], entries: [], lists: {} },
 ): Sheet[] {
   const changed = leads.filter((lead) => lead.lastUpdated === today);
   const waiting = remindersFor(leads, today, true);
@@ -167,5 +212,6 @@ export function backupSheets(
           day(item.insteadOf ?? null), day(item.askedOn), item.status, item.decidedBy,
         ]),
     },
+    ...stockSheets(stock),
   ];
 }

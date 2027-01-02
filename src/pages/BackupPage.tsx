@@ -15,6 +15,7 @@ const SHEETS = [
   ['All leads', 'Every lead and client, with all details'],
   ['Bill items, Payments', 'Every line of every bill, and every payment'],
   ['Removal sets', 'Every finished removal sitting'],
+  ['Stock, Stock history, Purchases', 'What each branch has, every change and every purchase'],
 ] as const;
 
 const timeText = (time: number) =>

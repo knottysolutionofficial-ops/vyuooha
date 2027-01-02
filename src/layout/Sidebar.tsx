@@ -6,7 +6,9 @@ import { clientsIn } from '../clients/people';
 import { Icon, type IconName } from '../components/Icon';
 import { Logo } from '../components/Logo';
 import { useLeads } from '../leads/LeadsContext';
-import type { BranchFilter, Lead } from '../types/lead';
+import { toBuy } from '../stock/stock';
+import { useStock } from '../stock/StockContext';
+import { BRANCHES, type BranchFilter, type Lead } from '../types/lead';
 import { filterByBranch, getDashboardStats, type DashboardStats } from '../utils/leads';
 import { useToday } from '../utils/useToday';
 
@@ -17,7 +19,7 @@ interface NavItem {
   /** Left out for a page that everyone has. */
   area?: Area;
   /** Work waiting on that page. */
-  waiting?: (stats: DashboardStats, leaveRequests: number) => number;
+  waiting?: (stats: DashboardStats, others: { leaveRequests: number; toBuy: number }) => number;
   /** How much of that is late. */
   missed?: (stats: DashboardStats) => number;
   /** Everyone on that page, when nothing there is waiting. */
@@ -52,6 +54,7 @@ const NAV_ITEMS: readonly NavItem[] = [
     waiting: (stats) => stats.balancesDue,
     missed: (stats) => stats.balancesDue,
   },
+  { label: 'Stock and purchases', icon: 'stock', to: '/stock', area: 'work', waiting: (_, others) => others.toBuy },
   { label: 'Price calculator', icon: 'calculator', to: '/prices', area: 'work' },
   {
     label: 'Posts',
@@ -70,7 +73,7 @@ const NAV_ITEMS: readonly NavItem[] = [
   },
   { label: 'My performance', icon: 'star', to: '/my-performance', area: 'own' },
   { label: 'My attendance', icon: 'attendance', to: '/my-attendance', area: 'attend' },
-  { label: 'Staff attendance', icon: 'attendance', to: '/attendance', area: 'manage', waiting: (_, leaveRequests) => leaveRequests },
+  { label: 'Staff attendance', icon: 'attendance', to: '/attendance', area: 'manage', waiting: (_, { leaveRequests }) => leaveRequests },
   { label: 'Reports', icon: 'reports', to: '/reports', area: 'manage' },
   { label: 'Backup', icon: 'backup', to: '/backup', area: 'manage' },
   { label: 'Users', icon: 'users', to: '/users', area: 'users' },
@@ -88,6 +91,14 @@ export function Sidebar({ branch, open, onClose }: SidebarProps) {
   const inBranch = filterByBranch(leads, branch);
   const stats = getDashboardStats(inBranch, useToday());
   const leaveRequests = useWaitingRequests();
+  const book = useStock();
+  const others = {
+    leaveRequests,
+    toBuy: BRANCHES.filter((item) => branch === 'All' || item === branch).reduce(
+      (sum, item) => sum + toBuy(book, item).length,
+      0,
+    ),
+  };
 
   return (
     <aside
@@ -109,7 +120,7 @@ export function Sidebar({ branch, open, onClose }: SidebarProps) {
       <nav aria-label="Main">
         <ul>
           {NAV_ITEMS.filter(({ area }) => !area || can(me, area)).map((item) => {
-            const count = item.waiting?.(stats, leaveRequests) ?? item.total?.(inBranch) ?? 0;
+            const count = item.waiting?.(stats, others) ?? item.total?.(inBranch) ?? 0;
             const missed = item.missed?.(stats) ?? 0;
             return (
               <li key={item.label}>

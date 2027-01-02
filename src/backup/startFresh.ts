@@ -4,11 +4,12 @@ const ATTENDANCE = 'vyuooha-crm-attendance-v1';
 const RATINGS = 'vyuooha-crm-ratings-v1';
 const TARGETS = 'vyuooha-crm-target-v3';
 const PRICES = 'vyuooha-crm-prices-v1';
+const STOCK = 'vyuooha-crm-stock-v1';
 const NOTICES = 'vyuooha-crm-notices-';
 
 /** Deletes everything entered in this browser: leads with their bills and payments, attendance, leave
-    requests, payslips, ratings and notifications. Logins always stay. Shifts, week offs, salaries,
-    attendance rules, prices, targets and first service numbers go only when `settingsToo` is true. */
+    requests, payslips, ratings, stock records and notifications. Logins always stay. Shifts, week offs, salaries,
+    attendance rules, prices, products, targets and first service numbers go only when `settingsToo` is true. */
 export function startFresh(settingsToo: boolean) {
   // An empty list, not a missing one: without a list, development starts with the fake leads again
   localStorage.setItem(LEADS, '[]');
@@ -18,7 +19,7 @@ export function startFresh(settingsToo: boolean) {
     .forEach((key) => localStorage.removeItem(key));
 
   if (settingsToo) {
-    [ATTENDANCE, TARGETS, PRICES].forEach((key) => localStorage.removeItem(key));
+    [ATTENDANCE, TARGETS, PRICES, STOCK].forEach((key) => localStorage.removeItem(key));
     localStorage.setItem(SERVICE_NUMBERS, '{}');
   } else {
     const { terms, rules } = JSON.parse(localStorage.getItem(ATTENDANCE) ?? '{}') as {
@@ -26,6 +27,8 @@ export function startFresh(settingsToo: boolean) {
       rules?: unknown;
     };
     localStorage.setItem(ATTENDANCE, JSON.stringify({ terms, rules }));
+    const stock = JSON.parse(localStorage.getItem(STOCK) ?? '{}') as { products?: unknown; lists?: unknown };
+    localStorage.setItem(STOCK, JSON.stringify({ products: stock.products, lists: stock.lists }));
   }
   // Earlier versions kept these in the tab
   sessionStorage.removeItem(LEADS);

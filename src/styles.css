@@ -1831,6 +1831,147 @@ a.nav-item:not(.active):hover {
   color: var(--color-ink);
 }
 
+/* Stock */
+.dialog.stock-dialog {
+  width: min(760px, calc(100vw - 32px));
+}
+.stock-dialog h3 {
+  margin-bottom: -12px;
+  font-size: 15px;
+}
+.stock-dialog .checkbox {
+  margin-top: 0;
+}
+.stock-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+.stock-lines {
+  display: grid;
+  gap: 12px;
+}
+.stock-line {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 130px var(--control);
+  gap: 8px 12px;
+  align-items: start;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--color-line);
+}
+.stock-line-buying {
+  grid-template-columns: minmax(0, 1fr) 100px 130px 150px var(--control);
+}
+.stock-line-remove {
+  grid-column: -2;
+  margin-top: 27px;
+}
+.stock-line-buying > .field:nth-last-child(2) {
+  grid-column: 4;
+}
+/* Without full boxes there is no "Count in", so the quantity takes its place too */
+.stock-line-buying > .field:nth-child(2):nth-last-child(3) {
+  grid-column: span 2;
+}
+.stock-total {
+  text-align: right;
+}
+.stock-total strong {
+  margin-left: 8px;
+  font: 600 20px/1.3 var(--font-heading);
+}
+.product-picture {
+  display: grid;
+  flex: none;
+  place-items: center;
+  overflow: hidden;
+  border-radius: var(--radius);
+  background: var(--color-neutral-soft);
+  color: var(--color-muted);
+}
+.product-picture img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.product-cell,
+.picture-field {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.picture-button {
+  position: relative;
+  cursor: pointer;
+}
+.picture-button input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.picture-button:focus-within {
+  outline: 2px solid var(--color-ink);
+  outline-offset: 2px;
+}
+.count-list,
+.plain-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.count-list li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) 110px;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--color-line);
+}
+.stock-in {
+  color: var(--color-good);
+  font-weight: 600;
+}
+.stock-out {
+  color: var(--color-bad);
+  font-weight: 600;
+}
+.service-lists {
+  margin-top: 12px;
+}
+.service-lists dd {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+@media (max-width: 640px) {
+  .stock-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .stock-line,
+  .stock-line-buying {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) var(--control);
+  }
+  .stock-line > .field:first-child {
+    grid-column: 1 / 3;
+  }
+  .stock-line-remove {
+    grid-row: 1;
+    grid-column: 3;
+  }
+  .stock-line-buying > .field:nth-last-child(2) {
+    grid-column: auto;
+  }
+  .stock-line > .field:nth-child(2),
+  .stock-line-buying > .field:nth-child(2):nth-last-child(3) {
+    grid-column: 1;
+  }
+}
+
 /* Backup */
 .callout-action {
   display: flex;
