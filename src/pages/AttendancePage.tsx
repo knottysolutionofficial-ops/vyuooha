@@ -156,7 +156,7 @@ export function AttendancePage() {
 
       {view !== 'settings' && officesMissing && (
         <p className="late">
-          An office location is not set, so staff there cannot mark their login. Set it in Settings.
+          An office location is not set, so staff there cannot mark their login. Set it in Attendance settings.
         </p>
       )}
 

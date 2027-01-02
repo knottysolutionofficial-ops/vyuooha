@@ -38,7 +38,7 @@ export function WeekOffDialog({ staff, onClose }: { staff: readonly User[]; onCl
   const insteadError = replaced
     ? undefined
     : person && date && choices.length === 0
-      ? 'No week off in this month. Set it in Settings first'
+      ? 'No week off in this month. Set it in Attendance settings first'
       : 'Choose the week off they work on';
 
   const handleSubmit = (event: FormEvent) => {
