@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { amountsOf } from '../billing/bill';
+import { amountsOf, receivedBetween } from '../billing/bill';
 import { balanceOf, byMethod, isDueNow, isPaid, paymentsIn, toCollect } from '../billing/ledger';
 import { hasService } from '../billing/added';
 import { matchesSearch } from '../clients/people';
@@ -16,7 +16,7 @@ import { ContactCell, CustomerCell, LeadLink, serviceText } from '../leads/LeadC
 import { useLeads } from '../leads/LeadsContext';
 import { PeriodPicker } from '../reports/PeriodPicker';
 import { ReportTable } from '../reports/ReportTable';
-import { periodFrom } from '../reports/report';
+import { periodFrom, thisMonth } from '../reports/report';
 import { SERVICES, type Lead } from '../types/lead';
 import { formatDate } from '../utils/dates';
 import { filterByBranch } from '../utils/leads';
@@ -136,6 +136,12 @@ export function BillingPage() {
   const dueNow = balanceOf(unpaid.filter(isDueNow));
   const later = balanceOf(unpaid) - dueNow;
 
+  const month = thisMonth(today);
+  // Paid for work that is still to be done
+  const advances = inBranch
+    .filter((lead) => lead.bookingStatus === 'Advance Received' && !lead.bookingCompletedDate)
+    .reduce((sum, lead) => sum + amountsOf(lead).paid, 0);
+
   const period = periodFrom(params, today);
   const lines = paymentsIn(inBranch, period).filter(({ lead }) => found(lead));
   const methods = byMethod(lines);
@@ -149,6 +155,20 @@ export function BillingPage() {
           booked work.
         </p>
       </div>
+      <dl className="stats report-stats">
+        {(
+          [
+            ['Collected this month', receivedBetween(inBranch, month.from, month.to)],
+            ['Outstanding', balanceOf(unpaid)],
+            ['Advance received', advances],
+          ] as const
+        ).map(([label, amount]) => (
+          <div key={label} className="stat">
+            <dt>{label}</dt>
+            <dd className="stat-value">{formatRupees(amount)}</dd>
+          </div>
+        ))}
+      </dl>
       <ViewTabs
         label="Billing lists"
         tabs={[
@@ -235,7 +255,7 @@ export function BillingPage() {
 
       {current === 'payments' ? (
         <>
-          <dl className="stats report-stats">
+          <dl className="stats report-stats plain-stats">
             <div className="stat">
               <dt>Received</dt>
               <dd className="stat-value">

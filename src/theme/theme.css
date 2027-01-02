@@ -4,59 +4,57 @@
 .bill-sheet {
   color-scheme: light;
 
-  /* From vyuoohatattoostudio.com */
+  /* From vyuoohatattoostudio.com and the studio's design reference */
   --color-brand: #de7622;
-  --color-ink: #101010;
+  --color-ink: #222222;
   --color-surface: #ffffff;
-  --color-page: #f7f5f3;
-  --color-line: #e8e4e0; /* website uses #f1eeeb, too faint for card edges */
-  --font-heading: 'Inter Variable', Arial, sans-serif; /* neo-grotesque */
-  --font-body: 'Source Sans 3 Variable', 'Segoe UI', sans-serif; /* humanist */
+  --color-page: #f7f7f7;
+  --color-line: #ececec;
+  --font-heading: 'DM Sans Variable', Arial, sans-serif;
+  --font-title: 'Playfair Display Variable', Georgia, serif; /* page titles */
+  --font-body: 'DM Sans Variable', 'Segoe UI', sans-serif;
 
   /* Adjusted from the website for readability */
-  --color-muted: #666666; /* website uses #777777 */
+  --color-muted: #6b6b6b; /* website uses #777777 */
   --color-on-brand: #101010; /* white on the orange is too faint */
   --color-brand-hover: #e98a3f;
-  --color-link: #8a4308; /* the brand orange, dark enough to read */
-  --color-action: #2b2b2b; /* buttons: dark grey, so orange stays an accent */
-  --color-action-hover: #474747;
+  --color-link: #9a5a1c; /* the brand orange, dark enough to read */
+  --color-action: #101010; /* buttons: dark grey, so orange stays an accent */
+  --color-action-hover: #333333;
   --color-on-action: #ffffff;
   --color-dark: #101010; /* menu, login and messages: dark in both modes */
-  --color-chart: #6b6b6b;
+  --color-copper: #c47a2b; /* large or decorative text only. Small text uses --color-link */
+  --color-highlight: #101010; /* the card with the main figure */
+  --color-chart: #8a8a8a;
+  --color-chart-soft: #d0d0d0;
   /* One colour for each branch, the same in every chart */
   --color-coimbatore: var(--color-brand);
   --color-ramanathapuram: #1f5a99;
-  --color-control-line: #8c8783;
+  --color-control-line: #949494;
   --color-on-dark: #ffffff;
   --color-on-dark-muted: #a8a8a8;
   --color-dark-raised: #1c1c1c;
-  --color-dark-line: #2c2c2c;
+  --color-dark-line: #262626;
   --color-dark-control-line: #7d7d7d;
 
   /* Status colours, not from the website */
-  --color-good: #1e6b3d;
-  --color-good-soft: #e5f3ea;
-  --color-bad: #b3261e;
-  --color-bad-soft: #fbe9e7;
+  --color-good: #187a41;
+  --color-good-soft: #e5f5ec;
+  --color-bad: #bb3030;
+  --color-bad-soft: #fbe9e9;
   --color-bad-on-dark: #ff9d92;
-  --color-info: #1f5a99;
-  --color-info-soft: #e6eff9;
-  --color-warm: #8a4308;
-  --color-warm-soft: #fcefe4;
-  --color-neutral-soft: #eeecea;
-  --color-good-solid: #1e6b3d; /* behind white text */
-  --color-bad-solid: #b3261e;
+  --color-info: #2d5cba;
+  --color-info-soft: #e8effc;
+  --color-warm: #97500f;
+  --color-warm-soft: #fbeee2;
+  --color-neutral-soft: #f0f0f0;
+  --color-good-solid: #187a41; /* behind white text */
+  --color-bad-solid: #d64545;
 
-  /* Mild backgrounds for cards */
-  --tint-sand: #fdf5ec;
-  --tint-green: #eef7f1;
-  --tint-blue: #eef4fb;
-  --tint-violet: #f5f1fb;
-  --tint-rose: #fdf1f1;
 
   --radius: 8px; /* buttons and badges */
   --radius-field: 8px; /* everything typed in or chosen from in a form */
-  --radius-card: 14px;
+  --radius-card: 12px;
   --shadow-card: 0 1px 2px rgb(16 16 16 / 0.04), 0 6px 20px rgb(16 16 16 / 0.04);
   --ring: 0 0 0 3px rgb(222 118 34 / 0.28); /* around the field being typed in */
   --shadow-raised: 0 12px 32px rgb(16 16 16 / 0.12);
@@ -64,8 +62,8 @@
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --fast: 0.18s;
   --slow: 0.6s;
-  --sidebar-width: 248px;
-  --control: 36px;
+  --sidebar-width: 240px;
+  --control: 40px;
   --control-small: 30px;
 }
 
@@ -73,18 +71,21 @@
 @media screen {
   :root[data-theme='dark'] {
     color-scheme: dark;
-    --color-ink: #f0edea;
-    --color-surface: #1f1d1c;
-    --color-page: #151413;
-    --color-line: #383432;
-    --color-muted: #aba5a0;
-    --color-link: #f3a96b;
-    --color-action: #ece8e4;
+    --color-ink: #f2f2f2;
+    --color-surface: #1d1d1d;
+    --color-page: #131313;
+    --color-line: #333333;
+    --color-muted: #a8a8a8;
+    --color-link: #e9a25c;
+    --color-action: #ededed;
     --color-action-hover: #ffffff;
     --color-on-action: #101010;
-    --color-chart: #a39d98;
+    --color-copper: #e09a50;
+    --color-highlight: #3a2210;
+    --color-chart: #9a9a9a;
+    --color-chart-soft: #555555;
     --color-ramanathapuram: #6aa5e6;
-    --color-control-line: #7d7772;
+    --color-control-line: #7b7b7b;
     --color-good: #7fd0a0;
     --color-good-soft: #1b3627;
     --color-bad: #ff9d92;
@@ -93,12 +94,7 @@
     --color-info-soft: #1b304a;
     --color-warm: #f3a96b;
     --color-warm-soft: #40291a;
-    --color-neutral-soft: #33302e;
-    --tint-sand: #2a211a;
-    --tint-green: #1a2720;
-    --tint-blue: #1a232e;
-    --tint-violet: #252030;
-    --tint-rose: #2e1f20;
+    --color-neutral-soft: #303030;
     --shadow-card: none;
     --shadow-raised: 0 12px 32px rgb(0 0 0 / 0.5);
   }

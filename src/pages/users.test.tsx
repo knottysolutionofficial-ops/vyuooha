@@ -53,7 +53,7 @@ describe('users', () => {
     await user.click(screen.getByRole('button', { name: 'Log in' }));
     expect(await screen.findByText('Ramanathapuram branch')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Open dashboard' }));
-    expect(await screen.findByRole('heading', { name: 'Dashboard' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: /^Good .*, Vyuooha$/ })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Users' })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /^Posts/ })).not.toBeInTheDocument();
     expect(screen.queryByLabelText('Branch')).not.toBeInTheDocument();
@@ -148,7 +148,7 @@ describe('users', () => {
     cleanup();
     sessionStorage.clear();
     await logIn('manager2');
-    expect(await screen.findByRole('heading', { name: 'Dashboard' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: /^Good .*, Vyuooha$/ })).toBeInTheDocument();
   });
 
   it('sets a password for a user who had none, and keeps it on later edits', async () => {
@@ -187,6 +187,6 @@ describe('users', () => {
     expect(await screen.findByText('Wrong password')).toBeInTheDocument();
     cleanup();
     await logIn('added');
-    expect(await screen.findByRole('heading', { name: 'Dashboard' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: /^Good .*, Vyuooha$/ })).toBeInTheDocument();
   });
 });

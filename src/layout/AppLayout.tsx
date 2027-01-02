@@ -4,7 +4,7 @@ import { hasBranch, seesBothBranches } from '../auth/access';
 import { useAuth } from '../auth/AuthContext';
 import type { BranchFilter } from '../types/lead';
 import { lastBranch } from './chosenBranch';
-import { Sidebar } from './Sidebar';
+import { groupOf, Sidebar } from './Sidebar';
 import { TopBar } from './TopBar';
 
 interface LayoutContext {
@@ -76,6 +76,8 @@ export function AppLayout() {
           menuButtonRef={menuButton}
         />
         <main>
+          {/* The dashboard has the date there instead */}
+          {pathname !== '/dashboard' && <p className="page-label">{groupOf(pathname)}</p>}
           <Outlet context={
               { branch, place: branch === 'All' ? 'All branches' : branch } satisfies LayoutContext
             }

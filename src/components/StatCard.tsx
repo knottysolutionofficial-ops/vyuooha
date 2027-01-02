@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import { Icon, type IconName } from './Icon';
 import { useCountUp } from '../motion/useCountUp';
 
 interface StatCardProps {
@@ -8,6 +9,8 @@ interface StatCardProps {
   hint: string;
   /** The page behind this number. The whole card is clickable. */
   to: string;
+  /** In a soft orange box at the top right. */
+  icon?: IconName;
   /** Marks a number that needs action. */
   alert?: boolean;
   /** Against the same days last month, in percent. Null when there is nothing to compare with. */
@@ -32,6 +35,7 @@ export function StatCard({
   format = String,
   hint,
   to,
+  icon,
   alert = false,
   change = null,
 }: StatCardProps) {
@@ -39,6 +43,11 @@ export function StatCard({
   return (
     <div className={alert ? 'stat stat-alert' : 'stat'}>
       <dt>{label}</dt>
+      {icon && (
+        <dd className="stat-icon">
+          <Icon name={icon} size={20} />
+        </dd>
+      )}
       <dd className="stat-value">{format(shown)}</dd>
       {change !== null && <Change percent={change} />}
       <dd className="stat-hint">

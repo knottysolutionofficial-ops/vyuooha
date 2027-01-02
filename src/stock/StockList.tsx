@@ -10,6 +10,7 @@ import { TextField } from '../components/TextField';
 import { useNotify } from '../layout/NoticeContext';
 import { BRANCHES, type Branch } from '../types/lead';
 import { formatRupees } from '../utils/money';
+import { StockBar } from './StockBar';
 import { ProductPicture } from './ProductPicture';
 import { STARTER_KIT, STARTER_PRODUCTS } from './starterList';
 import {
@@ -126,6 +127,7 @@ export function StockList({ branch, onEdit, onTake, onHistory }: StockListProps)
         return (
           <div>
             {have === undefined ? '–' : <strong>{countText(have, product.unit)}</strong>}
+            {have !== undefined && <StockBar have={have} lowAt={product.lowAt} />}
             {have !== undefined && have < 0 && <span className="cell-note late">More used than counted. Count again</span>}
             {manages && there !== undefined && <span className="cell-note">{other}: {countText(there, product.unit)}</span>}
           </div>

@@ -12,8 +12,12 @@ import { BRANCHES, type BranchFilter, type Lead } from '../types/lead';
 import { filterByBranch, getDashboardStats, type DashboardStats } from '../utils/leads';
 import { useToday } from '../utils/useToday';
 
+type Group = 'Main' | 'Operations' | 'My work' | 'Admin';
+const GROUPS: readonly Group[] = ['Main', 'Operations', 'My work', 'Admin'];
+
 interface NavItem {
   label: string;
+  group: Group;
   icon: IconName;
   to: string;
   /** Left out for a page that everyone has. */
@@ -27,11 +31,12 @@ interface NavItem {
 }
 
 const NAV_ITEMS: readonly NavItem[] = [
-  { label: 'Dashboard', icon: 'dashboard', to: '/dashboard' },
-  { label: 'My bookings', icon: 'bookings', to: '/my-bookings', area: 'artist' },
-  { label: 'Leads', icon: 'leads', to: '/leads', area: 'work' },
+  { label: 'Dashboard', group: 'Main', icon: 'dashboard', to: '/dashboard' },
+  { label: 'My bookings', group: 'Main', icon: 'bookings', to: '/my-bookings', area: 'artist' },
+  { label: 'Leads', group: 'Main', icon: 'leads', to: '/leads', area: 'work' },
   {
     label: 'Follow-ups',
+    group: 'Main',
     icon: 'followUps',
     to: '/follow-ups',
     area: 'work',
@@ -40,6 +45,7 @@ const NAV_ITEMS: readonly NavItem[] = [
   },
   {
     label: 'Appointments',
+    group: 'Main',
     icon: 'bookings',
     to: '/appointments',
     area: 'work',
@@ -48,16 +54,25 @@ const NAV_ITEMS: readonly NavItem[] = [
   },
   {
     label: 'Billing and Payments',
+    group: 'Operations',
     icon: 'bill',
     to: '/billing',
     area: 'work',
     waiting: (stats) => stats.balancesDue,
     missed: (stats) => stats.balancesDue,
   },
-  { label: 'Inventory and expenses', icon: 'stock', to: '/stock', area: 'work', waiting: (_, others) => others.toBuy },
-  { label: 'Price calculator', icon: 'calculator', to: '/prices', area: 'work' },
+  {
+    label: 'Inventory and expenses',
+    group: 'Operations',
+    icon: 'stock',
+    to: '/stock',
+    area: 'work',
+    waiting: (_, others) => others.toBuy,
+  },
+  { label: 'Price calculator', group: 'Operations', icon: 'calculator', to: '/prices', area: 'work' },
   {
     label: 'Posts',
+    group: 'Operations',
     icon: 'posts',
     to: '/posts',
     area: 'posts',
@@ -66,18 +81,30 @@ const NAV_ITEMS: readonly NavItem[] = [
   },
   {
     label: 'Clients',
+    group: 'Main',
     icon: 'clients',
     to: '/clients',
     area: 'work',
     total: (leads) => clientsIn(leads).length,
   },
-  { label: 'My performance', icon: 'star', to: '/my-performance', area: 'own' },
-  { label: 'My attendance', icon: 'attendance', to: '/my-attendance', area: 'attend' },
-  { label: 'Staff attendance', icon: 'attendance', to: '/attendance', area: 'manage', waiting: (_, { leaveRequests }) => leaveRequests },
-  { label: 'Reports', icon: 'reports', to: '/reports', area: 'manage' },
-  { label: 'Backup', icon: 'backup', to: '/backup', area: 'manage' },
-  { label: 'Users', icon: 'users', to: '/users', area: 'users' },
+  { label: 'My performance', group: 'My work', icon: 'star', to: '/my-performance', area: 'own' },
+  { label: 'My attendance', group: 'My work', icon: 'attendance', to: '/my-attendance', area: 'attend' },
+  {
+    label: 'Staff attendance',
+    group: 'Admin',
+    icon: 'attendance',
+    to: '/attendance',
+    area: 'manage',
+    waiting: (_, { leaveRequests }) => leaveRequests,
+  },
+  { label: 'Reports', group: 'Admin', icon: 'reports', to: '/reports', area: 'manage' },
+  { label: 'Backup', group: 'Admin', icon: 'backup', to: '/backup', area: 'manage' },
+  { label: 'Users', group: 'Admin', icon: 'users', to: '/users', area: 'users' },
 ];
+
+/** The small label above a page's title. */
+export const groupOf = (pathname: string) =>
+  NAV_ITEMS.find(({ to }) => pathname === to || pathname.startsWith(`${to}/`))?.group;
 
 interface SidebarProps {
   branch: BranchFilter;
@@ -101,50 +128,61 @@ export function Sidebar({ branch, open, onClose }: SidebarProps) {
   };
 
   return (
-    <aside
-      id="sidebar"
-      className={open ? 'sidebar sidebar-open' : 'sidebar'}
-      data-lenis-prevent
-    >
+    <aside id="sidebar" className={open ? 'sidebar sidebar-open' : 'sidebar'} data-lenis-prevent>
       <div className="sidebar-top">
         <Logo width={130} />
-        <button
-          type="button"
-          className="icon-button mobile-only"
-          aria-label="Close menu"
-          onClick={onClose}
-        >
+        <button type="button" className="icon-button mobile-only" aria-label="Close menu" onClick={onClose}>
           <Icon name="close" />
         </button>
       </div>
       <nav aria-label="Main">
-        <ul>
-          {NAV_ITEMS.filter(({ area }) => !area || can(me, area)).map((item) => {
-            const count = item.waiting?.(stats, others) ?? item.total?.(inBranch) ?? 0;
-            const missed = item.missed?.(stats) ?? 0;
-            return (
-              <li key={item.label}>
-                <NavLink
-                  to={item.to}
-                  className="nav-item"
-                  aria-label={
-                    count > 0
-                      ? `${item.label}, ${count} ${item.waiting ? 'waiting' : 'in total'}${missed > 0 ? `, ${missed} missed` : ''}`
-                      : undefined
-                  }
-                  onClick={onClose}
-                >
-                  <Icon name={item.icon} size={18} />
-                  {item.label}
-                  {count > 0 && (
-                    <span className={missed > 0 ? 'nav-count nav-missed' : 'nav-count'}>{count}</span>
-                  )}
-                </NavLink>
-              </li>
-            );
-          })}
-        </ul>
+        {GROUPS.map((group) => ({
+          group,
+          items: NAV_ITEMS.filter((item) => item.group === group && (!item.area || can(me, item.area))),
+        })).map(
+          ({ group, items }) =>
+            items.length > 0 && (
+              <section key={group} aria-label={group}>
+                <h2 className="nav-heading">{group}</h2>
+                <ul>
+                  {items.map((item) => {
+                    const count = item.waiting?.(stats, others) ?? item.total?.(inBranch) ?? 0;
+                    const missed = item.missed?.(stats) ?? 0;
+                    return (
+                      <li key={item.label}>
+                        <NavLink
+                          to={item.to}
+                          className="nav-item"
+                          aria-label={
+                            count > 0
+                              ? `${item.label}, ${count} ${item.waiting ? 'waiting' : 'in total'}${missed > 0 ? `, ${missed} missed` : ''}`
+                              : undefined
+                          }
+                          onClick={onClose}
+                        >
+                          <Icon name={item.icon} size={18} />
+                          {item.label}
+                          {count > 0 && (
+                            <span className={missed > 0 ? 'nav-count nav-missed' : 'nav-count'}>{count}</span>
+                          )}
+                        </NavLink>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </section>
+            ),
+        )}
       </nav>
+      <p className="sidebar-user">
+        <span className="avatar" aria-hidden="true">
+          {me.name.charAt(0).toUpperCase()}
+        </span>
+        <span>
+          {me.name}
+          {me.name !== me.role && <span>{me.role}</span>}
+        </span>
+      </p>
     </aside>
   );
 }

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { byMethod, paymentsIn } from '../billing/ledger';
+import { ModeDonut } from './ModeDonut';
 import { Card } from '../components/Card';
 import { SelectField } from '../components/SelectField';
 import { PeriodPicker } from '../reports/PeriodPicker';
@@ -37,20 +38,23 @@ export function PaymentModeCard({ leads, today }: PaymentModeCardProps) {
         />
         <PeriodPicker period={period} today={today} onChange={setPeriod} />
       </div>
-      <dl className="stats report-stats payment-modes">
-        {!mode && (
-          <div className="stat">
-            <dt>Total received</dt>
-            <dd className="stat-value">{formatRupees(total)}</dd>
-          </div>
-        )}
-        {modes.map(({ method, amount }) => (
-          <div key={method} className="stat">
-            <dt>{method}</dt>
-            <dd className="stat-value">{formatRupees(amount)}</dd>
-          </div>
-        ))}
-      </dl>
+      <div className="mode-figures">
+        {!mode && <ModeDonut modes={modes} />}
+        <dl className="stats report-stats payment-modes">
+          {!mode && (
+            <div className="stat">
+              <dt>Total received</dt>
+              <dd className="stat-value">{formatRupees(total)}</dd>
+            </div>
+          )}
+          {modes.map(({ method, amount }) => (
+            <div key={method} className="stat">
+              <dt>{method}</dt>
+              <dd className="stat-value">{formatRupees(amount)}</dd>
+            </div>
+          ))}
+        </dl>
+      </div>
       <Link to={`/billing?view=payments&from=${period.from}&to=${period.to}`}>
         See all payments for these days
       </Link>

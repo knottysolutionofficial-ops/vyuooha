@@ -18,6 +18,7 @@ import { countBy, filterByBranch } from '../utils/leads';
 import { formatRupees, shortRupees } from '../utils/money';
 import { useToday } from '../utils/useToday';
 import { PaymentModeCard } from './PaymentModeCard';
+import { LatestLeads, LowStock, TodayAppointments } from './TodayCards';
 
 /** For the MD and manager: money, both branches side by side and how the staff are doing.
     The calls to make are left to the admins. */
@@ -51,6 +52,7 @@ export function OwnerDashboard() {
       <dl className="stats lead-stats">
         <StatCard
           label="Money received this month"
+          icon="bill"
           value={received}
           format={formatRupees}
           change={changePercent(received, receivedBefore)}
@@ -58,17 +60,27 @@ export function OwnerDashboard() {
           to="/reports?view=amount"
         />
         <StatCard
+          label="Appointments today"
+          icon="bookings"
+          value={appointments.length}
+          hint="See calendar"
+          to="/appointments"
+        />
+        <StatCard
+          label="Leads this month"
+          icon="leads"
+          value={enquiries}
+          change={changePercent(enquiries, enquiriesBefore)}
+          hint={`${enquiriesBefore} by this day last month`}
+          to="/reports?view=overall"
+        />
+        <StatCard
           label="Money to collect"
+          icon="followUps"
           value={balanceOf(unpaid)}
           format={formatRupees}
           hint={`${formatRupees(balanceOf(unpaid.filter(isDueNow)))} is for finished work`}
           to="/billing"
-        />
-        <StatCard
-          label="Appointments today"
-          value={appointments.length}
-          hint="See calendar"
-          to="/appointments"
         />
       </dl>
       <dl className="stats small-stats">
@@ -78,13 +90,6 @@ export function OwnerDashboard() {
           format={formatRupees}
           hint="See payments"
           to="/billing?view=payments"
-        />
-        <StatCard
-          label="Leads this month"
-          value={enquiries}
-          change={changePercent(enquiries, enquiriesBefore)}
-          hint={`${enquiriesBefore} by this day last month`}
-          to="/reports?view=overall"
         />
         <StatCard
           label="Booked this month"
@@ -108,6 +113,12 @@ export function OwnerDashboard() {
           to="/appointments?view=completed"
         />
       </dl>
+
+      <div className="charts">
+        <TodayAppointments leads={leads} today={today} />
+        <LatestLeads leads={leads} />
+      </div>
+      <LowStock branch={branch} />
 
       {branches.map((name) => (
         <TargetCard key={name} branch={name} leads={filterByBranch(allLeads, name)} />

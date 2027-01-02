@@ -10,6 +10,11 @@ import { useLayout } from '../layout/AppLayout';
 import { formatDate } from '../utils/dates';
 import { useToday } from '../utils/useToday';
 
+function greeting(hour: number): string {
+  if (hour < 12) return 'Good morning';
+  return hour < 17 ? 'Good afternoon' : 'Good evening';
+}
+
 /** The first page after login. Each role sees what matters for its own work. */
 export function DashboardPage() {
   const { place } = useLayout();
@@ -18,10 +23,13 @@ export function DashboardPage() {
 
   return (
     <>
+      <p className="page-label">{formatDate(today)}</p>
       <div className="page-title">
-        <h1>Dashboard</h1>
+        <h1>
+          {greeting(new Date().getHours())}, <em>Vyuooha</em>
+        </h1>
         <p>
-          {me.name}, {place}, {formatDate(today)}
+          {me.name}, {place}
         </p>
       </div>
       {can(me, 'attend') && <PunchCard />}

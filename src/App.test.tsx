@@ -75,7 +75,7 @@ describe('login', () => {
 describe('dashboard', () => {
   it('opens after a valid login, with every page linked in the sidebar', async () => {
     await openDashboard();
-    expect(screen.getByRole('heading', { name: 'Dashboard' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /^Good .*, Vyuooha$/ })).toBeInTheDocument();
     const nav = within(screen.getByRole('navigation', { name: 'Main' }));
     expect(nav.getAllByRole('link')).toHaveLength(13);
     expect(nav.getByRole('link', { name: 'Follow-ups, 5 waiting, 2 missed' })).toBeInTheDocument();

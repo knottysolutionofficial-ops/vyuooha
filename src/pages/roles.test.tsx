@@ -10,14 +10,16 @@ const menu = () =>
 const stored = () =>
   JSON.parse(localStorage.getItem('vyuooha-crm-leads-v11') ?? '[]') as Lead[];
 
-const WORK = ['/dashboard', '/leads', '/follow-ups', '/appointments', '/billing', '/stock', '/prices'];
+const WORK = [
+  '/dashboard', '/leads', '/follow-ups', '/appointments', '/clients', '/billing', '/stock', '/prices',
+];
 
 describe('what each role can open', () => {
   it.each([
-    ['md', [...WORK, '/posts', '/clients', '/attendance', '/reports', '/backup', '/users']],
-    ['manager', [...WORK, '/posts', '/clients', '/my-attendance', '/attendance', '/reports', '/backup', '/users']],
-    ['admin1', [...WORK, '/clients', '/my-performance', '/my-attendance']],
-    ['admin2', [...WORK, '/posts', '/clients', '/my-performance', '/my-attendance']],
+    ['md', [...WORK, '/posts', '/attendance', '/reports', '/backup', '/users']],
+    ['manager', [...WORK, '/posts', '/my-attendance', '/attendance', '/reports', '/backup', '/users']],
+    ['admin1', [...WORK, '/my-performance', '/my-attendance']],
+    ['admin2', [...WORK, '/posts', '/my-performance', '/my-attendance']],
     ['vetri', ['/dashboard', '/my-bookings', '/my-performance', '/my-attendance']],
   ])('%s', async (username, pages) => {
     await logIn(username);
@@ -25,18 +27,18 @@ describe('what each role can open', () => {
   });
 
   it.each([
-    ['admin1', '/posts', 'Dashboard'],
-    ['admin2', '/users', 'Dashboard'],
-    ['admin1', '/reports', 'Dashboard'],
-    ['admin1', '/attendance', 'Dashboard'],
-    ['vetri', '/attendance', 'Dashboard'],
-    ['vetri', '/reports', 'Dashboard'],
-    ['vetri', '/leads/CBE-TAT-0001/view', 'Dashboard'],
-  ])('sends %s away from %s', (username, path, heading) => {
+    ['admin1', '/posts'],
+    ['admin2', '/users'],
+    ['admin1', '/reports'],
+    ['admin1', '/attendance'],
+    ['vetri', '/attendance'],
+    ['vetri', '/reports'],
+    ['vetri', '/leads/CBE-TAT-0001/view'],
+  ])('sends %s away from %s', (username, path) => {
     const ids: Record<string, string> = { admin2: 'U-4', admin1: 'U-3', vetri: 'U-5' };
     sessionStorage.setItem('vyuooha-crm-user-id', ids[username] ?? '');
     open(path);
-    expect(screen.getByRole('heading', { level: 1, name: heading })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: /^Good .*, Vyuooha$/ })).toBeInTheDocument();
   });
 });
 

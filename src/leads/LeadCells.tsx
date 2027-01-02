@@ -52,7 +52,7 @@ export function LeadLink({
 
 export function CustomerCell({ lead }: { lead: Lead }) {
   return (
-    <div>
+    <div className="customer-cell" data-initial={lead.customerName.trim().charAt(0).toUpperCase()}>
       <LeadLink lead={lead}>
         <strong>{lead.customerName}</strong>
       </LeadLink>
