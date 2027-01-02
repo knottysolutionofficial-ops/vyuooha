@@ -17,9 +17,9 @@ import { jobsOf, jobsToRecord, needsOf, valueOf, type Job } from './stock';
 import { useStock } from './StockContext';
 import { jobName, WorkItemsDialog } from './WorkItemsDialog';
 
-const SAVED = 'Already written down';
+const SAVED = 'Items entered';
 
-/** Finished works whose items are not written down yet, and the ones that are. */
+/** Finished works whose items are not entered yet, and the ones that are. */
 export function WorkItemsList({ branch }: { branch: Branch }) {
   const book = useStock();
   const { entries, lists } = book;
@@ -75,10 +75,10 @@ export function WorkItemsList({ branch }: { branch: Branch }) {
           render: (item: Job) => (
             <Button
               className={show === SAVED ? 'button-secondary button-small' : 'button-small'}
-              aria-label={`${show === SAVED ? 'Edit items' : 'Write items'} for ${item.lead.customerName}, ${jobName(item)}`}
+              aria-label={`${show === SAVED ? 'Edit items' : 'Enter items used'} for ${item.lead.customerName}, ${jobName(item)}`}
               onClick={() => setJob(item)}
             >
-              {show === SAVED ? 'Edit items' : 'Write items'}
+              {show === SAVED ? 'Edit items' : 'Enter items used'}
             </Button>
           ),
         }]
@@ -87,11 +87,11 @@ export function WorkItemsList({ branch }: { branch: Branch }) {
 
   return (
     <>
-      <Card title="Items used for finished work" description={`${waiting.length} to write down`}>
+      <Card title="Items used for completed work" description={`${waiting.length} waiting`}>
         <div className="staff-filters">
           <SelectField
             label="Show"
-            placeholder="Still to write down"
+            placeholder="Items not entered yet"
             options={[SAVED]}
             value={show}
             onChange={(event) => setShow(event.target.value)}
@@ -116,15 +116,21 @@ export function WorkItemsList({ branch }: { branch: Branch }) {
           columns={columns}
           rows={rows}
           rowKey={({ key }) => key}
-          emptyMessage={show === SAVED ? 'Nothing written down yet.' : 'All finished work is written down.'}
+          emptyMessage={
+            all.length > 0
+              ? 'Nothing matches this service and artist.'
+              : show === SAVED
+                ? 'No items entered yet.'
+                : 'Nothing is waiting. When a work is completed, it comes here so you can enter the items used.'
+          }
         />
       </Card>
       <Card
-        title="What each service needs"
+        title="Usual items for each service"
         description={`${kits.length} aftercare ${kits.length === 1 ? 'kit' : 'kits'} given this month${manages ? `, worth ${formatRupees(valueOf(entries, given))}` : ''}`}
       >
         <p className="muted">
-          The window for a finished work starts with this list, so nobody types the same items again. The
+          These items are filled in for you when you enter the items used, so you only add the rest. The
           aftercare kit is free with every service and never on the bill.
         </p>
         <dl className="facts service-lists">
@@ -137,7 +143,7 @@ export function WorkItemsList({ branch }: { branch: Branch }) {
                   {needs.work.length + needs.kit.length > 0 ? (
                     <ItemsText lines={[...needs.work, ...needs.kit.map((line) => ({ ...line, kit: true as const }))]} />
                   ) : (
-                    <span className="muted">No list yet</span>
+                    <span className="muted">No items added yet</span>
                   )}
                   {manages && (
                     <button

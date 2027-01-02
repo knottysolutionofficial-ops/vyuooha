@@ -103,7 +103,7 @@ export function TakeOutDialog({ branch, product, onClose }: TakeOutDialogProps) 
             : 'Add at least one product'}
         </p>
       )}
-      <p className="field-hint">Items for a customer’s work are written down in Work items, not here.</p>
+      <p className="field-hint">For items used on a customer, go to Inventory, Used for work.</p>
       <TextField label="Note" value={note} onChange={(event) => setNote(event.target.value)} />
     </StockDialog>
   );

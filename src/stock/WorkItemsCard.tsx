@@ -30,14 +30,14 @@ export function WorkItemsCard({ lead }: { lead: Lead }) {
                 <span className="cell-note">{formatDate(item.date)}</span>
               </dt>
               <dd>
-                {entry ? <ItemsText lines={entry.lines} /> : <span className="muted">Not written down yet</span>}
+                {entry ? <ItemsText lines={entry.lines} /> : <span className="muted">Items not entered yet</span>}
                 {(!entry || corrects) && (
                   <Button
                     className="button-secondary button-small"
-                    aria-label={`${entry ? 'Edit items' : 'Write items'} for ${jobName(item)}`}
+                    aria-label={`${entry ? 'Edit items' : 'Enter items used'} for ${jobName(item)}`}
                     onClick={() => setJob(item)}
                   >
-                    {entry ? 'Edit items' : 'Write items'}
+                    {entry ? 'Edit items' : 'Enter items used'}
                   </Button>
                 )}
               </dd>
@@ -67,10 +67,10 @@ export function WorkItemsButtons({ lead }: { lead: Lead }) {
           <Button
             key={item.key}
             className="button-small"
-            aria-label={`Write items for ${lead.customerName}, ${jobName(item)}`}
+            aria-label={`Enter items used for ${lead.customerName}, ${jobName(item)}`}
             onClick={() => setJob(item)}
           >
-            Write items{item.set && `, ${item.set}`}
+            Enter items used{item.set && `, ${item.set}`}
           </Button>
         );
       })}

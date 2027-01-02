@@ -196,7 +196,7 @@ export function BillingPage() {
           <TextField
             label="Search"
             type="search"
-            placeholder="Name, mobile or lead ID"
+            placeholder="Name, mobile or Aadhaar"
             autoComplete="off"
             value={search}
             onChange={(event) => {

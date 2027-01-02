@@ -4,7 +4,7 @@ import { isClient } from '../leads/workflow';
 import { addSitting, isRemoval, openSets, removeLastSitting } from '../removals/sittings';
 import { settle } from '../leads/workflow';
 import type { Lead } from '../types/lead';
-import { groupPeople, matchesSearch, visitDates } from './people';
+import { groupPeople, isNumber, matchesSearch, visitDates } from './people';
 
 const leads = createMockLeads(new Date(2026, 11, 25));
 const sample = leads.find((lead) => lead.service === 'Tattoo' && lead.leadStatus === 'Completed');
@@ -76,4 +76,9 @@ describe('removal sets', () => {
     );
     expect(settle(next).actualBudget).toBe(7000);
   });
+});
+
+it('knows a typed number from a name or a lead ID, so it stays out of the address', () => {
+  expect(['234', '2345 6789 0123', '+91 90000-12345'].map(isNumber)).toEqual([true, true, true]);
+  expect(['', 'Vimal', 'CBE-TAT-0034', '-'].map(isNumber)).toEqual([false, false, false, false]);
 });

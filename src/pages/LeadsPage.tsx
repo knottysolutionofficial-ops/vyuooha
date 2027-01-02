@@ -1,4 +1,5 @@
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useSearchParams } from 'react-router-dom';
+import { isNumber, matchesSearch } from '../clients/people';
 import { Card } from '../components/Card';
 import { DataTable, type Column } from '../components/DataTable';
 import { Filters } from '../components/Filters';
@@ -37,6 +38,10 @@ export function LeadsPage() {
   const today = useToday();
   // Kept in the address, so other pages can link to a filtered list and Back restores it.
   const [params, setParams] = useSearchParams();
+  // Except a mobile or Aadhaar number, which is private. Back restores that too
+  const { state }: { state: unknown } = useLocation();
+  const number =
+    state && typeof state === 'object' && 'search' in state && typeof state.search === 'string' ? state.search : '';
   const filter = (name: string) => ({
     value: params.get(name) ?? '',
     onChange: (event: { target: { value: string } }) => {
@@ -44,16 +49,23 @@ export function LeadsPage() {
       if (event.target.value) next.set(name, event.target.value);
       else next.delete(name);
       if (next.get('service') !== 'Removal') next.delete('set');
-      setParams(next, { replace: true });
+      setParams(next, { replace: true, state });
     },
   });
-  const search = filter('search');
+  const search = {
+    value: number || (params.get('search') ?? ''),
+    onChange: ({ target: { value } }: { target: { value: string } }) => {
+      const next = withoutPages(params);
+      next.delete('search');
+      if (value && !isNumber(value)) next.set('search', value);
+      setParams(next, { replace: true, state: isNumber(value) ? { search: value } : null });
+    },
+  };
   const status = filter('status');
   const service = filter('service');
   const set = filter('set');
 
   const text = search.value.trim().toLowerCase();
-  const digits = text.replace(/\s/g, '');
   const inBranch = filterByBranch(leads, branch);
   /** Finished leads live in Customers. Searching or choosing Completed still finds them here, and so does
       choosing Removal, because a finished set is often followed by the next one. */
@@ -64,10 +76,7 @@ export function LeadsPage() {
     .filter((lead) => withClients || lead.leadStatus !== 'Completed')
     .filter(
       (lead) =>
-        (!text ||
-          lead.customerName.toLowerCase().includes(text) ||
-          lead.leadId.toLowerCase().includes(text) ||
-          lead.mobile.replace(/\s/g, '').includes(digits)) &&
+        (matchesSearch(lead, text) || lead.leadId.toLowerCase().includes(text)) &&
         (!status.value || lead.leadStatus === status.value) &&
         (!service.value || lead.service === service.value) &&
         (!set.value || lead.set === set.value),
@@ -93,7 +102,7 @@ export function LeadsPage() {
         <Filters
           active={[status, service, set].filter(({ value }) => value).length}
           search={
-            <TextField label="Search" type="search" placeholder="Name, mobile or lead ID" {...search} />
+            <TextField label="Search" type="search" placeholder="Name, mobile or Aadhaar" {...search} />
           }
         >
           <SelectField
@@ -114,7 +123,11 @@ export function LeadsPage() {
           rows={shown}
           rowKey={(lead) => lead.leadId}
           isLate={(lead) => followUpView(lead, today) === 'overdue'}
-          emptyMessage="No leads match these filters."
+          emptyMessage={
+            isNumber(text)
+              ? 'No leads match. To find someone by Aadhaar, enter all 12 digits.'
+              : 'No leads match these filters.'
+          }
         />
       </Card>
     </>

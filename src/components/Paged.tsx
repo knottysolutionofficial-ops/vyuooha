@@ -1,5 +1,5 @@
 import { useRef, type ReactNode } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useLocation, useSearchParams } from 'react-router-dom';
 
 export const PAGE_SIZE = 20;
 
@@ -39,6 +39,7 @@ export function Paged<Item>({
   children,
 }: PagedProps<Item>) {
   const [params, setParams] = useSearchParams();
+  const { state }: { state: unknown } = useLocation();
   const top = useRef<HTMLDivElement>(null);
 
   const last = Math.max(1, Math.ceil(items.length / size));
@@ -51,7 +52,7 @@ export function Paged<Item>({
     const next = new URLSearchParams(params);
     if (page === 1) next.delete(param);
     else next.set(param, String(page));
-    setParams(next, { replace: true });
+    setParams(next, { replace: true, state });
     top.current?.scrollIntoView();
   };
 

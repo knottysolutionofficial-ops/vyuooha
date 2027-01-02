@@ -66,6 +66,9 @@ export function visitDates(leads: readonly Lead[]): IsoDate[] {
   return [...new Set(days)].sort().reverse();
 }
 
+/** A typed mobile or Aadhaar number. It is private, so it must not go into the address of a page. */
+export const isNumber = (search: string) => /^[+\d\s-]*\d[+\d\s-]*$/.test(search);
+
 /** Finds a lead by name, by any part of the mobile number, or by the whole Aadhaar number. */
 export function matchesSearch(lead: Lead, search: string): boolean {
   const text = search.trim().toLowerCase();

@@ -192,7 +192,7 @@ it('takes the needles and the free kit off the stock when an artist writes them 
   const md = await again('md');
   await md.click(screen.getByRole('link', { name: /^Inventory/ }));
   await md.click(screen.getByRole('link', { name: /^Used for work/ }));
-  await md.selectOptions(screen.getByLabelText('Show'), 'Already written down');
+  await md.selectOptions(screen.getByLabelText('Show'), 'Items entered');
   expect(screen.getByRole('link', { name: lead.customerName })).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: /^Edit items/ })).not.toBeInTheDocument();
 
@@ -200,7 +200,7 @@ it('takes the needles and the free kit off the stock when an artist writes them 
   const admin = await again('admin1');
   await admin.click(screen.getByRole('link', { name: /^Inventory/ }));
   await admin.click(screen.getByRole('link', { name: /^Used for work/ }));
-  await admin.selectOptions(screen.getByLabelText('Show'), 'Already written down');
+  await admin.selectOptions(screen.getByLabelText('Show'), 'Items entered');
   await admin.click(screen.getByRole('button', { name: /^Edit items/ }));
   await admin.clear(dialog().getAllByLabelText('Quantity')[0] as HTMLElement);
   await admin.type(dialog().getAllByLabelText('Quantity')[0] as HTMLElement, '3');
