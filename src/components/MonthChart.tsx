@@ -87,6 +87,7 @@ export function MonthChart({
               labelFormatter={(short) => data.find((item) => item.short === short)?.name ?? short}
               formatter={(value) => format(Number(value))}
               contentStyle={{
+                background: 'var(--color-surface)',
                 border: '1px solid var(--color-line)',
                 borderRadius: 'var(--radius)',
                 boxShadow: 'var(--shadow-raised)',

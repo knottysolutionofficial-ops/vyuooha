@@ -48,7 +48,7 @@ export function StockPage() {
     <>
       <div className="page-title page-title-actions">
         <div>
-          <h1>Stock and expenses</h1>
+          <h1>Inventory and expenses</h1>
           <p>{place}. What the studio has, what to buy and what it spends.</p>
         </div>
         <div className="title-buttons">

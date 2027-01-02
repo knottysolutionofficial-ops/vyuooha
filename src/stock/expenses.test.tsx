@@ -37,7 +37,7 @@ describe('expenses', () => {
 
 const openExpenses = async (username: string) => {
   const user = await logIn(username);
-  await user.click(screen.getByRole('link', { name: /^Stock and expenses/ }));
+  await user.click(screen.getByRole('link', { name: /^Inventory and expenses/ }));
   await user.click(screen.getByRole('link', { name: /^Expenses/ }));
   return user;
 };

@@ -2,6 +2,7 @@ import type { Ref } from 'react';
 import { Icon } from '../components/Icon';
 import type { BranchFilter } from '../types/lead';
 import { ReminderBell } from '../reminders/ReminderBell';
+import { useTheme } from '../theme/theme';
 import { UserMenu } from './UserMenu';
 
 interface TopBarProps {
@@ -17,6 +18,8 @@ export function TopBar({
   onMenuOpen,
   menuButtonRef,
 }: TopBarProps) {
+  const { theme, toggle } = useTheme();
+  const other = theme === 'dark' ? 'Light mode' : 'Dark mode';
   return (
     <header className="topbar">
       <button
@@ -35,6 +38,15 @@ export function TopBar({
         <Icon name="place" size={16} />
         {branch === 'All' ? 'All branches' : `${branch} branch`}
       </p>
+      <button
+        type="button"
+        className="icon-button theme-button"
+        aria-label={other}
+        title={other}
+        onClick={toggle}
+      >
+        <Icon name={theme === 'dark' ? 'sun' : 'moon'} />
+      </button>
       <ReminderBell branch={branch} />
       <UserMenu />
     </header>

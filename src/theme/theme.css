@@ -1,5 +1,9 @@
-/* The one place for colours and fonts. Components only use these variables. */
-:root {
+/* The one place for colours and fonts. Components only use these variables.
+   The bill is paper, so it keeps the light colours in dark mode too. */
+:root,
+.bill-sheet {
+  color-scheme: light;
+
   /* From vyuoohatattoostudio.com */
   --color-brand: #de7622;
   --color-ink: #101010;
@@ -16,6 +20,8 @@
   --color-link: #8a4308; /* the brand orange, dark enough to read */
   --color-action: #2b2b2b; /* buttons: dark grey, so orange stays an accent */
   --color-action-hover: #474747;
+  --color-on-action: #ffffff;
+  --color-dark: #101010; /* menu, login and messages: dark in both modes */
   --color-chart: #6b6b6b;
   /* One colour for each branch, the same in every chart */
   --color-coimbatore: var(--color-brand);
@@ -38,6 +44,15 @@
   --color-warm: #8a4308;
   --color-warm-soft: #fcefe4;
   --color-neutral-soft: #eeecea;
+  --color-good-solid: #1e6b3d; /* behind white text */
+  --color-bad-solid: #b3261e;
+
+  /* Mild backgrounds for cards */
+  --tint-sand: #fdf5ec;
+  --tint-green: #eef7f1;
+  --tint-blue: #eef4fb;
+  --tint-violet: #f5f1fb;
+  --tint-rose: #fdf1f1;
 
   --radius: 8px; /* buttons and badges */
   --radius-field: 8px; /* everything typed in or chosen from in a form */
@@ -52,4 +67,39 @@
   --sidebar-width: 248px;
   --control: 36px;
   --control-small: 30px;
+}
+
+/* Dark mode. Only on screens, so that everything prints as on white paper */
+@media screen {
+  :root[data-theme='dark'] {
+    color-scheme: dark;
+    --color-ink: #f0edea;
+    --color-surface: #1f1d1c;
+    --color-page: #151413;
+    --color-line: #383432;
+    --color-muted: #aba5a0;
+    --color-link: #f3a96b;
+    --color-action: #ece8e4;
+    --color-action-hover: #ffffff;
+    --color-on-action: #101010;
+    --color-chart: #a39d98;
+    --color-ramanathapuram: #6aa5e6;
+    --color-control-line: #7d7772;
+    --color-good: #7fd0a0;
+    --color-good-soft: #1b3627;
+    --color-bad: #ff9d92;
+    --color-bad-soft: #45201d;
+    --color-info: #93c0f0;
+    --color-info-soft: #1b304a;
+    --color-warm: #f3a96b;
+    --color-warm-soft: #40291a;
+    --color-neutral-soft: #33302e;
+    --tint-sand: #2a211a;
+    --tint-green: #1a2720;
+    --tint-blue: #1a232e;
+    --tint-violet: #252030;
+    --tint-rose: #2e1f20;
+    --shadow-card: none;
+    --shadow-raised: 0 12px 32px rgb(0 0 0 / 0.5);
+  }
 }

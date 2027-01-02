@@ -15,7 +15,7 @@ const have = (name: string) => {
 type User = Awaited<ReturnType<typeof logIn>>;
 const openStock = async (username = 'md') => {
   const user = await logIn(username);
-  await user.click(screen.getByRole('link', { name: /^Stock and expenses/ }));
+  await user.click(screen.getByRole('link', { name: /^Inventory and expenses/ }));
   return user;
 };
 const press = (user: User, name: string | RegExp) => user.click(screen.getByRole('button', { name }));
@@ -65,7 +65,7 @@ describe('the stock page', () => {
     expect(book().products[0]?.image).toMatch(/^data:image/);
     expect(have('Stencil Big')).toBe(2);
     expect(screen.getByRole('link', { name: 'To buy 2' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Stock and expenses, 2 waiting' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Inventory and expenses, 2 waiting' })).toBeInTheDocument();
 
     await press(user, 'Add product');
     await user.type(dialog().getByLabelText('Product name'), 'stencil small');
@@ -113,7 +113,7 @@ describe('the stock page', () => {
   it('lets an admin buy and take out, but not change products, counts or records', async () => {
     await openCounted();
     const user = await again('admin1');
-    await user.click(screen.getByRole('link', { name: /^Stock and expenses/ }));
+    await user.click(screen.getByRole('link', { name: /^Inventory and expenses/ }));
     expect(screen.getByRole('button', { name: 'Record purchase' })).toBeInTheDocument();
     for (const name of ['Add product', 'Count stock', 'Edit Needle 3RL']) {
       expect(screen.queryByRole('button', { name })).not.toBeInTheDocument();

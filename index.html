@@ -9,6 +9,12 @@
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="apple-touch-icon" href="/img/app-icon-apple-180.png" />
     <meta name="apple-mobile-web-app-title" content="Vyuooha" />
+    <script>
+      // Before anything is drawn, so that dark mode does not start with a white flash. See src/theme/theme.ts
+      try {
+        if (localStorage.getItem('vyuooha-crm-theme') === 'dark') document.documentElement.dataset.theme = 'dark';
+      } catch {}
+    </script>
     <title>Vyuooha Tattoo Studio CRM</title>
   </head>
   <body>

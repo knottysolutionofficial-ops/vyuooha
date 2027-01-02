@@ -1,10 +1,12 @@
 import { useAuth } from '../auth/AuthContext';
 import { Icon } from '../components/Icon';
 import { usePopover } from '../components/usePopover';
+import { useTheme } from '../theme/theme';
 
 export function UserMenu() {
   const { user, logout } = useAuth();
   const { open, setOpen, container, trigger } = usePopover();
+  const { theme, toggle } = useTheme();
 
   if (!user) return null;
 
@@ -29,6 +31,9 @@ export function UserMenu() {
           <p>
             Signed in as <strong>{user.name}</strong>, {user.role}
           </p>
+          <button type="button" onClick={toggle}>
+            {theme === 'dark' ? 'Light mode' : 'Dark mode'}
+          </button>
           <button type="button" onClick={logout}>
             Log out
           </button>
