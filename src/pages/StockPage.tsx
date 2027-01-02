@@ -8,6 +8,8 @@ import { useLayout } from '../layout/AppLayout';
 import { useLeads } from '../leads/LeadsContext';
 import { BuyList } from '../stock/BuyList';
 import { CountDialog } from '../stock/CountDialog';
+import { ExpenseList } from '../stock/ExpenseList';
+import { monthlyDue } from '../stock/expenses';
 import { HistoryList } from '../stock/HistoryList';
 import { ProductDialog } from '../stock/ProductDialog';
 import { PurchaseDialog } from '../stock/PurchaseDialog';
@@ -17,8 +19,9 @@ import { useStock } from '../stock/StockContext';
 import { StockList } from '../stock/StockList';
 import { TakeOutDialog } from '../stock/TakeOutDialog';
 import { WorkItemsList } from '../stock/WorkItemsList';
+import { useToday } from '../utils/useToday';
 
-const VIEWS = ['products', 'buy', 'work', 'purchases', 'history'] as const;
+const VIEWS = ['products', 'buy', 'work', 'purchases', 'expenses', 'history'] as const;
 
 type Window =
   | { name: 'product'; product?: Product }
@@ -26,7 +29,7 @@ type Window =
   | { name: 'take'; product?: Product }
   | { name: 'count' };
 
-/** Everything the studio keeps and buys, for one branch. The admins buy and take out. Only the manager
+/** Everything the studio keeps and buys, for one branch. The admins buy, take out and add expenses. Only the manager
     and MD change products, correct the count and delete records. */
 export function StockPage() {
   const { branch: shown, place } = useLayout();
@@ -37,6 +40,7 @@ export function StockPage() {
   const [params, setParams] = useSearchParams();
   const view = VIEWS.find((item) => item === params.get('view')) ?? 'products';
   const [open, setOpen] = useState<Window | null>(null);
+  const today = useToday();
   const close = () => setOpen(null);
   const empty = book.products.length === 0;
 
@@ -44,8 +48,8 @@ export function StockPage() {
     <>
       <div className="page-title page-title-actions">
         <div>
-          <h1>Stock and purchases</h1>
-          <p>{place}. What the studio has, what to buy and where it went.</p>
+          <h1>Stock and expenses</h1>
+          <p>{place}. What the studio has, what to buy and what it spends.</p>
         </div>
         <div className="title-buttons">
           {manages && (
@@ -75,6 +79,7 @@ export function StockPage() {
           { view: 'buy', label: 'To buy', count: toBuy(book, branch).length, alert: true },
           { view: 'work', label: 'Work items', count: jobsToRecord(leads, book, branch).length },
           { view: 'purchases', label: 'Purchases' },
+          { view: 'expenses', label: 'Expenses', count: monthlyDue(book.expenses, branch, today).length },
           { view: 'history', label: 'History' },
         ]}
         current={view}
@@ -92,6 +97,7 @@ export function StockPage() {
       {view === 'purchases' && (
         <PurchaseList branch={branch} onEdit={(purchase) => setOpen({ name: 'purchase', purchase })} />
       )}
+      {view === 'expenses' && <ExpenseList branch={branch} />}
       {view === 'history' && <HistoryList branch={branch} />}
 
       {open?.name === 'product' && (

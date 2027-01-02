@@ -1,10 +1,15 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { Service } from '../types/lead';
+import type { Expense } from './expenses';
 import type { Product, ServiceList, StockBook, StockEntry } from './stock';
 
 const STORAGE_KEY = 'vyuooha-crm-stock-v1';
 
-interface StockValue extends StockBook {
+interface SavedBook extends StockBook {
+  expenses: readonly Expense[];
+}
+
+interface StockValue extends SavedBook {
   /** Each of these returns an undo function, and throws when the browser has no space left. */
   saveProducts: (products: readonly Product[], lists?: StockBook['lists']) => () => void;
   deleteProduct: (id: string) => () => void;
@@ -12,13 +17,16 @@ interface StockValue extends StockBook {
   saveEntry: (entry: StockEntry) => () => void;
   deleteEntry: (id: string) => () => void;
   saveList: (service: Service, list: ServiceList) => () => void;
+  /** Adds an expense, or replaces the one with the same id. */
+  saveExpense: (expense: Expense) => () => void;
+  deleteExpense: (id: string) => () => void;
 }
 
 const StockContext = createContext<StockValue | null>(null);
 
-function readBook(): StockBook {
+function readBook(): SavedBook {
   const saved = localStorage.getItem(STORAGE_KEY);
-  return { products: [], entries: [], lists: {}, ...(saved ? (JSON.parse(saved) as Partial<StockBook>) : {}) };
+  return { products: [], entries: [], lists: {}, expenses: [], ...(saved ? (JSON.parse(saved) as Partial<SavedBook>) : {}) };
 }
 
 export const newId = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
@@ -30,7 +38,7 @@ function put<Item extends { id: string }>(items: readonly Item[], item: Item): I
     : [...items, item];
 }
 
-/** Stands in for the stock tables. Kept in this browser and shared by its tabs. */
+/** Stands in for the stock and expense tables. Kept in this browser and shared by its tabs. */
 export function StockProvider({ children }: { children: ReactNode }) {
   const [book, setBook] = useState(readBook);
 
@@ -45,7 +53,7 @@ export function StockProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo<StockValue>(() => {
     /** Starts from what is saved, so a change just made in another tab is not lost. */
-    const change = (patch: (now: StockBook) => Partial<StockBook>) => {
+    const change = (patch: (now: SavedBook) => Partial<SavedBook>) => {
       const now = readBook();
       const next = { ...now, ...patch(now) };
       localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
@@ -58,6 +66,13 @@ export function StockProvider({ children }: { children: ReactNode }) {
       const set = (item: StockEntry | undefined) =>
         change(({ entries }) => ({ entries: item ? put(entries, item) : without(entries, id) }));
       set(entry);
+      return () => set(before);
+    };
+    const setExpense = (id: string, expense: Expense | undefined) => {
+      const before = readBook().expenses.find((item) => item.id === id);
+      const set = (item: Expense | undefined) =>
+        change(({ expenses }) => ({ expenses: item ? put(expenses, item) : without(expenses, id) }));
+      set(expense);
       return () => set(before);
     };
     return {
@@ -93,6 +108,8 @@ export function StockProvider({ children }: { children: ReactNode }) {
       },
       saveEntry: (entry) => setEntry(entry.id, entry),
       deleteEntry: (id) => setEntry(id, undefined),
+      saveExpense: (expense) => setExpense(expense.id, expense),
+      deleteExpense: (id) => setExpense(id, undefined),
       saveList: (service, list) => {
         const before = readBook().lists[service] ?? { work: [], kit: [] };
         const set = (item: ServiceList) => change(({ lists }) => ({ lists: { ...lists, [service]: item } }));

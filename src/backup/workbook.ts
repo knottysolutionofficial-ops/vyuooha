@@ -5,6 +5,7 @@ import { serviceText } from '../leads/serviceText';
 import type { StaffRating } from '../performance/RatingsContext';
 import { reminderDate, remindersFor } from '../reminders/reminders';
 import { isRemoval } from '../removals/sittings';
+import type { Expense } from '../stock/expenses';
 import { costOf, fullName, lastPurchase, movementsIn, statusOf, stockIn, tidy, type StockBook } from '../stock/stock';
 import { BRANCHES, type IsoDate, type Lead } from '../types/lead';
 import { formatTime } from '../utils/dates';
@@ -121,6 +122,7 @@ export function backupSheets(
   attendance: readonly (AttendanceDay & { name: string })[],
   requests: readonly (LeaveRequest & { name: string })[] = [],
   stock: StockBook = { products: [], entries: [], lists: {} },
+  expenses: readonly Expense[] = [],
 ): Sheet[] {
   const changed = leads.filter((lead) => lead.lastUpdated === today);
   const waiting = remindersFor(leads, today, true);
@@ -213,5 +215,13 @@ export function backupSheets(
         ]),
     },
     ...stockSheets(stock),
+    {
+      name: 'Expenses',
+      headers: ['Date', 'Branch', 'What for', 'Amount (₹)', 'Paid to', 'Paid by', 'Every month', 'Note', 'Saved by'],
+      rows: expenses.map((item) => [
+        day(item.date), item.branch, item.category, item.amount, item.paidTo, item.method || 'Not paid yet',
+        yesNo(item.monthly), item.note, item.by,
+      ]),
+    },
   ];
 }

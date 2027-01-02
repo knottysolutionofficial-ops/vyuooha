@@ -6,13 +6,16 @@ const saved = (key: string) => JSON.parse(localStorage.getItem(`vyuooha-crm-${ke
 const DAY = { userId: 'U-3', date: '2026-12-01', login: '09:40', logout: '18:50', branch: 'Coimbatore', mark: null, changedBy: null };
 const TERMS = { userId: 'U-3', start: '2026-12-01', salary: [{ from: '2026-12-01', value: 10000 }] };
 const ENTRY = { id: 'a', kind: 'Count', date: '2026-12-01', at: '2026-12-01T05:00:00.000Z', branch: 'Coimbatore', by: 'MD', lines: [], note: '' };
+const EXPENSE = {
+  id: 'b', branch: 'Coimbatore', date: '2026-12-01', category: 'Rent', amount: 15000, paidTo: '', method: 'UPI', note: '', monthly: true, by: 'MD', at: '2026-12-01T05:00:00.000Z',
+};
 
 function fill() {
   localStorage.setItem('vyuooha-crm-attendance-v1', JSON.stringify({ days: [DAY], terms: [TERMS] }));
   localStorage.setItem('vyuooha-crm-old-tattoo-numbers', JSON.stringify({ Coimbatore: { Tattoo: 40 } }));
   localStorage.setItem('vyuooha-crm-notices-read-U-1', '["a"]');
   localStorage.setItem('vyuooha-crm-ratings-v1', '[]');
-  localStorage.setItem('vyuooha-crm-stock-v1', JSON.stringify({ products: [], entries: [ENTRY], lists: {} }));
+  localStorage.setItem('vyuooha-crm-stock-v1', JSON.stringify({ products: [], entries: [ENTRY], lists: {}, expenses: [EXPENSE] }));
 }
 
 async function openDialog() {

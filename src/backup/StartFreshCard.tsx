@@ -59,7 +59,7 @@ function StartFreshDialog({ onClose }: { onClose: () => void }) {
         <h2 id="start-fresh-title">Delete all data?</h2>
         <p>
           This deletes every lead, bill, payment, attendance day, leave request, payslip, rating,
-          purchase and stock record in this browser. It cannot be undone. Logins stay.
+          purchase, expense and stock record in this browser. It cannot be undone. Logins stay.
         </p>
         <CheckboxField
           label="Download an Excel copy first"

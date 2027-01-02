@@ -8,7 +8,7 @@ const STOCK = 'vyuooha-crm-stock-v1';
 const NOTICES = 'vyuooha-crm-notices-';
 
 /** Deletes everything entered in this browser: leads with their bills and payments, attendance, leave
-    requests, payslips, ratings, stock records and notifications. Logins always stay. Shifts, week offs, salaries,
+    requests, payslips, ratings, stock records, expenses and notifications. Logins always stay. Shifts, week offs, salaries,
     attendance rules, prices, products, targets and first service numbers go only when `settingsToo` is true. */
 export function startFresh(settingsToo: boolean) {
   // An empty list, not a missing one: without a list, development starts with the fake leads again

@@ -54,7 +54,7 @@ const NAV_ITEMS: readonly NavItem[] = [
     waiting: (stats) => stats.balancesDue,
     missed: (stats) => stats.balancesDue,
   },
-  { label: 'Stock and purchases', icon: 'stock', to: '/stock', area: 'work', waiting: (_, others) => others.toBuy },
+  { label: 'Stock and expenses', icon: 'stock', to: '/stock', area: 'work', waiting: (_, others) => others.toBuy },
   { label: 'Price calculator', icon: 'calculator', to: '/prices', area: 'work' },
   {
     label: 'Posts',
