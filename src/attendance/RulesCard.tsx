@@ -10,9 +10,12 @@ import type { AttendanceRules } from './attendance';
 import { currentPosition, parsePoint, PROBLEMS } from './location';
 
 const NUMBERS = [
-  { key: 'hours', label: 'Hours a day, with the break', min: 1, max: 24 },
-  { key: 'breakHours', label: 'Break (hours)', min: 0, max: 5 },
+  { key: 'hours', label: 'Hours a day without a set shift', min: 1, max: 24 },
   { key: 'weekOffs', label: 'Week offs in a month', min: 0, max: 10 },
+  { key: 'halfDayHours', label: 'Half day when shorter than (hours)', min: 0, max: 12 },
+  { key: 'graceMinutes', label: 'Late after (minutes)', min: 0, max: 120 },
+  { key: 'lateCutHours', label: 'Salary cut for coming late (hours)', min: 0, max: 8 },
+  { key: 'overtimeFrom', label: 'Overtime counts from (minutes a day)', min: 0, max: 240 },
   { key: 'overtimeRate', label: 'Overtime pay (times normal)', min: 0, max: 5 },
   { key: 'radius', label: 'Radius around the office (metres)', min: 20, max: 1000 },
 ] as const satisfies readonly { key: keyof AttendanceRules; label: string; min: number; max: number }[];
@@ -34,6 +37,7 @@ export function RulesCard() {
       ) as Record<Branch, string>,
   );
   const [staffSeeSalary, setStaffSeeSalary] = useState(rules.staffSeeSalary);
+  const [sandwich, setSandwich] = useState(rules.sandwich);
   const [submitted, setSubmitted] = useState(false);
   const [finding, setFinding] = useState<Branch | null>(null);
   const [problem, setProblem] = useState('');
@@ -74,6 +78,7 @@ export function RulesCard() {
         BRANCHES.map((branch) => [branch, parsePoint(places[branch])]),
       ) as AttendanceRules['offices'],
       staffSeeSalary,
+      sandwich,
     });
     setSubmitted(false);
     notify('Attendance settings saved.', undo);
@@ -119,11 +124,16 @@ export function RulesCard() {
           ))}
         </div>
         <CheckboxField
+          label="Sandwich leave: a week off between two days of leave is leave too"
+          checked={sandwich}
+          onChange={(event) => setSandwich(event.target.checked)}
+        />
+        <CheckboxField
           label="Staff can see their own salary"
           checked={staffSeeSalary}
           onChange={(event) => setStaffSeeSalary(event.target.checked)}
         />
-        <p className="muted">New hours and pay rules also change the figures of earlier months.</p>
+        <p className="muted">New hours and pay rules also change the figures of earlier months, but not the payslips already given. Staff always see a payslip once it is given.</p>
         <Button type="submit">Save settings</Button>
       </form>
     </Card>

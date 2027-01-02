@@ -5,6 +5,8 @@ import {
   OLD_COIMBATORE,
   type AttendanceDay,
   type AttendanceRules,
+  type LeaveRequest,
+  type Payslip,
   type StaffTerms,
 } from './attendance';
 
@@ -13,6 +15,8 @@ const STORAGE_KEY = 'vyuooha-crm-attendance-v1';
 interface Saved {
   days: readonly AttendanceDay[];
   terms: readonly StaffTerms[];
+  requests: readonly LeaveRequest[];
+  payslips: readonly Payslip[];
   rules: AttendanceRules;
 }
 
@@ -21,6 +25,11 @@ interface AttendanceValue extends Saved {
   saveDay: (day: AttendanceDay) => () => void;
   clearDay: (userId: string, date: IsoDate) => () => void;
   saveTerms: (terms: StaffTerms) => () => void;
+  /** Adds a request, or replaces the one with the same id. */
+  saveRequest: (request: LeaveRequest) => () => void;
+  removeRequest: (id: string) => () => void;
+  /** A new payslip replaces the one of the same person and month. */
+  givePayslips: (slips: readonly Payslip[]) => () => void;
   saveRules: (rules: AttendanceRules) => () => void;
 }
 
@@ -41,6 +50,8 @@ function readSaved(): Saved {
   return {
     days: data.days ?? [],
     terms: data.terms ?? [],
+    requests: data.requests ?? [],
+    payslips: data.payslips ?? [],
     rules: { ...FIRST_RULES, ...data.rules, offices },
   };
 }
@@ -75,8 +86,28 @@ export function AttendanceProvider({ children }: { children: ReactNode }) {
       put(day);
       return () => put(before);
     };
+    const putRequest = (id: string, request: LeaveRequest | undefined) => {
+      const before = readSaved().requests.find((item) => item.id === id);
+      const put = (item: LeaveRequest | undefined) =>
+        change(({ requests }) => ({
+          requests: [...requests.filter((other) => other.id !== id), ...(item ? [item] : [])],
+        }));
+      put(request);
+      return () => put(before);
+    };
     return {
       ...saved,
+      saveRequest: (request) => putRequest(request.id, request),
+      removeRequest: (id) => putRequest(id, undefined),
+      givePayslips: (slips) => {
+        const isOne = (item: Payslip) =>
+          slips.some(({ userId, month }) => userId === item.userId && month === item.month);
+        const before = readSaved().payslips.filter(isOne);
+        const put = (items: readonly Payslip[]) =>
+          change(({ payslips }) => ({ payslips: [...payslips.filter((item) => !isOne(item)), ...items] }));
+        put(slips);
+        return () => put(before);
+      },
       saveDay: (day) => putDay(day.userId, day.date, day),
       clearDay: (userId, date) => putDay(userId, date, undefined),
       saveTerms: (terms) => {

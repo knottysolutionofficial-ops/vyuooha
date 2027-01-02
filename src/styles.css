@@ -816,6 +816,27 @@ a.nav-item:not(.active):hover {
 .rules .form-grid {
   width: 100%;
 }
+.attendance-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px 16px;
+}
+.attendance-filters .month-picker {
+  margin: 0;
+}
+.attendance-filters .field {
+  width: min(280px, 100%);
+}
+.card-button {
+  margin-top: 16px;
+}
+.form-grid.leave-dates {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.late.cell-note {
+  color: var(--color-bad);
+}
 .office {
   display: flex;
   flex-wrap: wrap;
@@ -2134,23 +2155,6 @@ a.nav-item:not(.active):hover {
   margin-top: 12px;
 }
 
-.tattoo-number {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 16px 24px;
-}
-.tattoo-number .field {
-  flex: 1 1 260px;
-  max-width: 420px;
-}
-.tattoo-number-actions {
-  display: flex;
-  gap: 12px;
-  margin-top: 27px; /* level with the input, below its label */
-}
-
 /* Reports */
 .period-picker {
   display: flex;
@@ -2929,7 +2933,6 @@ a.nav-item:not(.active):hover {
   .segments.billing-filter {
     grid-column: auto;
   }
-  .tattoo-number-actions,
   .segments {
     margin-top: 0;
   }

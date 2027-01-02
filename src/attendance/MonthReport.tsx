@@ -3,7 +3,7 @@ import { Card } from '../components/Card';
 import { ReportTable, type ReportColumn } from '../reports/ReportTable';
 import type { User } from '../types/user';
 import { formatDate, formatTime } from '../utils/dates';
-import { formatRupees } from '../utils/money';
+import { formatRupees, signedRupees } from '../utils/money';
 import { useAttendance } from './AttendanceContext';
 import {
   earnsOvertime,
@@ -11,17 +11,12 @@ import {
   monthDays,
   openDay,
   payFor,
+  payslipLines,
   totalsOf,
   type DayResult,
-  type DayStatus,
 } from './attendance';
-
-const BADGES: Record<DayStatus, string> = {
-  Present: 'badge-good',
-  'Week off': 'badge-neutral',
-  Leave: 'badge-bad',
-  'Not logged in yet': 'badge-warm',
-};
+import { DayBadge, dayText } from './DayBadge';
+import { PayslipButton } from './PayslipButton';
 
 interface MonthReportProps {
   person: User;
@@ -34,11 +29,16 @@ interface MonthReportProps {
 
 /** One person's month: the totals, then every day, latest first. */
 export function MonthReport({ person, month, today, showSalary, onEdit }: MonthReportProps) {
-  const { days, terms, rules } = useAttendance();
+  const book = useAttendance();
+  const { days, terms, rules, payslips } = book;
   const mine = terms.find(({ userId }) => userId === person.userId);
-  const results = monthDays(month.key, today, person, days, mine, rules);
+  const results = monthDays(month.key, today, person, book);
   const open = openDay(days, person.userId, new Date());
   const totals = totalsOf(results, open);
+  // What they were given counts for them, not what was corrected since
+  const slip = onEdit
+    ? undefined
+    : payslips.find(({ userId, month: of }) => userId === person.userId && of === month.key);
   const pay = showSalary ? payFor(month.key, totals, mine, rules) : null;
   const overtime = earnsOvertime(person.role);
   const logoutText = ({ record }: DayResult) =>
@@ -52,31 +52,50 @@ export function MonthReport({ person, month, today, showSalary, onEdit }: MonthR
 
   const figures = [
     { label: 'Days present', value: totals.present },
-    { label: 'Week off', value: totals.weekOffs },
+    { label: 'Half days', value: totals.half },
     { label: 'Leave', value: totals.leave },
+    { label: 'Week off', value: totals.weekOffs },
+    { label: 'Week offs worked', value: totals.weekOffWorked + totals.weekOffHalf / 2 },
+    { label: 'Days late', value: totals.lateDays },
+    { label: 'Hours worked', value: formatMinutes(totals.worked) },
+    { label: 'Hours short', value: formatMinutes(totals.short) },
     ...(overtime ? [{ label: 'Overtime', value: formatMinutes(totals.overtime) }] : []),
     // Their own page has a card with every part of it
     ...(pay && onEdit ? [{ label: 'Salary so far', value: formatRupees(pay.payable) }] : []),
   ];
+  const money = slip ?? (pay ? { totals, pay, role: person.role } : null);
   const soFar = month.key === today.slice(0, 7);
   const columns: ReportColumn<DayResult>[] = [
     { header: 'Date', value: (day) => day.date, render: (day) => formatDate(day.date) },
     { header: 'Day', value: (day) => day.weekday },
     {
       header: 'Status',
-      value: (day) => (day.workedWeekOff ? 'Present on week off' : day.status),
-      render: (day) => (
-        <span className={`badge ${BADGES[day.status]}`}>
-          {day.workedWeekOff ? 'Present on week off' : day.status}
-        </span>
-      ),
+      value: dayText,
+      render: (day) => <DayBadge day={day} />,
     },
     { header: 'Login', value: ({ record }) => (record?.login ? formatTime(record.login) : null) },
+    {
+      header: 'Lunch',
+      value: ({ record }) =>
+        record?.lunchOut
+          ? `${formatTime(record.lunchOut)} to ${record.lunchIn ? formatTime(record.lunchIn) : record.date === open?.date ? 'now' : 'missing'}`
+          : null,
+    },
     { header: 'Logout', value: logoutText },
     {
-      header: 'Time at studio',
+      header: 'Late by',
       numeric: true,
-      value: (day) => (day.minutes === null ? null : formatMinutes(day.minutes)),
+      value: (day) => (day.late ? formatMinutes(day.late) : null),
+    },
+    {
+      header: 'Hours worked',
+      numeric: true,
+      value: (day) => (day.worked === null ? null : formatMinutes(day.worked)),
+    },
+    {
+      header: 'Short by',
+      numeric: true,
+      value: (day) => (day.short && !day.isWeekOff && day.record?.date !== open?.date ? formatMinutes(Math.round(day.short)) : null),
     },
     ...(overtime
       ? [
@@ -117,36 +136,33 @@ export function MonthReport({ person, month, today, showSalary, onEdit }: MonthR
           </div>
         ))}
       </dl>
-      {showSalary && !onEdit && (
-        <Card title={`My salary, ${month.name}`} description="Only you and the management see this">
-          {pay ? (
+      {!onEdit && (showSalary || slip) && (
+        <Card
+          title={slip ? `My payslip, ${month.name}` : `My salary, ${month.name}`}
+          description="Only you and the management see this"
+        >
+          {money ? (
             <>
               <dl className="facts">
-                <div>
-                  <dt>Salary a month</dt>
-                  <dd>{formatRupees(pay.salary)}</dd>
-                </div>
-                <div>
-                  <dt>Cut for leave</dt>
-                  <dd>{formatRupees(pay.leaveCut)}</dd>
-                </div>
-                {overtime && (
-                  <div>
-                    <dt>Overtime pay</dt>
-                    <dd>{formatRupees(pay.overtimePay)}</dd>
+                {payslipLines(money).money.map(({ label, value }) => (
+                  <div key={label}>
+                    <dt>{label}</dt>
+                    <dd>{signedRupees(value)}</dd>
                   </div>
-                )}
+                ))}
                 <div>
-                  <dt>{soFar ? 'Earned so far' : 'Salary for the month'}</dt>
+                  <dt>{soFar ? 'Earned so far' : 'Net salary'}</dt>
                   <dd>
-                    <strong>{formatRupees(pay.payable)}</strong>
+                    <strong>{formatRupees(money.pay.payable)}</strong>
                   </dd>
                 </div>
               </dl>
               <p className="muted salary-note">
-                {soFar ? 'Counted up to today. ' : ''}One day is the salary divided by the days in the
-                month. Days present and week offs are paid, leave is not.
+                {soFar ? 'Counted up to today. ' : ''}One working day is {formatRupees(money.pay.day)}: the
+                salary divided by the days of the month without the {rules.weekOffs} week offs. Each day is paid by
+                the hours worked.
               </p>
+              {slip && <PayslipButton slip={slip} />}
             </>
           ) : (
             <p className="empty">Your salary is not set yet. Ask the manager.</p>
@@ -160,8 +176,8 @@ export function MonthReport({ person, month, today, showSalary, onEdit }: MonthR
       )}
       <ReportTable
         title={onEdit ? `${person.name}, ${month.name}` : `My attendance, ${month.name}`}
-        {...(totals.missingLogout
-          ? { description: `${totals.missingLogout} without a logout time` }
+        {...(totals.missingLogout + totals.missingLunch
+          ? { description: `${totals.missingLogout} without a logout, ${totals.missingLunch} without a lunch end` }
           : {})}
         rows={[...results].reverse()}
         rowKey={(day) => day.date}

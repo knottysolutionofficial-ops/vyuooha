@@ -1,3 +1,4 @@
+import { MySalaryCard } from '../attendance/MySalaryCard';
 import { PunchCard } from '../attendance/PunchCard';
 import { can } from '../auth/access';
 import { useSignedInUser } from '../auth/AuthContext';
@@ -24,6 +25,7 @@ export function DashboardPage() {
         </p>
       </div>
       {can(me, 'attend') && <PunchCard />}
+      {can(me, 'attend') && <MySalaryCard />}
       {can(me, 'work') && <BackupNotice />}
       {can(me, 'manage') ? (
         <OwnerDashboard />

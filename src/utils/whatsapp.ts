@@ -6,7 +6,7 @@ export const whatsappLink = (number: string, text = '') =>
 export const canShareFiles = () =>
   typeof navigator.canShare === 'function' && Boolean(window.matchMedia?.('(pointer: coarse)').matches);
 
-function download(file: File) {
+export function downloadFile(file: File) {
   const url = URL.createObjectURL(file);
   const link = document.createElement('a');
   link.href = url;
@@ -30,7 +30,7 @@ export async function sendFile(file: File, number: string, text: string): Promis
       // Sharing did not work here, so go on as on a computer
     }
   }
-  download(file);
+  downloadFile(file);
   const chat = window.open(whatsappLink(number, text), '_blank');
   if (!chat) return 'chat blocked';
   chat.opener = null;

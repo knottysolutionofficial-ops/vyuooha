@@ -9,7 +9,7 @@ import {
   type ReactNode,
 } from 'react';
 import { useAttendance } from '../attendance/AttendanceContext';
-import type { AttendanceDay } from '../attendance/attendance';
+import type { AttendanceDay, LeaveRequest } from '../attendance/attendance';
 import { can } from '../auth/access';
 import { useAuth } from '../auth/AuthContext';
 import { useUsers } from '../auth/UsersContext';
@@ -54,10 +54,11 @@ interface Contents {
   leads: readonly Lead[];
   ratings: readonly (StaffRating & { name: string })[];
   attendance: readonly (AttendanceDay & { name: string })[];
+  requests: readonly (LeaveRequest & { name: string })[];
 }
 
-const makeFile = ({ leads, ratings, attendance }: Contents, today: string) =>
-  new Blob([buildXlsx(backupSheets(leads, today, ratings, attendance))], { type: EXCEL });
+const makeFile = ({ leads, ratings, attendance, requests }: Contents, today: string) =>
+  new Blob([buildXlsx(backupSheets(leads, today, ratings, attendance, requests))], { type: EXCEL });
 
 function download(contents: Contents) {
   const today = toIsoDate(new Date());
@@ -74,14 +75,14 @@ function download(contents: Contents) {
 export function BackupProvider({ children }: { children: ReactNode }) {
   const { leads } = useLeads();
   const { ratings } = useRatings();
-  const { days } = useAttendance();
+  const { days, requests } = useAttendance();
   const { users } = useUsers();
   const contents = useMemo<Contents>(() => {
     const nameOf = (id: string) => users.find(({ userId }) => userId === id)?.name ?? id;
     const named = <Item extends { userId: string }>(items: readonly Item[]) =>
       items.map((item) => ({ ...item, name: nameOf(item.userId) }));
-    return { leads, ratings: named(ratings), attendance: named(days) };
-  }, [leads, ratings, days, users]);
+    return { leads, ratings: named(ratings), attendance: named(days), requests: named(requests) };
+  }, [leads, ratings, days, requests, users]);
   const { user } = useAuth();
   const [settings, setSettings] = useState(readSettings);
   const [problem, setProblem] = useState<BackupProblem>(null);

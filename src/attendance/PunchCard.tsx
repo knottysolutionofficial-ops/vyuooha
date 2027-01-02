@@ -6,10 +6,12 @@ import { useNotify } from '../layout/NoticeContext';
 import { formatTime, toIsoDate } from '../utils/dates';
 import { useToday } from '../utils/useToday';
 import { useAttendance } from './AttendanceContext';
-import { clockTime, formatMinutes, minutesAt, openDay } from './attendance';
+import { clockTime, formatMinutes, LUNCH, lunchMinutes, minutesAt, openDay } from './attendance';
 import { checkOffice } from './location';
 
-/** Marks the login and logout of the day. Both work only at the office. */
+type Mark = 'Login' | 'Lunch start' | 'Lunch end' | 'Logout';
+
+/** Marks the login, lunch and logout of the day. All of them work only at the office. */
 export function PunchCard() {
   const me = useSignedInUser();
   const { days, rules, saveDay } = useAttendance();
@@ -22,7 +24,10 @@ export function PunchCard() {
   const record = open ?? days.find((day) => day.userId === me.userId && day.date === today);
   const minutes = record ? minutesAt(record) : null;
 
-  const mark = async () => {
+  const atLunch = Boolean(open?.lunchOut && !open.lunchIn);
+  const lunch = record ? lunchMinutes(record) : null;
+
+  const mark = async (what: Mark) => {
     setChecking(true);
     setProblem('');
     const result = await checkOffice(rules, me.branch);
@@ -36,7 +41,14 @@ export function PunchCard() {
     const time = clockTime(now);
     const undo = saveDay(
       open
-        ? { ...open, logout: time }
+        ? {
+            ...open,
+            ...(what === 'Lunch start'
+              ? { lunchOut: time }
+              : what === 'Lunch end'
+                ? { lunchIn: time }
+                : { logout: time }),
+          }
         : {
             userId: me.userId,
             date: toIsoDate(now),
@@ -47,7 +59,7 @@ export function PunchCard() {
             changedBy: null,
           },
     );
-    notify(`${open ? 'Logout' : 'Login'} marked at ${formatTime(time)}, ${result.branch} office.`, undo);
+    notify(`${what} marked at ${formatTime(time)}, ${result.branch} office.`, undo);
   };
 
   return (
@@ -59,19 +71,42 @@ export function PunchCard() {
               ? 'You have not marked your login'
               : record.logout
                 ? `${formatTime(record.login)} to ${formatTime(record.logout)}`
-                : `Working since ${formatTime(record.login)}`}
+                : atLunch
+                  ? `At lunch since ${formatTime(record.lunchOut ?? '')}`
+                  : `Working since ${formatTime(record.login)}`}
           </strong>
+          {lunch !== null && (
+            <span className="cell-note">
+              Lunch {formatTime(record?.lunchOut ?? '')} to {formatTime(record?.lunchIn ?? '')}, {formatMinutes(lunch)}
+              {lunch > LUNCH && <span className="late"> ({formatMinutes(lunch - LUNCH)} over)</span>}
+            </span>
+          )}
           <span className="cell-note">
             {minutes !== null
-              ? `${formatMinutes(minutes)} at the studio. If a time is wrong, tell the manager.`
+              ? `${formatMinutes(Math.max(0, minutes - (lunch ?? 0)))} worked. If a time is wrong, tell the manager.`
               : 'Works only at the office. Your location is checked, but not saved.'}
           </span>
         </div>
-        {!record?.logout && (
-          <Button disabled={checking} onClick={mark}>
-            {checking ? 'Checking your location' : open ? 'Mark logout' : 'Mark login'}
-          </Button>
-        )}
+        {!record?.logout &&
+          (checking ? (
+            <Button disabled>Checking your location</Button>
+          ) : !open ? (
+            <Button onClick={() => mark('Login')}>Mark login</Button>
+          ) : (
+            <div className="row-actions">
+              {!open.lunchIn && (
+                <Button
+                  className={atLunch ? '' : 'button-secondary'}
+                  onClick={() => mark(atLunch ? 'Lunch end' : 'Lunch start')}
+                >
+                  {atLunch ? 'End lunch' : 'Start lunch'}
+                </Button>
+              )}
+              <Button className={atLunch ? 'button-secondary' : ''} onClick={() => mark('Logout')}>
+                Mark logout
+              </Button>
+            </div>
+          ))}
       </div>
       <p role="alert" className="punch-problem">
         {problem}

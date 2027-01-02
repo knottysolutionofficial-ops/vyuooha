@@ -1,4 +1,5 @@
 import { NavLink } from 'react-router-dom';
+import { useWaitingRequests } from '../attendance/useStaff';
 import { can, type Area } from '../auth/access';
 import { useSignedInUser } from '../auth/AuthContext';
 import { clientsIn } from '../clients/people';
@@ -16,7 +17,7 @@ interface NavItem {
   /** Left out for a page that everyone has. */
   area?: Area;
   /** Work waiting on that page. */
-  waiting?: (stats: DashboardStats) => number;
+  waiting?: (stats: DashboardStats, leaveRequests: number) => number;
   /** How much of that is late. */
   missed?: (stats: DashboardStats) => number;
   /** Everyone on that page, when nothing there is waiting. */
@@ -69,7 +70,7 @@ const NAV_ITEMS: readonly NavItem[] = [
   },
   { label: 'My performance', icon: 'star', to: '/my-performance', area: 'own' },
   { label: 'My attendance', icon: 'attendance', to: '/my-attendance', area: 'attend' },
-  { label: 'Staff attendance', icon: 'attendance', to: '/attendance', area: 'manage' },
+  { label: 'Staff attendance', icon: 'attendance', to: '/attendance', area: 'manage', waiting: (_, leaveRequests) => leaveRequests },
   { label: 'Reports', icon: 'reports', to: '/reports', area: 'manage' },
   { label: 'Backup', icon: 'backup', to: '/backup', area: 'manage' },
   { label: 'Users', icon: 'users', to: '/users', area: 'users' },
@@ -86,6 +87,7 @@ export function Sidebar({ branch, open, onClose }: SidebarProps) {
   const me = useSignedInUser();
   const inBranch = filterByBranch(leads, branch);
   const stats = getDashboardStats(inBranch, useToday());
+  const leaveRequests = useWaitingRequests(branch);
 
   return (
     <aside
@@ -107,7 +109,7 @@ export function Sidebar({ branch, open, onClose }: SidebarProps) {
       <nav aria-label="Main">
         <ul>
           {NAV_ITEMS.filter(({ area }) => !area || can(me, area)).map((item) => {
-            const count = item.waiting?.(stats) ?? item.total?.(inBranch) ?? 0;
+            const count = item.waiting?.(stats, leaveRequests) ?? item.total?.(inBranch) ?? 0;
             const missed = item.missed?.(stats) ?? 0;
             return (
               <li key={item.label}>

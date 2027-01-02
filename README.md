@@ -15,10 +15,10 @@ to do next.
 Lead IDs are counted for each branch and service, such as CBE-TAT-0001 or RMD-PIR-0001: TAT for tattoos, PIR piercing, REM removal, ACA academy and BIR birthday
 (`SERVICE_CODES` in `src/types/lead.ts`).
 
-Completed work also gets a running number, such as CBE-12, counted for each service in each branch. A removal
-counts once, however many sets it takes. Every count starts at 1.
+Completed work also gets a running number, such as 12, counted for each service in each branch. A removal
+counts once, however many sets it takes.
 A service added on a bill gets its own number too.
-Tattoos can continue from the paper record instead, once its last number is entered on Appointments, Completed.
+Every count starts at 1, until the MD or manager gives that service another start on Appointments, Service numbers.
 
 Every lead goes through the same order, and `settle` in `src/leads/workflow.ts` works out its status:
 
@@ -52,7 +52,7 @@ backend must check the place and use its own clock, and keep salaries away from 
 - `src/types/lead.ts`: the Lead type and its allowed values
 - `src/dashboard/`: one dashboard for each kind of login: the MD and manager, the admins, the artists
 - `src/performance/`: how staff work is counted, and the monthly star ratings from the manager or MD
-- `src/attendance/`: login and logout at the office, week offs, leave, overtime and salaries. `attendance.ts` has every rule
+- `src/attendance/`: login, lunch and logout at the office, shifts, week offs, half days, leave requests, overtime, salaries and payslips. `attendance.ts` has every rule
 - `src/calendar/`: the appointment calendar on Appointments and My bookings, and the one for choosing a day
 - `src/reports/report.ts`: how every report figure is counted
 - `src/leads/workflow.ts`: how calls, bookings and posts move a lead along

@@ -1,4 +1,4 @@
-import { minutesAt, type AttendanceDay } from '../attendance/attendance';
+import { minutesAt, type AttendanceDay, type LeaveRequest } from '../attendance/attendance';
 import { addedNumbers, addedServices } from '../billing/added';
 import { amountsOf, receivedBetween } from '../billing/bill';
 import { serviceText } from '../leads/serviceText';
@@ -7,7 +7,6 @@ import { reminderDate, remindersFor } from '../reminders/reminders';
 import { isRemoval } from '../removals/sittings';
 import type { IsoDate, Lead } from '../types/lead';
 import { formatTime } from '../utils/dates';
-import { formatServiceNumber } from '../utils/leads';
 import type { Cell, Sheet } from './xlsx';
 
 const day = (date: IsoDate | null): Cell => (date ? { date } : null);
@@ -45,7 +44,7 @@ const LEAD_COLUMNS: readonly [string, (lead: Lead) => Cell][] = [
   ['Total (₹)', (lead) => lead.actualBudget],
   ['Paid (₹)', (lead) => amountsOf(lead).paid],
   ['Balance (₹)', (lead) => (lead.bill ? amountsOf(lead).balance : null)],
-  ['Service number', (lead) => (lead.actualId === null ? null : formatServiceNumber(lead.branch, lead.actualId))],
+  ['Service number', (lead) => lead.actualId],
   ['Tattoo type', (lead) => lead.tattooDetails?.tattooType ?? null],
   ['Design', (lead) => lead.tattooDetails?.designDescription ?? null],
   ['Post', (lead) => lead.postStatus],
@@ -76,6 +75,7 @@ export function backupSheets(
   today: IsoDate,
   ratings: readonly (StaffRating & { name: string })[],
   attendance: readonly (AttendanceDay & { name: string })[],
+  requests: readonly (LeaveRequest & { name: string })[] = [],
 ): Sheet[] {
   const changed = leads.filter((lead) => lead.lastUpdated === today);
   const waiting = remindersFor(leads, today, true);
@@ -113,7 +113,7 @@ export function backupSheets(
             index === 0 ? lead.actualId : numbers[added.findIndex((other) => other.item === item)]?.actualId;
           return [
             ...who(lead), item.description, day(item.date), item.price, item.discount, lead.bill?.offerPercent ?? 0,
-            number ? formatServiceNumber(lead.branch, number) : null,
+            number ?? null,
           ];
         });
       }),
@@ -142,18 +142,30 @@ export function backupSheets(
     {
       // No salaries: the backup is also saved on the executives' computers
       name: 'Attendance',
-      headers: ['Date', 'Name', 'Office', 'Login', 'Logout', 'Hours', 'Marked as', 'Corrected by'],
+      headers: ['Date', 'Name', 'Office', 'Login', 'Lunch start', 'Lunch end', 'Logout', 'Hours', 'Marked as', 'Corrected by'],
       rows: [...attendance]
         .sort((a, b) => a.date.localeCompare(b.date))
         .map((item) => {
           const minutes = minutesAt(item);
           return [
             day(item.date), item.name, item.branch,
-            item.login ? formatTime(item.login) : null, item.logout ? formatTime(item.logout) : null,
+            item.login ? formatTime(item.login) : null, item.lunchOut ? formatTime(item.lunchOut) : null,
+            item.lunchIn ? formatTime(item.lunchIn) : null, item.logout ? formatTime(item.logout) : null,
             minutes === null ? null : Math.round((minutes / 60) * 100) / 100,
-            item.mark === 'off' ? 'Week off' : item.mark === 'leave' ? 'Leave' : null, item.changedBy,
+            item.mark === 'off' ? 'Week off' : item.mark === 'leave' ? 'Leave' : item.half ? 'Half day' : null, item.changedBy,
           ];
         }),
+    },
+    {
+      // No reasons, for the same cause: they can be private
+      name: 'Leave requests',
+      headers: ['Name', 'What', 'From', 'To', 'Instead of', 'Asked on', 'Status', 'Decided by'],
+      rows: [...requests]
+        .sort((a, b) => a.from.localeCompare(b.from))
+        .map((item) => [
+          item.name, item.part ? `${item.kind}, ${item.part.toLowerCase()}` : item.kind, day(item.from), day(item.to),
+          day(item.insteadOf ?? null), day(item.askedOn), item.status, item.decidedBy,
+        ]),
     },
   ];
 }
