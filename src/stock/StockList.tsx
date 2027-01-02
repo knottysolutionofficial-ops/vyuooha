@@ -4,6 +4,7 @@ import { useSignedInUser } from '../auth/AuthContext';
 import { Button } from '../components/Button';
 import { Card } from '../components/Card';
 import { DataTable, type Column } from '../components/DataTable';
+import { Filters } from '../components/Filters';
 import { SelectField } from '../components/SelectField';
 import { TextField } from '../components/TextField';
 import { useNotify } from '../layout/NoticeContext';
@@ -191,8 +192,12 @@ export function StockList({ branch, onEdit, onTake, onHistory }: StockListProps)
         ))}
       </dl>
       <Card title="Products" description={`${rows.length} shown`}>
-        <div className="form-grid filters">
-          <TextField label="Search" type="search" value={search} onChange={(event) => setSearch(event.target.value)} />
+        <Filters
+          active={[group, usedBy, show].filter(Boolean).length}
+          search={
+            <TextField label="Search" type="search" value={search} onChange={(event) => setSearch(event.target.value)} />
+          }
+        >
           <SelectField
             label="Group"
             placeholder="All groups"
@@ -214,7 +219,7 @@ export function StockList({ branch, onEdit, onTake, onHistory }: StockListProps)
             value={show}
             onChange={(event) => setShow(event.target.value)}
           />
-        </div>
+        </Filters>
         {filtered && (
           <button
             type="button"

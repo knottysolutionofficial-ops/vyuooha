@@ -16,6 +16,14 @@ import { REMINDER_KINDS, reminderDate, reminderFor, type ReminderLevel } from '.
 
 const count = (days: number) => (days === 1 ? '1 day' : `${days} days`);
 
+/** Nothing is late, and a day is fixed for the work. */
+const isComingUp = (lead: Lead, today: IsoDate) =>
+  lead.leadStatus !== 'Lost' &&
+  lead.leadStatus !== 'Completed' &&
+  !postView(lead, today) &&
+  bookingStage(lead, today) === 'upcoming' &&
+  lead.appointmentDate !== null;
+
 /** What to do next for a customer, in one short line. */
 function stepText(lead: Lead, today: IsoDate): string {
   const kind = reminderFor(lead, today);
@@ -56,7 +64,11 @@ function stepText(lead: Lead, today: IsoDate): string {
 export function NextStepText({ lead }: { lead: Lead }) {
   const today = useToday();
   const kind = reminderFor(lead, today);
-  const level: ReminderLevel | 'none' = kind ? REMINDER_KINDS[kind].level : 'none';
+  const level: ReminderLevel | 'booked' | 'none' = kind
+    ? REMINDER_KINDS[kind].level
+    : isComingUp(lead, today)
+      ? 'booked'
+      : 'none';
   return <strong className={`next-step level-${level}`}>{stepText(lead, today)}</strong>;
 }
 

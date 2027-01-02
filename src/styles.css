@@ -28,6 +28,10 @@ h2 {
 ul {
   list-style: none;
 }
+a {
+  color: var(--color-link);
+  text-underline-offset: 3px;
+}
 img {
   display: block;
   max-width: 100%;
@@ -712,7 +716,52 @@ a.nav-item:not(.active):hover {
 .stat-alert .stat-value {
   color: var(--color-bad);
 }
-/* Eight figures for the MD and manager, and two for an artist */
+.stat-change {
+  color: var(--color-muted);
+  font-size: 13px;
+}
+.stat-up,
+.stat-down {
+  color: var(--color-good);
+  font-weight: 600;
+}
+.stat-down {
+  color: var(--color-bad);
+}
+/* For the MD and manager: three figures that matter most, then the smaller ones. An artist has two */
+.stats.lead-stats {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.lead-stats .stat {
+  padding: 22px 24px 20px;
+}
+.lead-stats .stat-value {
+  font-size: 36px;
+}
+.stats.small-stats {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  margin-top: -8px; /* belongs to the row above */
+}
+.small-stats .stat {
+  padding: 14px 16px;
+}
+/* Only some have a comparison, so the numbers line up at the top and the links at the bottom */
+.lead-stats .stat dt,
+.small-stats .stat dt {
+  margin-bottom: 0;
+}
+.lead-stats .stat-hint,
+.small-stats .stat-hint {
+  margin-top: auto;
+}
+.small-stats .stat dt {
+  color: var(--color-muted);
+  font-size: 14px;
+}
+.small-stats .stat-value {
+  margin-top: 6px;
+  font-size: 22px;
+}
 .stats.quad {
   grid-template-columns: repeat(4, minmax(0, 1fr));
 }
@@ -720,6 +769,8 @@ a.nav-item:not(.active):hover {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 .quad .stat:nth-child(n),
+.lead-stats .stat:nth-child(n),
+.small-stats .stat:nth-child(n),
 .pair .stat:nth-child(n) {
   grid-column: auto;
 }
@@ -1009,14 +1060,28 @@ a.nav-item:not(.active):hover {
 }
 .data-table th {
   padding: 8px 12px 8px 0;
+  background: var(--color-page);
   color: var(--color-muted);
   font-size: 13px;
   font-weight: 500;
   text-align: left;
 }
+.data-table th:first-child {
+  border-radius: var(--radius) 0 0 var(--radius);
+}
+.data-table th:last-child {
+  border-radius: 0 var(--radius) var(--radius) 0;
+}
 .data-table td {
   padding: 12px 12px 12px 0;
   border-top: 1px solid var(--color-line);
+}
+.data-table tbody tr:first-child td {
+  border-top: 0;
+}
+.data-table th:first-child,
+.data-table td:first-child {
+  padding-left: 12px;
 }
 .data-table tbody tr {
   animation: fade 0.4s backwards;
@@ -1033,12 +1098,14 @@ a.nav-item:not(.active):hover {
 .data-table a:not(.button) {
   color: inherit;
   white-space: nowrap;
-  text-decoration-color: var(--color-control-line);
-  text-underline-offset: 3px;
-  transition: text-decoration-color var(--fast);
+  text-decoration: none;
 }
 .data-table a:not(.button):hover {
+  text-decoration: underline;
   text-decoration-color: var(--color-brand);
+}
+.data-table .cell-note a {
+  color: var(--color-link);
 }
 .empty {
   padding: 24px 0;
@@ -1216,7 +1283,105 @@ a.nav-item:not(.active):hover {
   background: var(--color-neutral-soft);
 }
 
+/* The same behind three dots */
+.lead-menu .icon-button svg {
+  stroke-width: 3;
+}
+.lead-menu-panel {
+  position: fixed;
+  z-index: 20;
+  display: grid;
+  min-width: 160px;
+  padding: 6px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-raised);
+  animation: pop var(--fast) var(--ease-out);
+}
+.lead-menu-panel .row-action {
+  gap: 10px;
+  min-height: var(--control);
+  padding: 0 10px;
+  font-size: 14px;
+  text-align: left;
+}
+
+/* On phones the filters open from a button beside the search */
+.filter-toggle {
+  display: none;
+}
+.filter-fields {
+  display: contents;
+}
+
+/* How far a customer has come */
+.lead-progress {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  margin: 0;
+  padding: 16px 12px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-card);
+  list-style: none;
+}
+.lead-progress li {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  color: var(--color-muted);
+  font-size: 13px;
+  line-height: 1.25;
+  text-align: center;
+}
+/* The line from the step before */
+.lead-progress li + li::before {
+  position: absolute;
+  top: 13px;
+  right: calc(50% + 18px);
+  left: calc(-50% + 18px);
+  height: 2px;
+  background: var(--color-line);
+  content: '';
+}
+.lead-progress li.progress-done::before {
+  background: var(--color-good);
+}
+.progress-dot {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 2px solid var(--color-line);
+  border-radius: 50%;
+  background: var(--color-surface);
+  font-weight: 600;
+}
+.lead-progress .progress-done {
+  color: var(--color-ink);
+}
+.progress-done .progress-dot {
+  border-color: var(--color-good);
+  background: var(--color-good);
+  color: var(--color-on-dark);
+}
+.lead-progress [aria-current] {
+  color: var(--color-ink);
+  font-weight: 600;
+}
+.lead-progress [aria-current] .progress-dot {
+  border-color: var(--color-brand);
+}
+
 /* Lead details */
+.facts-empty {
+  margin-top: 12px;
+  color: var(--color-muted);
+  font-size: 13px;
+}
 .title-buttons {
   display: flex;
   flex: none;
@@ -1271,13 +1436,35 @@ a.nav-item:not(.active):hover {
 .next-step {
   font-weight: 600;
 }
+.data-table .next-step,
+.page-title .next-step {
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: var(--radius);
+  background: var(--color-neutral-soft);
+  font-size: 13px;
+}
+.page-title .next-step {
+  margin-top: 8px;
+}
 .data-table .next-step.level-missed,
 .page-title .next-step.level-missed {
+  background: var(--color-bad-soft);
   color: var(--color-bad);
 }
 .data-table .next-step.level-today,
 .page-title .next-step.level-today {
+  background: var(--color-warm-soft);
   color: var(--color-warm);
+}
+.data-table .next-step.level-booked,
+.page-title .next-step.level-booked {
+  background: var(--color-info-soft);
+  color: var(--color-info);
+}
+.data-table .next-step.level-none,
+.page-title .next-step.level-none {
+  color: var(--color-muted);
 }
 .attention-item > .button,
 .data-table .button-small {
@@ -1793,7 +1980,17 @@ a.nav-item:not(.active):hover {
 .attention-reason .cell-note {
   padding-left: 16px;
 }
-.attention-item a:not(.button),
+.attention-item a:not(.button) {
+  color: inherit;
+  text-decoration: none;
+}
+.attention-item a:not(.button):hover {
+  text-decoration: underline;
+  text-decoration-color: var(--color-brand);
+}
+.attention-item .cell-note a:not(.button) {
+  color: var(--color-link);
+}
 .attention-more a {
   color: inherit;
   text-decoration-color: var(--color-control-line);
@@ -1819,6 +2016,7 @@ a.nav-item:not(.active):hover {
 }
 .segments.billing-filter {
   grid-column: span 2;
+  margin-top: 0; /* always on a row of its own */
   width: max-content;
   max-width: 100%;
 }
@@ -2368,11 +2566,11 @@ a.nav-item:not(.active):hover {
   white-space: nowrap;
 }
 .segments button:first-child {
-  border-radius: 5px 0 0 5px;
+  border-radius: 7px 0 0 7px;
 }
 .segments button:last-child {
   border-right: 0;
-  border-radius: 0 5px 5px 0;
+  border-radius: 0 7px 7px 0;
 }
 .segments button:hover {
   background: var(--color-page);
@@ -3061,8 +3259,16 @@ a.nav-item:not(.active):hover {
     grid-template-columns: minmax(0, 1fr);
     gap: 16px;
   }
-  .stats.quad {
+  .stats.quad,
+  .stats.small-stats {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    margin-top: 0;
+  }
+  .lead-stats .stat {
+    padding: 16px;
+  }
+  .lead-stats .stat-value {
+    font-size: 28px;
   }
   .lead-form {
     gap: 16px;
@@ -3100,6 +3306,13 @@ a.nav-item:not(.active):hover {
   .stat:last-child {
     grid-column: 1 / -1;
   }
+  .stats.lead-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .lead-stats .stat:first-child,
+  .small-stats .stat:last-child {
+    grid-column: 1 / -1;
+  }
   .card {
     padding: 16px;
   }
@@ -3118,6 +3331,28 @@ a.nav-item:not(.active):hover {
   }
   .form-grid.filters {
     grid-template-columns: minmax(0, 1fr);
+  }
+  .form-grid.filters.with-toggle {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .with-toggle > .filter-toggle {
+    display: inline-flex;
+    align-self: end;
+  }
+  .filter-fields,
+  .with-toggle > .segments {
+    grid-column: 1 / -1;
+  }
+  .filter-fields {
+    display: none;
+  }
+  .filter-fields-open {
+    display: grid;
+    gap: 16px;
+  }
+  .lead-progress {
+    padding: 12px 4px;
+    font-size: 12px;
   }
   .segments.billing-filter {
     grid-column: auto;
@@ -3197,9 +3432,74 @@ a.nav-item:not(.active):hover {
     border: 0;
     text-align: right;
   }
+  .data-table td:first-child {
+    padding-left: 0;
+  }
+  .data-table .row-late td {
+    background: none;
+  }
   .data-table td::before {
     content: attr(data-label);
     color: var(--color-muted);
+  }
+  /* A lead is a small card: who, the service, what is next, then call, WhatsApp and the main button */
+  .lead-cards tr {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr);
+    gap: 6px 8px;
+    margin-bottom: 12px;
+    padding: 12px;
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-card);
+  }
+  .lead-cards td {
+    grid-column: 1 / -1;
+    display: block;
+    padding: 0;
+    text-align: left;
+  }
+  .lead-cards td::before {
+    content: none;
+  }
+  .lead-cards td:first-child {
+    padding-right: 48px; /* clears the three dots */
+  }
+  .lead-cards td:nth-child(2) {
+    grid-row: 4;
+    grid-column: 1;
+  }
+  .lead-cards td:last-child {
+    grid-row: 4;
+    grid-column: 2;
+  }
+  .lead-cards td:nth-child(2) > div {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .lead-cards td:nth-child(2) a {
+    display: grid;
+    place-items: center;
+    min-height: var(--control);
+    border: 1px solid var(--color-control-line);
+    border-radius: var(--radius);
+    color: var(--color-ink);
+    font-size: 13px;
+    font-weight: 600;
+  }
+  .lead-cards .lead-buttons {
+    display: block;
+  }
+  .lead-cards .lead-buttons > .button {
+    width: 100%;
+    min-width: 0;
+    padding: 0 4px;
+  }
+  .lead-cards .lead-menu {
+    position: absolute;
+    top: 6px;
+    right: 6px;
   }
 }
 

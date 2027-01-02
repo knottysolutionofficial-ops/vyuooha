@@ -60,6 +60,10 @@ export async function openLeads() {
 }
 type User = Awaited<ReturnType<typeof openLeads>>;
 
+/** Opens the three dots of a customer in the Leads list. */
+export const openMore = (user: User, name: string) =>
+  user.click(screen.getByRole('button', { name: `More for ${name}` }));
+
 export const choose = (user: User, option: string) =>
   user.click(screen.getByRole('radio', { name: option }));
 

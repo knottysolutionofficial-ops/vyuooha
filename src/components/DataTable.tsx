@@ -14,6 +14,8 @@ interface DataTableProps<Row> {
   emptyMessage: string;
   /** Highlights rows whose day has passed. The row should also say so in words. */
   isLate?: (row: Row) => boolean;
+  /** Names a style for the whole table. */
+  className?: string;
 }
 
 /** Shown a page at a time. A table on wide screens and a list of stacked rows on phones.
@@ -25,6 +27,7 @@ export function DataTable<Row>({
   rowKey,
   emptyMessage,
   isLate,
+  className = '',
 }: DataTableProps<Row>) {
   if (rows.length === 0) return <p className="empty">{emptyMessage}</p>;
 
@@ -32,7 +35,7 @@ export function DataTable<Row>({
     <Paged items={rows} label={label}>
       {(visible) => (
         <div className="table-scroll">
-          <table role="table" aria-label={label} className="data-table">
+          <table role="table" aria-label={label} className={`data-table ${className}`.trim()}>
             <thead role="rowgroup">
               <tr role="row">
                 {columns.map((column) => (

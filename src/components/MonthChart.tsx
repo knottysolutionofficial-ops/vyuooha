@@ -112,7 +112,7 @@ export function MonthChart({
                     fontSize={13}
                     // Among many columns the empty ones speak for themselves
                     formatter={(value) =>
-                      months.length > 12 && Number(value) === 0 ? '' : String(value ?? '')
+                      months.length > 12 && Number(value) === 0 ? '' : format(Number(value ?? 0))
                     }
                   />
                 )}

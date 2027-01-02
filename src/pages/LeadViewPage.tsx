@@ -14,10 +14,11 @@ import { appointmentText } from '../calendar/appointments';
 import { BookAppointmentDialog } from '../leads/BookAppointmentDialog';
 import { WhatHappened, whenText } from '../leads/CallRecord';
 import { LeadLink, serviceText, StatusCell } from '../leads/LeadCells';
+import { LeadProgress } from '../leads/LeadProgress';
 import { LeadRoute, useBackPath } from '../leads/LeadRoute';
 import { useLeads } from '../leads/LeadsContext';
 import { FollowUpDates } from '../leads/FollowUpDates';
-import { isBooked, missingForClient } from '../leads/workflow';
+import { followUpDatesOf, isBooked, missingForClient } from '../leads/workflow';
 import { NextStepText } from '../reminders/NextStep';
 import { AddSetDialog } from '../removals/AddSetDialog';
 import { isRemoval, openSets, removeLastSitting, type RemovalLead } from '../removals/sittings';
@@ -31,18 +32,32 @@ export function LeadViewPage() {
   return <LeadRoute>{(lead) => <LeadView key={lead.leadId} lead={lead} />}</LeadRoute>;
 }
 
-const dateText = (date: IsoDate | null) => (date ? formatDate(date) : 'Not set');
+const dateText = (date: IsoDate | null) => date && formatDate(date);
 
-function Facts({ rows }: { rows: readonly (readonly [string, ReactNode])[] }) {
+interface FactsProps {
+  rows: readonly (readonly [string, ReactNode])[];
+  /** Names the details nobody has filled in, in one line below. */
+  askFor?: boolean;
+}
+
+/** Only what is known. Empty details get no row of their own. */
+function Facts({ rows, askFor = false }: FactsProps) {
+  const empty = rows.filter(([, value]) => !value).map(([label]) => label);
   return (
-    <dl className="facts">
-      {rows.map(([label, value], index) => (
-        <div key={`${label} ${index}`}>
-          <dt>{label}</dt>
-          <dd>{value || 'Not set'}</dd>
-        </div>
-      ))}
-    </dl>
+    <>
+      <dl className="facts">
+        {rows.map(
+          ([label, value], index) =>
+            value && (
+              <div key={`${label} ${index}`}>
+                <dt>{label}</dt>
+                <dd>{value}</dd>
+              </div>
+            ),
+        )}
+      </dl>
+      {askFor && empty.length > 0 && <p className="facts-empty">Not filled in: {empty.join(', ')}</p>}
+    </>
   );
 }
 
@@ -110,11 +125,14 @@ function LeadView({ lead }: { lead: Lead }) {
         </div>
       </div>
 
+      <LeadProgress lead={lead} />
+
       {booking && <BookAppointmentDialog lead={lead} onClose={() => setBooking(false)} />}
 
       <div className="charts">
         <Card title="Customer">
           <Facts
+            askFor
             rows={[
               ['Client type', clientTypeOf(leads, lead)],
               ['Mobile', lead.mobile],
@@ -129,6 +147,7 @@ function LeadView({ lead }: { lead: Lead }) {
         </Card>
         <Card title="Enquiry">
           <Facts
+            askFor
             rows={[
               ['Status', <StatusCell lead={lead} />],
               ['Enquiry date', formatDate(lead.date)],
@@ -148,8 +167,8 @@ function LeadView({ lead }: { lead: Lead }) {
               ...(lead.preferredDate
                 ? ([['Preferred date', formatDate(lead.preferredDate)]] as const)
                 : []),
-              ['Follow-up dates', <FollowUpDates lead={lead} />],
-              ['Remarks', <span className="pre-line">{lead.remarks || 'None'}</span>],
+              ['Follow-up dates', followUpDatesOf(lead).length > 0 && <FollowUpDates lead={lead} />],
+              ['Remarks', lead.remarks && <span className="pre-line">{lead.remarks}</span>],
             ]}
           />
         </Card>
@@ -159,7 +178,7 @@ function LeadView({ lead }: { lead: Lead }) {
               ['Booking status', <StatusBadge status={lead.bookingStatus} />],
               ['Artist', details?.artist || lead.artist],
               ['Booked on', dateText(lead.bookingConfirmedDate)],
-              ['Appointment', appointmentText(lead)],
+              ['Appointment', appointmentText(lead) || (booked && 'Day not fixed')],
               ['Completed', dateText(lead.bookingCompletedDate)],
               ['Rating', lead.starRating && `${lead.starRating} of 5`],
               ...(lead.bookingCompletedDate

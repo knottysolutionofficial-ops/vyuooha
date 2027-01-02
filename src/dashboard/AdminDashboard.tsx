@@ -13,7 +13,7 @@ import { filterByBranch } from '../utils/leads';
 import { formatRupees } from '../utils/money';
 import { useToday } from '../utils/useToday';
 
-/** For the admins: how they are doing, then the work waiting for them. */
+/** For the admins: the work waiting for them, then how they are doing. */
 export function AdminDashboard() {
   const { branch } = useLayout();
   const me = useSignedInUser();
@@ -37,6 +37,7 @@ export function AdminDashboard() {
   };
   return (
     <>
+      <AttentionCard branch={branch} />
       <MyPerformance
         months={months}
         month={month}
@@ -44,7 +45,6 @@ export function AdminDashboard() {
         branches={branches}
         figuresIn={figuresIn}
       />
-      <AttentionCard branch={branch} />
       <div className="charts">
         <Card title="My bookings by month">
           <MonthChart

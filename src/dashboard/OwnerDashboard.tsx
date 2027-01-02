@@ -10,7 +10,7 @@ import { useLayout } from '../layout/AppLayout';
 import { useLeads } from '../leads/LeadsContext';
 import { customerRating, recentMonths } from '../performance/performance';
 import { StaffPerformance } from '../performance/StaffPerformance';
-import { conversionsIn, enquiriesIn, previousPeriod, thisMonth } from '../reports/report';
+import { changePercent, conversionsIn, enquiriesIn, previousPeriod, thisMonth } from '../reports/report';
 import { TargetCard } from '../target/TargetCard';
 import { BRANCHES, SERVICES, SOURCES, type Source } from '../types/lead';
 import { BRANCH_COLORS } from '../components/branchColors';
@@ -38,23 +38,23 @@ export function OwnerDashboard() {
     ({ bookingCompletedDate: day }) => day !== null && day >= month.from && day <= month.to,
   );
   const rating = customerRating(finished);
+  const received = receivedBetween(leads, month.from, month.to);
+  const receivedBefore = receivedBetween(leads, before.from, before.to);
+  const enquiries = enquiriesIn(leads, month).length;
+  const enquiriesBefore = enquiriesIn(leads, before).length;
+  const booked = conversionsIn(leads, month).length;
+  const bookedBefore = conversionsIn(leads, before).length;
   const branches = BRANCHES.filter((item) => branch === 'All' || item === branch);
 
   return (
     <>
-      <dl className="stats quad">
-        <StatCard
-          label="Money received today"
-          value={receivedBetween(leads, today, today)}
-          format={formatRupees}
-          hint="See payments"
-          to="/billing?view=payments"
-        />
+      <dl className="stats lead-stats">
         <StatCard
           label="Money received this month"
-          value={receivedBetween(leads, month.from, month.to)}
+          value={received}
           format={formatRupees}
-          hint={`${formatRupees(receivedBetween(leads, before.from, before.to))} by this day last month`}
+          change={changePercent(received, receivedBefore)}
+          hint={`${formatRupees(receivedBefore)} by this day last month`}
           to="/reports?view=amount"
         />
         <StatCard
@@ -70,16 +70,27 @@ export function OwnerDashboard() {
           hint="See calendar"
           to="/appointments"
         />
+      </dl>
+      <dl className="stats small-stats">
+        <StatCard
+          label="Money received today"
+          value={receivedBetween(leads, today, today)}
+          format={formatRupees}
+          hint="See payments"
+          to="/billing?view=payments"
+        />
         <StatCard
           label="Leads this month"
-          value={enquiriesIn(leads, month).length}
-          hint={`${enquiriesIn(leads, before).length} by this day last month`}
+          value={enquiries}
+          change={changePercent(enquiries, enquiriesBefore)}
+          hint={`${enquiriesBefore} by this day last month`}
           to="/reports?view=overall"
         />
         <StatCard
           label="Booked this month"
-          value={conversionsIn(leads, month).length}
-          hint={`${conversionsIn(leads, before).length} by this day last month`}
+          value={booked}
+          change={changePercent(booked, bookedBefore)}
+          hint={`${bookedBefore} by this day last month`}
           to="/reports?view=delivery"
         />
         <StatCard
@@ -97,8 +108,6 @@ export function OwnerDashboard() {
           to="/appointments?view=completed"
         />
       </dl>
-
-      <PaymentModeCard leads={leads} today={today} />
 
       {branches.map((name) => (
         <TargetCard key={name} branch={name} leads={filterByBranch(allLeads, name)} />
@@ -139,6 +148,8 @@ export function OwnerDashboard() {
           />
         </Card>
       </div>
+
+      <PaymentModeCard leads={leads} today={today} />
 
       {branches.map((name) => (
         <StaffPerformance key={name} branch={name} today={today} />

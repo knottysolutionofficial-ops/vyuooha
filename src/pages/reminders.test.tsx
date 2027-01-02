@@ -4,7 +4,7 @@ import { followUpView } from '../leads/workflow';
 import { createMockLeads } from '../data/mockLeads';
 import { outcomesOf } from '../reports/report';
 import type { Lead } from '../types/lead';
-import { fillNewLead, logIn, openLeads, save } from '../test/app';
+import { fillNewLead, logIn, openLeads, openMore, save } from '../test/app';
 
 describe('reminders on screen', () => {
   it('shows an admin missed work on the dashboard, and logging the call clears it', async () => {
@@ -49,9 +49,10 @@ describe('rules that were wrong before', () => {
     await user.type(screen.getByLabelText('Total amount (₹)'), '1000');
     await user.type(screen.getByLabelText('Advance received (₹)'), '500');
     await save(user);
+    await openMore(user, 'Test Customer');
     await user.click(screen.getByRole('link', { name: 'View Test Customer' }));
     expect(screen.queryByText('Follow-up')).not.toBeInTheDocument();
-    expect(screen.getByText('Appointment')).toBeInTheDocument();
+    expect(screen.getByText('Appointment').nextElementSibling).toHaveTextContent('Day not fixed');
     const [lead] = createMockLeads(new Date()).filter((item) => item.bookingStatus === 'Advance Received');
     expect(lead?.followUpDate).toBeNull();
     // Saved before this rule, with a date that has passed

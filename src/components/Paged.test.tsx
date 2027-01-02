@@ -18,8 +18,9 @@ describe('pages of a list', () => {
     const user = await openLeads();
     await user.click(screen.getByRole('button', { name: 'Next' }));
     const table = () => within(screen.getByRole('table', { name: 'Leads' }));
-    const [view] = table().getAllByTitle('View');
-    await user.click(view as HTMLElement);
+    const [more] = table().getAllByRole('button', { name: /^More for / });
+    await user.click(more as HTMLElement);
+    await user.click(table().getByRole('link', { name: /^View / }));
     await user.click(screen.getByRole('link', { name: 'Back' }));
     expect(screen.getByText('21–28 of 28')).toBeInTheDocument();
   });

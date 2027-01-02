@@ -1,6 +1,6 @@
 import { screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { choose, fillNewLead, openLeads, openStep, save } from '../test/app';
+import { choose, fillNewLead, openLeads, openMore, openStep, save } from '../test/app';
 import { addDays, formatDate, toIsoDate } from '../utils/dates';
 
 describe('saving leads', () => {
@@ -11,6 +11,7 @@ describe('saving leads', () => {
     await fillNewLead(user, 'Tattoo');
     await user.type(screen.getByLabelText('Follow-up date'), day(2));
     await save(user);
+    await openMore(user, 'Test Customer');
     await user.click(screen.getByRole('link', { name: 'View Test Customer' }));
     expect(shown()).toBe(`${formatDate(day(2))} (current)`);
 
@@ -45,6 +46,7 @@ describe('saving leads', () => {
     await fillNewLead(user, 'Tattoo');
     await save(user);
     expect(screen.getByRole('status')).toHaveTextContent('saved as CBE-TAT-0035.');
+    await openMore(user, 'Test Customer');
     await user.click(screen.getByRole('link', { name: 'View Test Customer' }));
     await user.click(screen.getByRole('link', { name: /^Edit/ }));
     await openStep(user, 'Service');

@@ -6,6 +6,7 @@ import { hasService } from '../billing/added';
 import { matchesSearch } from '../clients/people';
 import { Card } from '../components/Card';
 import { DataTable, type Column } from '../components/DataTable';
+import { Filters } from '../components/Filters';
 import { withoutPages } from '../components/Paged';
 import { SelectField } from '../components/SelectField';
 import { TextField } from '../components/TextField';
@@ -168,22 +169,43 @@ export function BillingPage() {
           }}
         />
       )}
-      <div className="form-grid filters billing-search">
-        <TextField
-          label="Search"
-          type="search"
-          placeholder="Name, mobile or lead ID"
-          autoComplete="off"
-          value={search}
-          onChange={(event) => {
-            const text = event.target.value;
-            setSearch(text);
-            // A search looks through every bill, and clearing it goes back to the balances
-            if (current === 'payments' || Boolean(text) === Boolean(search)) {
-              setParams(withoutPages, { replace: true });
-            } else filter(text ? 'all' : 'due');
-          }}
-        />
+      <Filters
+        className="billing-search"
+        active={[service, ...(current === 'bills' ? [workFrom, workTo] : [])].filter(Boolean).length}
+        search={
+          <TextField
+            label="Search"
+            type="search"
+            placeholder="Name, mobile or lead ID"
+            autoComplete="off"
+            value={search}
+            onChange={(event) => {
+              const text = event.target.value;
+              setSearch(text);
+              // A search looks through every bill, and clearing it goes back to the balances
+              if (current === 'payments' || Boolean(text) === Boolean(search)) {
+                setParams(withoutPages, { replace: true });
+              } else filter(text ? 'all' : 'due');
+            }}
+          />
+        }
+        after={
+          current === 'bills' && (
+            <div className="segments billing-filter" role="group" aria-label="Show bills">
+              {FILTERS.map((item) => (
+                <button
+                  key={item.show}
+                  type="button"
+                  aria-pressed={item.show === show}
+                  onClick={() => filter(item.show)}
+                >
+                  {item.label} <span className="count">{inList(item.show).length}</span>
+                </button>
+              ))}
+            </div>
+          )
+        }
+      >
         <SelectField
           label="Service"
           options={SERVICES}
@@ -209,21 +231,7 @@ export function BillingPage() {
             />
           </>
         )}
-        {current === 'bills' && (
-          <div className="segments billing-filter" role="group" aria-label="Show bills">
-            {FILTERS.map((item) => (
-              <button
-                key={item.show}
-                type="button"
-                aria-pressed={item.show === show}
-                onClick={() => filter(item.show)}
-              >
-                {item.label} <span className="count">{inList(item.show).length}</span>
-              </button>
-            ))}
-          </div>
-        )}
-      </div>
+      </Filters>
 
       {current === 'payments' ? (
         <>

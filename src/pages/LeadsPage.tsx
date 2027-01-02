@@ -1,11 +1,12 @@
 import { Link, useSearchParams } from 'react-router-dom';
 import { Card } from '../components/Card';
 import { DataTable, type Column } from '../components/DataTable';
+import { Filters } from '../components/Filters';
 import { withoutPages } from '../components/Paged';
 import { SelectField } from '../components/SelectField';
 import { TextField } from '../components/TextField';
 import { useLayout } from '../layout/AppLayout';
-import { LeadActions } from '../leads/LeadActions';
+import { LeadMenu } from '../leads/LeadMenu';
 import { ContactCell, CustomerCell, serviceText } from '../leads/LeadCells';
 import { NextStepButton, NextStepText } from '../reminders/NextStep';
 import { useLeads } from '../leads/LeadsContext';
@@ -24,7 +25,7 @@ const COLUMNS: readonly Column<Lead>[] = [
     render: (lead) => (
       <div className="lead-buttons">
         <NextStepButton lead={lead} />
-        <LeadActions lead={lead} />
+        <LeadMenu lead={lead} />
       </div>
     ),
   },
@@ -89,8 +90,12 @@ export function LeadsPage() {
       </div>
 
       <Card title={withClients ? 'All leads' : 'Open leads'} description={`${shown.length} shown`}>
-        <div className="form-grid filters">
-          <TextField label="Search" type="search" placeholder="Name, mobile or lead ID" {...search} />
+        <Filters
+          active={[status, service, set].filter(({ value }) => value).length}
+          search={
+            <TextField label="Search" type="search" placeholder="Name, mobile or lead ID" {...search} />
+          }
+        >
           <SelectField
             label="Lead status"
             options={LEAD_STATUSES}
@@ -101,8 +106,9 @@ export function LeadsPage() {
           {service.value === 'Removal' && (
             <SelectField label="Set" options={SETS} placeholder="All sets" {...set} />
           )}
-        </div>
+        </Filters>
         <DataTable
+          className="lead-cards"
           label="Leads"
           columns={COLUMNS}
           rows={shown}

@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { Button } from '../components/Button';
 import { Card } from '../components/Card';
 import { DataTable, type Column } from '../components/DataTable';
+import { Filters } from '../components/Filters';
 import { withoutPages } from '../components/Paged';
 import { SelectField } from '../components/SelectField';
 import { TextField } from '../components/TextField';
@@ -218,18 +219,23 @@ export function FollowUpsPage() {
         ]}
         current={history ?? 'to-call'}
       />
-      <div className="form-grid filters follow-up-filters">
-        <TextField
-          label="Search"
-          type="search"
-          placeholder="Name, mobile or lead ID"
-          autoComplete="off"
-          value={search}
-          onChange={(event) => {
-            setSearch(event.target.value);
-            setMany({});
-          }}
-        />
+      <Filters
+        className="follow-up-filters"
+        active={[service.value, executive.value, history === 'all' && date.value].filter(Boolean).length}
+        search={
+          <TextField
+            label="Search"
+            type="search"
+            placeholder="Name, mobile or lead ID"
+            autoComplete="off"
+            value={search}
+            onChange={(event) => {
+              setSearch(event.target.value);
+              setMany({});
+            }}
+          />
+        }
+      >
         <SelectField label="Service" options={SERVICES} placeholder="All services" {...service} />
         {oversees && executives.length > 1 && (
           <SelectField label="Executive" options={executives} placeholder="Everyone" {...executive} />
@@ -240,7 +246,7 @@ export function FollowUpsPage() {
             Clear filters
           </Button>
         )}
-      </div>
+      </Filters>
       {!history && (
         <ViewTabs
           label="When to call"

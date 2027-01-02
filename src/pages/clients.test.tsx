@@ -1,6 +1,6 @@
 import { cleanup, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { choose, fillNewLead, logIn, open, openDashboard, openDashboardIn, openLeads, openStep, save } from '../test/app';
+import { choose, fillNewLead, logIn, open, openDashboard, openDashboardIn, openLeads, openMore, openStep, save } from '../test/app';
 import type { Branch } from '../types/lead';
 
 type User = Awaited<ReturnType<typeof openDashboard>>;
@@ -92,10 +92,12 @@ describe('view and edit icons', () => {
     await user.type(screen.getByLabelText('Aadhaar number'), '234567890123');
     await openStep(user, 'Booking and payment');
     await save(user);
+    await openMore(user, 'Test Customer');
     await user.click(screen.getByRole('link', { name: 'View Test Customer' }));
     expect(screen.getByText('•••• •••• 0123')).toBeInTheDocument();
     expect(document.body).not.toHaveTextContent('23456789');
     await user.click(screen.getByRole('link', { name: 'Back' }));
+    await openMore(user, 'Test Customer');
     await user.click(screen.getByRole('link', { name: 'Edit Test Customer' }));
     expect(screen.getByLabelText('Customer name')).toHaveValue('Test Customer');
   });
@@ -107,11 +109,13 @@ describe('removals', () => {
     await go(user, 'Leads');
     await user.selectOptions(screen.getByLabelText('Service'), 'Removal');
     await user.type(screen.getByLabelText('Search'), '90000 00005');
+    await openMore(user, 'Praveen Raj');
     await user.click(screen.getByRole('button', { name: 'Add Set 04 for Praveen Raj' }));
     await user.type(screen.getByLabelText('Price (₹)'), '2000');
     await user.type(screen.getByLabelText('Paid now (₹)'), '500');
     await user.click(screen.getByRole('button', { name: 'Save set' }));
     expect(screen.getByRole('status')).toHaveTextContent('Balance ₹1,500.');
+    await openMore(user, 'Praveen Raj');
     expect(screen.getByRole('button', { name: 'Add Set 05 for Praveen Raj' })).toBeInTheDocument();
     await user.click(screen.getByRole('link', { name: 'Bill for Praveen Raj' }));
     // Saved lines are text until someone opens one
@@ -152,6 +156,7 @@ describe('billing', () => {
     await user.type(screen.getByLabelText('Budget (₹)'), '5000');
     await openStep(user, 'Booking and payment');
     await save(user);
+    await openMore(user, 'Test Customer');
     await user.click(screen.getByRole('link', { name: 'Bill for Test Customer' }));
     const sheet = () => screen.getByRole('region', { name: 'Bill' });
     expect(screen.getByRole('button', { name: 'Print bill' })).toBeDisabled();
