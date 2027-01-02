@@ -72,6 +72,7 @@ describe('star ratings', () => {
 
   it('are given by the manager and seen only by the person rated', async () => {
     const user = await logIn('manager');
+    await user.click(screen.getByRole('button', { name: 'Artists' }));
     await user.click(screen.getByRole('button', { name: 'Rate Artist Vetri, Coimbatore' }));
     const dialog = within(screen.getByRole('dialog'));
     await user.click(dialog.getByRole('button', { name: 'Save rating' }));
@@ -108,6 +109,55 @@ describe('star ratings', () => {
     expect(screen.getByRole('region', { name: 'My performance' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Rate / })).not.toBeInTheDocument();
     expect(screen.queryByText(/^Staff performance/)).not.toBeInTheDocument();
+  });
+});
+
+describe('the staff performance filters', () => {
+  const open = async () => {
+    const user = await logIn('md');
+    return { user, card: within(screen.getByRole('region', { name: 'Staff performance, Coimbatore' })) };
+  };
+
+  it('show one team at a time, and only the people not rated yet', async () => {
+    const { user, card } = await open();
+    expect(card.queryByText('Artist Vetri')).not.toBeInTheDocument();
+    await user.click(card.getByRole('button', { name: 'Artists' }));
+    expect(card.queryByRole('button', { name: 'See Executive Coimbatore' })).not.toBeInTheDocument();
+
+    await user.selectOptions(card.getByLabelText('Show'), 'Not rated yet');
+    await user.click(card.getByRole('button', { name: 'Rate Artist Vetri, Coimbatore' }));
+    await user.click(screen.getByRole('radio', { name: '4' }));
+    await user.click(screen.getByRole('button', { name: 'Save rating' }));
+    expect(card.queryByRole('button', { name: 'See Artist Vetri' })).not.toBeInTheDocument();
+    expect(card.getByText(/^1 of 5 rated for/)).toBeInTheDocument();
+
+    await user.click(card.getByRole('button', { name: 'Clear filters' }));
+    expect(card.getByRole('button', { name: 'See Artist Vetri' })).toBeInTheDocument();
+  });
+
+  it('show one person beside the month before, with a link to their late calls', async () => {
+    const { user, card } = await open();
+    await user.click(card.getByRole('button', { name: 'See Executive Coimbatore' }));
+    expect(card.getByLabelText('Employee')).toHaveValue('Executive Coimbatore');
+    expect(card.queryByRole('table')).not.toBeInTheDocument();
+    expect(card.getAllByText(/^By this day last month: /)).toHaveLength(3);
+    await user.click(card.getByRole('link', { name: 'See these calls' }));
+    expect(screen.getByLabelText('Executive')).toHaveValue('Executive Coimbatore');
+  });
+
+  it('sort by name, and leave out late calls for an earlier month', async () => {
+    const { user, card } = await open();
+    await user.click(card.getByRole('button', { name: 'Artists' }));
+    await user.selectOptions(card.getByLabelText('Sort by'), 'Name');
+    const names = card.getAllByRole('button', { name: /^See / }).map((button) => button.textContent ?? '');
+    expect(names).toEqual([...names].sort());
+
+    await user.click(card.getByRole('button', { name: 'Executives' }));
+    await user.selectOptions(card.getByLabelText('Show'), 'With late calls');
+    const month = card.getByLabelText<HTMLSelectElement>('Month');
+    await user.selectOptions(month, month.options[1]?.value ?? '');
+    expect(card.getByLabelText('Show')).toHaveValue('Everyone');
+    expect(card.queryByText('Late calls now')).not.toBeInTheDocument();
   });
 });
 

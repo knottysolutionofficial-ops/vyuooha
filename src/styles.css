@@ -761,8 +761,38 @@ a.nav-item:not(.active):hover {
   max-width: 220px;
   margin-bottom: 16px;
 }
+.staff-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px 16px;
+  margin-bottom: 16px;
+}
+.staff-filters .segments,
+.staff-filters .month-picker {
+  margin: 0;
+}
+.staff-filters .segments [aria-pressed='true'],
+.staff-filters .segments [aria-pressed='true']:hover {
+  background: var(--color-ink);
+  color: var(--color-on-dark);
+}
+.staff-filters .field {
+  width: 200px;
+}
+.text-button.staff-name {
+  margin: 0 -8px;
+  color: var(--color-ink);
+  font-size: inherit;
+  font-weight: 600;
+  text-align: left;
+}
+.my-figures .figure-note {
+  color: var(--color-muted);
+  font: 400 13px/1.4 var(--font-body);
+}
 .staff-heading {
-  margin: 20px 0 4px;
+  margin: 20px 0 12px;
   font-size: 15px;
 }
 .value-bar {
@@ -2942,6 +2972,14 @@ a.nav-item:not(.active):hover {
   }
   .segments {
     width: 100%;
+  }
+  .staff-filters .segments button {
+    flex: 1;
+  }
+  .staff-filters .field,
+  .staff-filters .month-picker {
+    width: 100%;
+    max-width: none;
   }
   .segments button {
     flex: 1 1 auto;
