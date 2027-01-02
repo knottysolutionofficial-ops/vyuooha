@@ -1,4 +1,6 @@
 import { useSearchParams } from 'react-router-dom';
+import { can } from '../auth/access';
+import { useSignedInUser } from '../auth/AuthContext';
 import { BookingCalendar } from '../calendar/BookingCalendar';
 import { appointmentText } from '../calendar/appointments';
 import { ServiceFilter, useServiceFilter } from '../calendar/ServiceFilter';
@@ -11,22 +13,21 @@ import { useLayout } from '../layout/AppLayout';
 import { LeadActions } from '../leads/LeadActions';
 import { ContactCell, CustomerCell, LeadLink, serviceText } from '../leads/LeadCells';
 import { useLeads } from '../leads/LeadsContext';
-import { TattooNumberCard } from '../leads/TattooNumberCard';
+import { ServiceNumbersCard } from '../leads/ServiceNumbersCard';
 import { BOOKING_STAGES, bookingStage } from '../leads/workflow';
 import { addedNumbers } from '../billing/added';
 import { reminderFor } from '../reminders/reminders';
 import { BRANCHES, type BookingStatus, type IsoDate, type Lead } from '../types/lead';
 import { daysBetween, formatDate } from '../utils/dates';
-import { filterByBranch, formatServiceNumber } from '../utils/leads';
+import { filterByBranch } from '../utils/leads';
 import { formatRupees } from '../utils/money';
 import { useToday } from '../utils/useToday';
 
 function serviceNumberText(lead: Lead): string {
   const added = addedNumbers(lead).flatMap(({ service, actualId }) =>
-    actualId === null ? [] : [`${service} ${formatServiceNumber(lead.branch, actualId)}`],
+    actualId === null ? [] : [`${service} ${actualId}`],
   );
-  const own = lead.actualId === null ? 'Not set' : formatServiceNumber(lead.branch, lead.actualId);
-  return [own, ...added].join(', ');
+  return [lead.actualId ?? 'Not set', ...added].join(', ');
 }
 
 const COMPLETED_COLUMNS: readonly Column<Lead>[] = [
@@ -93,9 +94,12 @@ export function AppointmentsPage() {
   const [params] = useSearchParams();
   const today = useToday();
   const { service, matches } = useServiceFilter();
+  const mayNumber = can(useSignedInUser(), 'manage');
   const view = params.get('view');
   const current =
-    view === 'booked' || view === 'completed' || view === 'cancelled' ? view : 'calendar';
+    view === 'booked' || view === 'completed' || view === 'cancelled' || (view === 'numbers' && mayNumber)
+      ? view
+      : 'calendar';
 
   const inBranch = filterByBranch(leads, branch);
   const withStatus = (status: BookingStatus) =>
@@ -120,11 +124,12 @@ export function AppointmentsPage() {
           { view: 'booked', label: 'Booked', count: booked.length },
           { view: 'completed', label: 'Completed', count: completed.length },
           { view: 'cancelled', label: 'Cancelled', count: cancelled.length },
+          ...(mayNumber ? [{ view: 'numbers', label: 'Service numbers' } as const] : []),
         ]}
         current={current}
       />
 
-      <ServiceFilter />
+      {current !== 'numbers' && <ServiceFilter />}
       {current === 'calendar' && <BookingCalendar leads={inBranch} />}
       {current === 'booked' && (
         <div className="board">
@@ -164,13 +169,10 @@ export function AppointmentsPage() {
           })}
         </div>
       )}
-      {current === 'completed' && (
-        <div className={branch === 'All' ? 'charts' : undefined}>
-          {BRANCHES.filter((item) => branch === 'All' || item === branch).map((item) => (
-            <TattooNumberCard key={item} branch={item} />
-          ))}
-        </div>
-      )}
+      {current === 'numbers' &&
+        BRANCHES.filter((item) => branch === 'All' || item === branch).map((item) => (
+          <ServiceNumbersCard key={item} branch={item} />
+        ))}
       {current === 'completed' && (
         <Card
           title="Completed"

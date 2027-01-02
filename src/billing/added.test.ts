@@ -2,11 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { createMockLeads } from '../data/mockLeads';
 import { formToLead, leadToForm } from '../leads/leadForm';
 import type { Bill, Lead } from '../types/lead';
-import { assignActualIds, shiftActualIds } from '../utils/leads';
+import { assignActualIds, NO_OLD_NUMBERS as none, shiftActualIds } from '../utils/leads';
 import { addedNumbers, worksOf } from './added';
 import { billTotals } from './bill';
 
-const none = { Coimbatore: 0, Ramanathapuram: 0 };
 const leads = assignActualIds(createMockLeads(new Date(2026, 11, 25)), none);
 const done = (service: string) => {
   const lead = leads.find(
@@ -66,12 +65,13 @@ describe('services added on a bill', () => {
     expect(addedNumbers({ ...tattoo, bill: onTattoo })).toHaveLength(1);
   });
 
-  it('move with the paper count when they are tattoos', () => {
+  it('move with the start number of their own service', () => {
     const piercing = { ...done('Piercing'), bill: billOf(['Piercing', 500], ['Tattoo', 1500]) };
     const saved = find(assignActualIds(put(piercing), none), piercing);
     const [before] = addedNumbers(saved);
-    const [after] = addedNumbers(shiftActualIds([saved], 'Coimbatore', 100)[0] as Lead);
+    const [after] = addedNumbers(shiftActualIds([saved], { branch: 'Coimbatore', service: 'Tattoo' }, 100)[0] as Lead);
     expect(after?.actualId).toBe(Number(before?.actualId) + 100);
+    expect(shiftActualIds([saved], { branch: 'Coimbatore', service: 'Removal' }, 100)).toEqual([saved]);
   });
 
   it('share the money by price without changing the sums', () => {

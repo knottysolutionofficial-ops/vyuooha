@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useMemo, useState, type ReactNode
 import { useAuth } from '../auth/AuthContext';
 import { createMockLeads } from '../data/mockLeads';
 import { EXECUTIVE_IN, OLD_EXECUTIVES } from '../data/staff';
-import { BRANCHES, SERVICES, type Branch, type Lead } from '../types/lead';
+import { BRANCHES, SERVICES, type Branch, type Lead, type Service } from '../types/lead';
 import { toIsoDate } from '../utils/dates';
 import { assignActualIds, nextLeadId, shiftActualIds, withBranchIds, type OldNumbers } from '../utils/leads';
 import { isRemoval } from '../removals/sittings';
@@ -24,10 +24,10 @@ interface LeadsValue {
   updateLead: (lead: Lead, patch: LeadPatch, call?: CallMade) => () => void;
   /** Replaces a whole lead, for changes that touch service fields. Returns an undo function. */
   replaceLead: (lead: Lead) => () => void;
-  /** The last tattoo number each branch reached on paper. */
+  /** The last number each service reached on paper in each branch. */
   oldNumbers: OldNumbers;
-  /** Sets or corrects a branch's paper count and its CRM numbers with it. Returns an undo function. */
-  setOldNumber: (branch: Branch, value: number) => () => void;
+  /** Sets or corrects a branch's paper counts and its CRM numbers with them. Returns an undo function. */
+  setOldNumbers: (branch: Branch, numbers: Partial<Record<Service, number>>) => () => void;
   /** Keeps leads with their admin and artist when that user's name changes. */
   renameStaff: (from: string, to: string) => void;
 }
@@ -55,11 +55,16 @@ function loadStore(): Store {
   const savedLeads = readSaved(STORAGE_KEY);
   const savedNumbers = readSaved(OLD_NUMBERS_KEY);
   const leads = savedLeads ? (JSON.parse(savedLeads) as Lead[]).map(withSheetExecutive) : createMockLeads(new Date());
-  // Earlier versions saved null for a branch without a paper count
-  const saved = savedNumbers ? (JSON.parse(savedNumbers) as Partial<Record<Branch, number | null>>) : {};
+  const saved = savedNumbers ? (JSON.parse(savedNumbers) as Partial<Record<Branch, unknown>>) : {};
+  // Earlier versions saved one number for each branch, for its tattoos, or null without one
+  const numbersOf = (branch: Branch): OldNumbers[Branch] => {
+    const value = saved[branch];
+    if (typeof value === 'number') return { Tattoo: value };
+    return value && typeof value === 'object' ? value : {};
+  };
   const oldNumbers: OldNumbers = {
-    Coimbatore: saved.Coimbatore ?? 0,
-    Ramanathapuram: saved.Ramanathapuram ?? 0,
+    Coimbatore: numbersOf('Coimbatore'),
+    Ramanathapuram: numbersOf('Ramanathapuram'),
   };
   return { leads: assignActualIds(withBranchIds(leads), oldNumbers), oldNumbers };
 }
@@ -150,11 +155,15 @@ export function LeadsProvider({ children }: { children: ReactNode }) {
       },
       updateLead: (lead, patch, call) => replaceLead({ ...lead, ...patch }, call),
       oldNumbers,
-      setOldNumber: (branch, number) => {
+      setOldNumbers: (branch, numbers) => {
         const saved = loadStore();
         const before = saved.oldNumbers[branch];
-        const next = { ...saved.oldNumbers, [branch]: number };
-        const moved = shiftActualIds(saved.leads, branch, number - before);
+        const next = { ...saved.oldNumbers, [branch]: { ...before, ...numbers } };
+        const moved = SERVICES.reduce<Lead[]>(
+          (leads, service) =>
+            shiftActualIds(leads, { branch, service }, (numbers[service] ?? before[service] ?? 0) - (before[service] ?? 0)),
+          saved.leads,
+        );
         change(() => ({ leads: moved, oldNumbers: next }));
         return () => void change(() => saved);
       },

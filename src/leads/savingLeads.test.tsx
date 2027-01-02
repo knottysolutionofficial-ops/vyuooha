@@ -113,7 +113,7 @@ describe('saving leads', () => {
 
     await user.selectOptions(screen.getByLabelText('Style'), 'Design Tattoo');
     await save(user);
-    expect(screen.getByRole('status')).toHaveTextContent('Tattoo number CBE-20.');
+    expect(screen.getByRole('status')).toHaveTextContent('Tattoo number 20.');
 
     await user.click(screen.getByRole('link', { name: 'Test Customer' }));
     expect(screen.queryByRole('heading', { name: 'Tattoo details' })).not.toBeInTheDocument();
@@ -121,6 +121,6 @@ describe('saving leads', () => {
     await user.clear(screen.getByLabelText('Tattoo size'));
     await user.type(screen.getByLabelText('Tattoo size'), '4');
     await save(user);
-    expect(screen.getByRole('status')).toHaveTextContent('saved as CBE-TAT-0035. Tattoo number CBE-20.');
+    expect(screen.getByRole('status')).toHaveTextContent('saved as CBE-TAT-0035. Tattoo number 20.');
   });
 });

@@ -74,7 +74,7 @@ export const SERVICE_CODES = {
   Birthday: 'BIR',
 } as const satisfies Record<(typeof SERVICES)[number], string>;
 
-/** Put before a service number, because each branch keeps its own counts. */
+/** The start of every lead ID. */
 export const BRANCH_CODES = { Coimbatore: 'CBE', Ramanathapuram: 'RMD' } as const;
 
 export type Source = (typeof SOURCES)[number];
@@ -251,7 +251,7 @@ interface LeadBase {
   /** Null until one is saved on the billing page. */
   bill: Bill | null;
   branch: Branch;
-  /** The branch's running count of this service, shown as CBE-1251. A removal is one, however many sets it
+  /** The branch's running count of this service, such as 1251. A removal is one, however many sets it
       takes. Null until the booking is completed. Only assignActualIds in utils/leads.ts sets it, so no two leads of a service share one in a branch. */
   actualId: number | null;
   /** The same kind of number for each service added on the bill, in the order of its lines. */

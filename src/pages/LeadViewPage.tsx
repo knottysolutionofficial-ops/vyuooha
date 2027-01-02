@@ -23,7 +23,7 @@ import { AddSetDialog } from '../removals/AddSetDialog';
 import { isRemoval, openSets, removeLastSitting, type RemovalLead } from '../removals/sittings';
 import type { IsoDate, Lead } from '../types/lead';
 import { formatDate } from '../utils/dates';
-import { filterByBranch, formatServiceNumber } from '../utils/leads';
+import { filterByBranch } from '../utils/leads';
 import { formatRupees } from '../utils/money';
 
 export function LeadViewPage() {
@@ -165,17 +165,13 @@ function LeadView({ lead }: { lead: Lead }) {
                 ? ([
                     [
                       `${lead.service} number`,
-                      lead.actualId === null
-                        ? 'Given when fully paid'
-                        : formatServiceNumber(lead.branch, lead.actualId),
+                      lead.actualId ?? 'Given when fully paid',
                     ],
                     ...addedNumbers(lead).map(
                       ({ service, actualId }) =>
                         [
                           `Added ${service.toLowerCase()} number`,
-                          actualId === null
-                            ? 'Given when fully paid'
-                            : formatServiceNumber(lead.branch, actualId),
+                          actualId ?? 'Given when fully paid',
                         ] as const,
                     ),
                   ] as const)

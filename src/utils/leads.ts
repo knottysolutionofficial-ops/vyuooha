@@ -99,13 +99,9 @@ export function withBranchIds(leads: readonly Lead[]): Lead[] {
   });
 }
 
-/** The last tattoo number each branch reached on paper. 0 until someone enters it. */
-export type OldNumbers = Readonly<Record<Branch, number>>;
-
-/** CBE-1251. The same number exists once in each service, so show the service next to it. */
-export function formatServiceNumber(branch: Branch, number: number): string {
-  return `${BRANCH_CODES[branch]}-${number}`;
-}
+/** The last number each service reached on paper in each branch. Left out until someone enters it, so it counts from 1. */
+export type OldNumbers = Readonly<Record<Branch, Partial<Record<Service, number>>>>;
+export const NO_OLD_NUMBERS: OldNumbers = { Coimbatore: {}, Ramanathapuram: {} };
 
 /** The highest number a service has reached in a branch, in the CRM or on paper. */
 export function lastActualId(
@@ -125,7 +121,7 @@ export function lastActualId(
 /** Numbers completed work that has no actualId yet, earliest completion first. Each service has its
     own count in each branch, so always pass every lead. A removal is one lead, so it keeps one number
     through all its sets. A service added on the bill gets its own number.
-    Tattoos continue from the paper count. The other services start at 1. */
+    Each continues from its own count on paper. */
 export function assignActualIds(leads: readonly Lead[], oldNumbers: OldNumbers): Lead[] {
   const waiting = leads
     .filter((lead) => lead.bookingStatus === 'Completed')
@@ -146,7 +142,7 @@ export function assignActualIds(leads: readonly Lead[], oldNumbers: OldNumbers):
   const newIds = new Map<string, number>();
   const newAdded = new Map<string, AddedId[]>();
   for (const { leadId, branch, service, added } of waiting) {
-    const oldNumber = service === 'Tattoo' ? oldNumbers[branch] : 0;
+    const oldNumber = oldNumbers[branch][service] ?? 0;
     const count = `${branch} ${service}`;
     const actualId = (last.get(count) ?? lastActualId(leads, { branch, service }, oldNumber)) + 1;
     last.set(count, actualId);
@@ -165,13 +161,13 @@ export function assignActualIds(leads: readonly Lead[], oldNumbers: OldNumbers):
   });
 }
 
-/** Moves every tattoo number the CRM gave in a branch, after its paper count was corrected. */
-export function shiftActualIds(leads: readonly Lead[], branch: Branch, by: number): Lead[] {
+/** Moves every number the CRM gave a service in a branch, after its start was changed. */
+export function shiftActualIds(leads: readonly Lead[], { branch, service }: IdParts, by: number): Lead[] {
   return leads.map((lead) => {
     if (lead.branch !== branch) return lead;
-    const own = lead.service === 'Tattoo' && lead.actualId !== null ? lead.actualId + by : lead.actualId;
+    const own = lead.service === service && lead.actualId !== null ? lead.actualId + by : lead.actualId;
     const addedIds = lead.addedIds?.map((item) =>
-      item.service === 'Tattoo' ? { ...item, actualId: item.actualId + by } : item,
+      item.service === service ? { ...item, actualId: item.actualId + by } : item,
     );
     return { ...lead, actualId: own, ...(addedIds ? { addedIds } : {}) };
   });

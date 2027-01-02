@@ -108,46 +108,52 @@ describe('appointments', () => {
   });
 });
 
-describe('tattoo numbers', () => {
-  it('counts from 1, and can continue from the paper count, be corrected or undone', async () => {
+describe('service numbers', () => {
+  it('start at 1, and each service can start from its own number, be corrected or undone', async () => {
     const user = await openDashboard();
     await go(user, /^Appointments/);
-    await user.click(screen.getByRole('link', { name: 'Completed 30' }));
-    const table = () => within(screen.getByRole('table', { name: 'Completed appointments' }));
-    expect(screen.queryByText('Waiting')).not.toBeInTheDocument();
-    expect(screen.getByText('Next: CBE-20')).toBeInTheDocument();
-    expect(screen.queryByText(/^Next: RMD/)).not.toBeInTheDocument();
-    // The oldest work has the lowest number, on the last page
-    await user.click(screen.getByRole('button', { name: 'Page 2' }));
-    await user.click(screen.getByRole('button', { name: 'Correct the Coimbatore number' }));
+    await user.click(screen.getByRole('link', { name: 'Service numbers' }));
+    const card = () => screen.getByRole('region', { name: 'Coimbatore service numbers' });
+    expect(screen.queryByText('Ramanathapuram service numbers')).not.toBeInTheDocument();
+    const input = (service: string) => within(card()).getByLabelText(service);
+    const start = async (service: string, number: string) => {
+      await user.clear(input(service));
+      await user.type(input(service), number);
+    };
+    const save = () => user.click(within(card()).getByRole('button', { name: 'Save numbers' }));
+    expect(input('Tattoo')).toHaveValue('1');
+    expect(input('Tattoo')).toHaveAccessibleDescription('Next: 20');
+    await start('Tattoo', 'abc');
+    await save();
+    expect(screen.getByText('Enter a number from 1, such as 1251')).toBeInTheDocument();
+    await start('Tattoo', '1251');
+    await start('Piercing', '401');
+    await save();
+    expect(input('Tattoo')).toHaveAccessibleDescription('Next: 1270');
+    expect(input('Piercing')).toHaveAccessibleDescription(/^Next: 4\d\d$/);
+    expect(input('Removal')).toHaveValue('1');
 
-    const input = () => screen.getByLabelText('Last Coimbatore number on paper');
-    const save = () => user.click(screen.getByRole('button', { name: 'Save the Coimbatore number' }));
-    await user.clear(input());
-    await user.type(input(), 'abc');
+    await start('Tattoo', '1301');
     await save();
-    expect(screen.getByText('Enter the last number as digits, such as 1250')).toBeInTheDocument();
-    await user.clear(input());
-    await user.type(input(), '1250');
-    await save();
-    expect(table().getByText('CBE-1251')).toBeInTheDocument();
-    expect(screen.getByText('Next: CBE-1270')).toBeInTheDocument();
-
-    await user.click(screen.getByRole('button', { name: 'Correct the Coimbatore number' }));
-    await user.clear(input());
-    await user.type(input(), '1300');
-    await save();
-    expect(table().getByText('CBE-1301')).toBeInTheDocument();
+    expect(input('Tattoo')).toHaveAccessibleDescription('Next: 1320');
     await user.click(screen.getByRole('button', { name: 'Undo' }));
-    expect(screen.getByText('Next: CBE-1270')).toBeInTheDocument();
+    expect(input('Tattoo')).toHaveValue('1251');
+    expect(input('Tattoo')).toHaveAccessibleDescription('Next: 1270');
+
+    // The list shows the plain number. The oldest work has the lowest, on the last page
+    await user.click(screen.getByRole('link', { name: 'Completed 30' }));
+    await user.click(screen.getByRole('button', { name: 'Page 2' }));
+    expect(
+      within(screen.getByRole('table', { name: 'Completed appointments' })).getByText('1251'),
+    ).toBeInTheDocument();
 
     // Ramnad has its own count
     cleanup();
     sessionStorage.clear();
     const other = await logIn('md', 'Ramanathapuram');
     await go(other, /^Appointments/);
-    await other.click(screen.getByRole('link', { name: 'Completed 20' }));
-    expect(screen.getByText('Next: RMD-12')).toBeInTheDocument();
+    await other.click(screen.getByRole('link', { name: 'Service numbers' }));
+    expect(screen.getByLabelText('Tattoo')).toHaveAccessibleDescription('Next: 12');
   });
 });
 

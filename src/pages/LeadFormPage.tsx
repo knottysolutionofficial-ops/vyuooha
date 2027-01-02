@@ -58,7 +58,7 @@ import {
   type Lead,
 } from '../types/lead';
 import { formatDate, toIsoDate } from '../utils/dates';
-import { filterByBranch, formatServiceNumber } from '../utils/leads';
+import { filterByBranch } from '../utils/leads';
 import { formatRupees } from '../utils/money';
 
 type TextName = {
@@ -330,7 +330,7 @@ function LeadForm({ lead, client }: { lead: Lead | undefined; client: Person | u
     const given =
       saved.actualId === null
         ? ''
-        : ` ${saved.service} number ${formatServiceNumber(saved.branch, saved.actualId)}.`;
+        : ` ${saved.service} number ${saved.actualId}.`;
     notify(`${saved.customerName} saved as ${saved.leadId}.${given}`);
     // The page to go back to may have the old ID in its address
     navigate(lead ? back.replace(lead.leadId, saved.leadId) : back);
